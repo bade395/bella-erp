@@ -34,7 +34,7 @@
 <div id="toast" class="toast"></div><input id="restoreFile" type="file" accept="application/json" class="hidden">
 <script>
 const KEY='bellaRoseERP_v1',seed={transactions:[],staff:[],suppliers:[],attendance:{}};
-let data={...seed},cloudReady=false,saveTimer=null,saveChain=Promise.resolve();
+let data={...seed},cloudReady=false,cloudDirty=false,cloudVersion=0,saveTimer=null,pollTimer=null,saveChain=Promise.resolve();
 function loadLocal(){try{return {...seed,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {...seed}}}
 function setCloudStatus(message,ok=true){const el=document.getElementById('cloudStatus');if(el){el.textContent=message;el.style.color=ok?'#a7f3d0':'#fecaca'}}
 function save(){
@@ -42,11 +42,16 @@ function save(){
   render();
   if(!cloudReady)return;
   clearTimeout(saveTimer);
+  cloudDirty=true;
+  setCloudStatus('جارٍ حفظ التغييرات...');
   saveTimer=setTimeout(()=>{
     const snapshot=JSON.stringify(data);
     saveChain=saveChain.then(async()=>{
       const response=await fetch('/api/data',{method:'PUT',headers:{'Content-Type':'application/json'},body:snapshot});
       if(!response.ok)throw new Error('Cloud save failed');
+      const result=await response.json();
+      cloudVersion=Number(result.version)||cloudVersion;
+      if(snapshot===JSON.stringify(data))cloudDirty=false;
       setCloudStatus('✓ محفوظ سحابيًا');
     }).catch(()=>setCloudStatus('تعذر الحفظ السحابي — أعد المحاولة',false));
   },350);
@@ -56,6 +61,7 @@ async function loadCloud(){
   const response=await fetch('/api/data',{cache:'no-store'});
   if(!response.ok)throw new Error('تعذر الاتصال بقاعدة البيانات');
   const result=await response.json();
+  cloudVersion=Number(result.version)||0;
   if(result.empty){
     const local=loadLocal();
     const hasLocal=local.transactions.length||local.staff.length||local.suppliers.length||Object.keys(local.attendance||{}).length;
@@ -63,6 +69,7 @@ async function loadCloud(){
     if(hasLocal){
       const migrated=await fetch('/api/data',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
       if(!migrated.ok)throw new Error('تعذر نقل البيانات المحلية إلى السحابة');
+      const migratedResult=await migrated.json();cloudVersion=Number(migratedResult.version)||cloudVersion;
     }
   }else{
     data={...seed,...result.data};
@@ -72,6 +79,19 @@ async function loadCloud(){
   document.getElementById('loginGate').classList.add('hidden');
   render();
   setCloudStatus('✓ متصل بقاعدة Neon');
+  clearInterval(pollTimer);
+  pollTimer=setInterval(async()=>{
+    if(!cloudReady||cloudDirty||saveTimer)return;
+    try{
+      const latest=await fetch('/api/data',{cache:'no-store'});
+      if(!latest.ok)return;
+      const state=await latest.json();
+      if(Number(state.version)>cloudVersion){
+        data={...seed,...state.data};cloudVersion=Number(state.version)||cloudVersion;
+        localStorage.setItem(KEY,JSON.stringify(data));render();setCloudStatus('✓ تم تحديث البيانات من جهاز آخر');
+      }
+    }catch{}
+  },10000);
 }
 async function initCloud(){
   try{
@@ -100,7 +120,7 @@ document.getElementById('loginForm').addEventListener('submit',async e=>{
 });
 document.getElementById('logoutBtn').addEventListener('click',async()=>{
   await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});
-  cloudReady=false;document.getElementById('loginPassword').value='';
+  cloudReady=false;clearInterval(pollTimer);document.getElementById('loginPassword').value='';
   document.getElementById('loginGate').classList.remove('hidden');
 });
 function money(n){return new Intl.NumberFormat('ar-SA',{style:'currency',currency:'SAR',maximumFractionDigits:0}).format(Number(n)||0)}
