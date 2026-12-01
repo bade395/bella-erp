@@ -1,30 +1,87 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#9a2b49">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#782d48">
 <title>بيلا روز | Bella Rose Lounge & Café ERP</title>
+<script src="https://cdn.tailwindcss.com"></script><script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fdf7f8;color:#542332;font-family:Tahoma,Arial,sans-serif}.wrap{text-align:center;padding:32px;max-width:560px}.spinner{width:38px;height:38px;margin:0 auto 18px;border:4px solid #f5d5dc;border-top-color:#9a2b49;border-radius:50%;animation:s .8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}p{line-height:1.8;color:#805b66}#error{display:none;color:#9a2b49}
+*{box-sizing:border-box}body{font-family:Cairo,sans-serif;background:#faf7f7;color:#34252b}.dark body{background:#171316;color:#f8edf1}.dark .panel{background:#241d22;border-color:#40313a}.dark .muted{color:#c4aeb8}.dark input,.dark select,.dark textarea{background:#30262c;color:#fff;border-color:#55414b}.navbtn.active{background:#f8e8ed;color:#8d3452;border-right:3px solid #9d3c5b}.dark .navbtn.active{background:#402633;color:#f5c3d1}.panel{background:white;border:1px solid #f0e4e8;border-radius:20px;box-shadow:0 6px 24px #5c25300a}.muted{color:#8d7b82}.field{width:100%;border:1px solid #eadde2;border-radius:12px;padding:10px 12px;outline:none;background:#fff}.field:focus{border-color:#b45b78;box-shadow:0 0 0 3px #b45b7818}.btn{border-radius:12px;padding:9px 15px;font-weight:700}.primary{background:#873550;color:white}.primary:hover{background:#6e293f}.soft{background:#f8e8ed;color:#873550}.dark .soft{background:#402633;color:#f5c3d1}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:12px 14px;text-align:right;border-bottom:1px solid #f0e8eb}th{font-size:12px;color:#927d86;background:#fcf8f9}.dark th,.dark td{border-color:#40313a}.pill{border-radius:30px;padding:3px 9px;font-size:11px;font-weight:700}.hiddenpage{display:none}.toast{position:fixed;bottom:22px;left:22px;background:#30232a;color:white;padding:12px 18px;border-radius:12px;opacity:0;transform:translateY(15px);transition:.25s;z-index:80}.toast.show{opacity:1;transform:none}
 </style>
 </head>
 <body>
-<main class="wrap"><div class="spinner"></div><h2>بيلا روز</h2><p>جارٍ تحميل نظام إدارة اللاونج والمقهى…</p><p id="error">تعذر تحميل التطبيق. يرجى تحديث الصفحة أو التواصل مع المسؤول.</p></main>
+<div class="min-h-screen flex">
+<aside class="w-64 bg-white dark:bg-[#211a1f] border-l border-rose-100 dark:border-[#40313a] p-5 hidden lg:flex flex-col">
+<div class="flex items-center gap-3 mb-9"><div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#a84b6b] to-[#54283d] text-white grid place-items-center text-2xl">✿</div><div><h1 class="font-black text-lg">بيلا روز</h1><p class="text-xs muted">Lounge & Café ERP</p></div></div>
+<nav id="nav" class="space-y-2">
+<button class="navbtn active w-full text-right rounded-xl px-4 py-3 font-bold" data-page="dashboard">◫　لوحة التحكم</button>
+<button class="navbtn w-full text-right rounded-xl px-4 py-3 font-bold" data-page="finance">◈　الإيرادات والمصروفات</button>
+<button class="navbtn w-full text-right rounded-xl px-4 py-3 font-bold" data-page="staff">♙　الموظفون</button>
+<button class="navbtn w-full text-right rounded-xl px-4 py-3 font-bold" data-page="attendance">◷　الحضور والانصراف</button>
+<button class="navbtn w-full text-right rounded-xl px-4 py-3 font-bold" data-page="payroll">▤　مسير الرواتب</button>
+<button class="navbtn w-full text-right rounded-xl px-4 py-3 font-bold" data-page="suppliers">▣　الموردون والتكاليف</button>
+</nav>
+<div class="mt-auto panel p-4"><p class="text-xs muted">صافي ربح الفترة</p><strong id="sideProfit" class="text-2xl text-rose-700">0 ر.س</strong><p class="text-xs muted mt-2">بيانات محفوظة على هذا الجهاز</p></div>
+</aside>
+<main class="flex-1 min-w-0 p-4 md:p-8 max-w-[1600px] mx-auto w-full">
+<header class="flex items-center justify-between gap-3 mb-8"><div><p class="text-sm muted">مرحباً بك في</p><h2 id="pageTitle" class="text-2xl md:text-3xl font-black">لوحة التحكم</h2><p class="text-xs muted mt-1" id="today"></p></div><div class="flex gap-2"><button class="btn soft" id="themeBtn">◐ <span class="hidden sm:inline">المظهر</span></button><button class="btn soft" id="backupBtn">↓ <span class="hidden sm:inline">نسخة احتياطية</span></button><button class="btn primary" onclick="openModal('transactionModal')">＋ <span class="hidden sm:inline">إضافة حركة</span></button></div></header>
+<div class="lg:hidden flex gap-2 overflow-auto pb-4 mb-4" id="mobileNav"></div>
+<section id="dashboard" class="page space-y-6">
+<div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4" id="stats"></div>
+<div class="grid xl:grid-cols-3 gap-5"><div class="panel p-5 xl:col-span-2"><div class="flex justify-between items-center mb-4"><h3 class="font-extrabold">ملخص الأداء المالي</h3><span class="text-xs muted">حسب الحركات المسجلة</span></div><canvas id="financeChart" height="110"></canvas></div><div class="panel p-5"><h3 class="font-extrabold mb-4">نظرة سريعة</h3><div id="quickStats" class="space-y-4"></div></div></div>
+<div class="panel p-5"><h3 class="font-extrabold mb-4">أحدث الحركات المالية</h3><div id="recentTable"></div></div>
+</section>
+<section id="finance" class="page hiddenpage"><div class="panel p-5 mb-5 flex flex-wrap justify-between gap-3"><div><h3 class="font-extrabold text-lg">سجل الإيرادات والمصروفات</h3><p class="text-sm muted">إدارة ومتابعة جميع الحركات المالية</p></div><button class="btn primary" onclick="openModal('transactionModal')">＋ إضافة حركة</button></div><div class="panel tablewrap" id="financeTable"></div></section>
+<section id="staff" class="page hiddenpage"><div class="panel p-5 mb-5 flex flex-wrap justify-between gap-3"><div><h3 class="font-extrabold text-lg">إدارة الموظفين</h3><p class="text-sm muted">ملفات الموظفين والرواتب والحالة الوظيفية</p></div><button class="btn primary" onclick="openModal('staffModal')">＋ موظف جديد</button></div><div class="panel tablewrap" id="staffTable"></div></section>
+<section id="attendance" class="page hiddenpage"><div class="panel p-5 mb-5"><h3 class="font-extrabold text-lg mb-1">الحضور والانصراف</h3><p class="text-sm muted">تسجيل حضور الموظفين لهذا اليوم</p></div><div class="panel tablewrap" id="attendanceTable"></div></section>
+<section id="payroll" class="page hiddenpage"><div class="panel p-5 mb-5 flex justify-between items-center"><div><h3 class="font-extrabold text-lg">مسير الرواتب</h3><p class="text-sm muted">احتساب إجمالي الرواتب الأساسية المسجلة</p></div><button class="btn soft" onclick="printPayroll()">طباعة المسير</button></div><div class="panel tablewrap" id="payrollTable"></div></section>
+<section id="suppliers" class="page hiddenpage"><div class="panel p-5 mb-5 flex flex-wrap justify-between gap-3"><div><h3 class="font-extrabold text-lg">الموردون والتكاليف الثابتة</h3><p class="text-sm muted">متابعة الموردين والمصروفات الدورية</p></div><button class="btn primary" onclick="openModal('supplierModal')">＋ إضافة مورد</button></div><div class="panel tablewrap" id="supplierTable"></div></section>
+<footer class="text-center text-xs muted mt-10">Bella Rose Lounge & Café ERP · الإصدار التشغيلي</footer>
+</main></div>
+<div id="transactionModal" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center p-4"><div class="panel p-6 w-full max-w-lg"><div class="flex justify-between mb-5"><h3 class="font-black text-lg">إضافة حركة مالية</h3><button onclick="closeModal('transactionModal')">✕</button></div><form id="transactionForm" class="space-y-3"><select class="field" name="type"><option value="income">إيراد</option><option value="expense">مصروف</option></select><input class="field" name="date" type="date" required><input class="field" name="desc" placeholder="البيان / الوصف" required><input class="field" name="category" placeholder="التصنيف" required><input class="field" name="amount" type="number" min="0.01" step=".01" placeholder="المبلغ بالريال" required><div class="flex gap-2 justify-end pt-2"><button type="button" class="btn soft" onclick="closeModal('transactionModal')">إلغاء</button><button class="btn primary">حفظ الحركة</button></div></form></div></div>
+<div id="staffModal" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center p-4"><div class="panel p-6 w-full max-w-lg"><div class="flex justify-between mb-5"><h3 class="font-black text-lg">إضافة موظف</h3><button onclick="closeModal('staffModal')">✕</button></div><form id="staffForm" class="space-y-3"><input class="field" name="name" placeholder="اسم الموظف" required><input class="field" name="job" placeholder="المسمى الوظيفي" required><input class="field" name="phone" placeholder="رقم الجوال"><input class="field" name="salary" type="number" min="0" placeholder="الراتب الأساسي" required><select class="field" name="status"><option>على رأس العمل</option><option>إجازة</option><option>موقوف</option></select><div class="flex gap-2 justify-end"><button type="button" class="btn soft" onclick="closeModal('staffModal')">إلغاء</button><button class="btn primary">حفظ الموظف</button></div></form></div></div>
+<div id="supplierModal" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center p-4"><div class="panel p-6 w-full max-w-lg"><div class="flex justify-between mb-5"><h3 class="font-black text-lg">إضافة مورد / تكلفة</h3><button onclick="closeModal('supplierModal')">✕</button></div><form id="supplierForm" class="space-y-3"><input class="field" name="name" placeholder="اسم المورد أو التكلفة" required><input class="field" name="type" placeholder="نوع التوريد / التصنيف" required><input class="field" name="amount" type="number" min="0" step=".01" placeholder="القيمة الشهرية" required><input class="field" name="phone" placeholder="رقم التواصل"><div class="flex gap-2 justify-end"><button type="button" class="btn soft" onclick="closeModal('supplierModal')">إلغاء</button><button class="btn primary">حفظ</button></div></form></div></div>
+<div id="toast" class="toast"></div><input id="restoreFile" type="file" accept="application/json" class="hidden">
 <script>
-(async()=>{
-try{
-const response=await fetch('./bella-erp.gz.b64',{cache:'no-store'});
-if(!response.ok)throw new Error('Source not found');
-const encoded=(await response.text()).trim();
-const binary=atob(encoded);
-const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
-if(!('DecompressionStream'in window))throw new Error('Browser does not support gzip decompression');
-const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-const html=await new Response(stream).text();
-document.open();document.write(html);document.close();
-}catch(e){document.querySelector('.spinner').style.display='none';document.querySelector('#error').style.display='block';console.error(e)}
-})();
-</script>
-</body>
-</html>
+const KEY='bellaRoseERP_v1';
+const seed={transactions:[],staff:[],suppliers:[],attendance:{}};
+let data=load();
+function load(){try{return {...seed,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return structuredClone(seed)}}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function money(n){return new Intl.NumberFormat('ar-SA',{style:'currency',currency:'SAR',maximumFractionDigits:2}).format(Number(n)||0)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
+function openModal(id){document.getElementById(id).classList.remove('hidden');document.getElementById(id).classList.add('flex')}
+function closeModal(id){document.getElementById(id).classList.add('hidden');document.getElementById(id).classList.remove('flex')}
+function totals(){let income=data.transactions.filter(x=>x.type==='income').reduce((a,x)=>a+ +x.amount,0),expense=data.transactions.filter(x=>x.type==='expense').reduce((a,x)=>a+ +x.amount,0);return{income,expense,profit:income-expense}}
+function nav(page){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hiddenpage',x.id!==page));document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.page===page));document.getElementById('pageTitle').textContent=({dashboard:'لوحة التحكم',finance:'الإيرادات والمصروفات',staff:'الموظفون',attendance:'الحضور والانصراف',payroll:'مسير الرواتب',suppliers:'الموردون والتكاليف'})[page];}
+function table(headers,rows){return '<table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+headers.length+'" class="text-center muted py-10">لا توجد بيانات مسجلة حتى الآن</td></tr>')+'</tbody></table>'}
+function render(){
+const t=totals(),today=new Date().toISOString().slice(0,10);document.getElementById('today').textContent=new Date().toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'});document.getElementById('sideProfit').textContent=money(t.profit);
+document.getElementById('stats').innerHTML=[['إجمالي الإيرادات',t.income,'↗'],['إجمالي المصروفات',t.expense,'↘'],['صافي الربح',t.profit,'◈'],['عدد الموظفين',data.staff.length,'♙']].map((x,i)=>'<div class="panel p-5"><div class="flex justify-between"><span class="text-sm muted">'+x[0]+'</span><span class="text-xl text-rose-600">'+x[2]+'</span></div><div class="text-2xl font-black mt-3">'+(i===3?x[1]:money(x[1]))+'</div><div class="text-xs muted mt-2">ملخص البيانات المسجلة</div></div>').join('');
+document.getElementById('quickStats').innerHTML='<div class="flex justify-between"><span class="muted">الموظفون على رأس العمل</span><b>'+data.staff.filter(x=>x.status==='على رأس العمل').length+'</b></div><div class="flex justify-between"><span class="muted">عدد الموردين</span><b>'+data.suppliers.length+'</b></div><div class="flex justify-between"><span class="muted">حركات مالية</span><b>'+data.transactions.length+'</b></div><div class="flex justify-between"><span class="muted">إجمالي الرواتب الأساسية</span><b>'+money(data.staff.reduce((a,x)=>a+ +x.salary,0))+'</b></div>';
+let recent=[...data.transactions].reverse().slice(0,6);document.getElementById('recentTable').innerHTML=table(['التاريخ','النوع','البيان','التصنيف','المبلغ'],recent.map(x=>'<tr><td>'+esc(x.date)+'</td><td><span class="pill '+(x.type==='income'?'bg-green-100 text-green-700':'bg-red-100 text-red-700')+'">'+(x.type==='income'?'إيراد':'مصروف')+'</span></td><td>'+esc(x.desc)+'</td><td>'+esc(x.category)+'</td><td class="font-bold">'+money(x.amount)+'</td></tr>'));
+document.getElementById('financeTable').innerHTML=table(['التاريخ','النوع','البيان','التصنيف','المبلغ','إجراء'],[...data.transactions].reverse().map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+(x.type==='income'?'إيراد':'مصروف')+'</td><td>'+esc(x.desc)+'</td><td>'+esc(x.category)+'</td><td>'+money(x.amount)+'</td><td><button class="text-red-600" onclick="removeItem(\'transactions\',\''+x.id+'\')">حذف</button></td></tr>'));
+document.getElementById('staffTable').innerHTML=table(['الموظف','المسمى الوظيفي','الجوال','الراتب الأساسي','الحالة','إجراء'],data.staff.map(x=>'<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.job)+'</td><td>'+esc(x.phone)+'</td><td>'+money(x.salary)+'</td><td>'+esc(x.status)+'</td><td><button class="text-red-600" onclick="removeItem(\'staff\',\''+x.id+'\')">حذف</button></td></tr>'));
+document.getElementById('attendanceTable').innerHTML=table(['الموظف','المسمى','حالة اليوم','إجراء'],data.staff.map(x=>{let v=data.attendance[today]?.[x.id]||'لم يسجل';return '<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.job)+'</td><td>'+esc(v)+'</td><td><select class="field !w-auto" onchange="markAttendance(\''+x.id+'\',this.value)"><option>لم يسجل</option><option>حاضر</option><option>غائب</option><option>متأخر</option><option>إجازة</option></select></td></tr>'}));
+document.getElementById('payrollTable').innerHTML=table(['الموظف','المسمى الوظيفي','الراتب الأساسي','الحالة'],data.staff.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.job)+'</td><td class="font-bold">'+money(x.salary)+'</td><td>'+esc(x.status)+'</td></tr>'));
+document.getElementById('supplierTable').innerHTML=table(['المورد / التكلفة','التصنيف','القيمة الشهرية','رقم التواصل','إجراء'],data.suppliers.map(x=>'<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.type)+'</td><td>'+money(x.amount)+'</td><td>'+esc(x.phone)+'</td><td><button class="text-red-600" onclick="removeItem(\'suppliers\',\''+x.id+'\')">حذف</button></td></tr>'));
+drawChart();
+}
+function drawChart(){let el=document.getElementById('financeChart');if(!el)return;let labels=['الإيرادات','المصروفات'];if(window.finChart)window.finChart.destroy();let t=totals();window.finChart=new Chart(el,{type:'bar',data:{labels,datasets:[{label:'ريال سعودي',data:[t.income,t.expense],backgroundColor:['#a84b6b','#d9a8b8'],borderRadius:9}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}})}
+function removeItem(group,id){if(!confirm('هل تريد حذف هذا السجل؟'))return;data[group]=data[group].filter(x=>x.id!==id);save();toast('تم حذف السجل')}
+function markAttendance(id,value){let d=new Date().toISOString().slice(0,10);data.attendance[d]??={};data.attendance[d][id]=value;localStorage.setItem(KEY,JSON.stringify(data));toast('تم تسجيل الحضور')}
+document.getElementById('transactionForm').addEventListener('submit',e=>{e.preventDefault();let x=Object.fromEntries(new FormData(e.target));data.transactions.push({...x,id:crypto.randomUUID(),amount:+x.amount});save();e.target.reset();closeModal('transactionModal');toast('تم حفظ الحركة المالية')});
+document.getElementById('staffForm').addEventListener('submit',e=>{e.preventDefault();let x=Object.fromEntries(new FormData(e.target));data.staff.push({...x,id:crypto.randomUUID(),salary:+x.salary});save();e.target.reset();closeModal('staffModal');toast('تمت إضافة الموظف')});
+document.getElementById('supplierForm').addEventListener('submit',e=>{e.preventDefault();let x=Object.fromEntries(new FormData(e.target));data.suppliers.push({...x,id:crypto.randomUUID(),amount:+x.amount});save();e.target.reset();closeModal('supplierModal');toast('تم حفظ المورد')});
+document.querySelectorAll('.navbtn').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.page)));
+document.getElementById('mobileNav').innerHTML=[['dashboard','الرئيسية'],['finance','المالية'],['staff','الموظفون'],['attendance','الحضور'],['payroll','الرواتب'],['suppliers','الموردون']].map(x=>'<button class="btn soft whitespace-nowrap" onclick="nav(\''+x[0]+'\')">'+x[1]+'</button>').join('');
+document.getElementById('themeBtn').onclick=()=>{document.documentElement.classList.toggle('dark');localStorage.setItem('bellaDark',document.documentElement.classList.contains('dark'))};
+if(localStorage.getItem('bellaDark')==='true')document.documentElement.classList.add('dark');
+document.getElementById('backupBtn').onclick=backup;
+function backup(){let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Bella-Rose-ERP-Backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}
+document.getElementById('restoreFile').onchange=async e=>{try{data={...seed,...JSON.parse(await e.target.files[0].text())};save();toast('تم استرجاع النسخة الاحتياطية')}catch{toast('ملف النسخة الاحتياطية غير صالح')}};
+document.getElementById('backupBtn').addEventListener('contextmenu',e=>{e.preventDefault();document.getElementById('restoreFile').click()});
+function printPayroll(){let rows=data.staff.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.job)+'</td><td>'+money(x.salary)+'</td></tr>').join('');let w=window.open('','_blank');w.document.write('<html dir="rtl"><meta charset="utf-8"><title>مسير الرواتب</title><h2>بيلا روز — مسير الرواتب</h2><table border="1" cellpadding="8"><tr><th>الموظف</th><th>المسمى</th><th>الراتب</th></tr>'+rows+'</table><script>window.print()<\/script></html>');w.document.close()}
+render();
+</script></body></html>
