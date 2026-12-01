@@ -5,7 +5,8 @@ module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   if (req.method === "GET") {
-    return res.status(200).json({ authenticated: verifySession(req) });
+    const configured = Boolean(process.env.BELLA_ADMIN_PASSWORD && process.env.BELLA_SESSION_SECRET && process.env.DATABASE_URL);
+    return res.status(200).json({ authenticated: configured && verifySession(req), configured });
   }
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
