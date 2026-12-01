@@ -45,6 +45,7 @@ function save(){
   cloudDirty=true;
   setCloudStatus('جارٍ حفظ التغييرات...');
   saveTimer=setTimeout(()=>{
+    saveTimer=null;
     const snapshot=JSON.stringify(data);
     saveChain=saveChain.then(async()=>{
       const response=await fetch('/api/data',{method:'PUT',headers:{'Content-Type':'application/json'},body:snapshot});
