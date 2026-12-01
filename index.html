@@ -135,7 +135,7 @@ function timeMinutes(v){if(!v||!String(v).includes(':'))return null;const p=Stri
 function shiftHours(x){if(!x.shiftStart||!x.shiftEnd)return 8;const a=timeMinutes(x.shiftStart),b=timeMinutes(x.shiftEnd);let span=b-a;if(span<=0)span+=1440;return Math.max(0,(span-Number(x.breakMinutes||0))/60)}
 function restDaySet(x){return String(x.restDays||'الجمعة').split(/[،,]/).map(v=>v.trim()).filter(Boolean)}
 const dayNames=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-function isEmployeeWorkday(x,date){return !restDaySet(x).includes(dayNames[date.getDay()])}
+function isEmployeeWorkday(x,date){const rests=restDaySet(x),limit=Math.max(1,Math.min(7,Number(x.workingDays||6)));if(rests.includes(dayNames[date.getDay()]))return false;let count=0;for(let i=0;i<=date.getDay();i++){const wd=new Date(date.getFullYear(),date.getMonth(),date.getDate()-date.getDay()+i);if(!rests.includes(dayNames[wd.getDay()]))count++;}return count<=limit}
 function getAttendanceRecord(date,id){const v=data.attendance?.[date]?.[id];if(!v)return{};return typeof v==='string'?{status:v}:v}
 function payrollForEmployee(x,period){
  const p=monthParts(period),gross=employeeGross(x),startValue=x.startDate||x.hireDate||(String(p.year)+'-'+String(p.month+1).padStart(2,'0')+'-01'),start=new Date(startValue+'T00:00:00');
@@ -143,9 +143,9 @@ function payrollForEmployee(x,period){
  let scheduled=0,absences=0,lateMinutes=0,overtimeMinutes=0;
  for(let d=new Date(p.first);d<=p.last;d.setDate(d.getDate()+1)){
   if(!isEmployeeWorkday(x,d))continue;
+  scheduled++;
   const date=String(d.getFullYear())+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   if(d<eligibleStart)continue;
-  scheduled++;
   const rec=getAttendanceRecord(date,x.id);
   if(rec.status==='غائب')absences++;
   const expectedIn=timeMinutes(x.shiftStart||'09:00'),expectedOut=timeMinutes(x.shiftEnd||'17:00');
