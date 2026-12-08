@@ -21,7 +21,11 @@ module.exports = async function handler(req, res) {
       transactions: Array.isArray(body.transactions) ? body.transactions : [],
       staff: Array.isArray(body.staff) ? body.staff : [],
       suppliers: Array.isArray(body.suppliers) ? body.suppliers : [],
-      attendance: body.attendance && typeof body.attendance === "object" && !Array.isArray(body.attendance) ? body.attendance : {}
+      attendance: body.attendance && typeof body.attendance === "object" && !Array.isArray(body.attendance) ? body.attendance : {},
+      managerPlan: body.managerPlan && typeof body.managerPlan === "object" && !Array.isArray(body.managerPlan) ? {
+        completed: body.managerPlan.completed && typeof body.managerPlan.completed === "object" && !Array.isArray(body.managerPlan.completed) ? body.managerPlan.completed : {},
+        notes: typeof body.managerPlan.notes === "string" ? body.managerPlan.notes.slice(0, 20000) : ""
+      } : { completed: {}, notes: "" }
     };
     if (Buffer.byteLength(JSON.stringify(payload), "utf8") > 2 * 1024 * 1024) return res.status(413).json({ error: "Data exceeds 2 MB" });
     const result = await db.query(
