@@ -346,10 +346,52 @@ function updateSalesInvoiceTotal(){
 }
 function importBellaMenu(){
  data.menuItems=BELLA_MENU_CATALOG.map((x,i)=>({id:'bella-menu-'+(i+1),category:x.category,name:x.name,price:x.price}));
- renderSalesMenuOptions();save();toast('تم استيراد '+data.menuItems.length+' صنفاً من منيو Bella Roses');
+ seedBellaStandardRecipes();renderSalesMenuOptions();save();toast('تم استيراد '+data.menuItems.length+' صنفاً وتجهيز وصفاتها المبدئية');
 }
 
 function ensureRecipeData(){data.menuRecipes=data.menuRecipes&&typeof data.menuRecipes==='object'?data.menuRecipes:{};}
+function seedBellaStandardRecipes(){
+ ensureOpsData();ensureRecipeData();data.menuRecipeStatus=data.menuRecipeStatus||{};
+ const defs={
+ 'بن مختص':['قهوة','جرام'],'بن تركي':['قهوة','جرام'],'بن سعودي':['قهوة','جرام'],'بن V60':['قهوة','جرام'],'حليب':['ألبان','مل'],'حليب جوز الهند':['ألبان','مل'],'حليب مكثف':['ألبان','جرام'],'كراميل':['صوصات','مل'],'شوكولاتة':['صوصات','مل'],'فراولة':['فواكه','جرام'],'توت أزرق':['فواكه','جرام'],'مانجو':['فواكه','جرام'],'موز':['فواكه','جرام'],'أفوكادو':['فواكه','جرام'],'برتقال':['فواكه','جرام'],'رمان':['فواكه','جرام'],'بطيخ':['فواكه','جرام'],'شمام':['فواكه','جرام'],'جوافة':['فواكه','جرام'],'ليمون':['فواكه','جرام'],'خليط فواكه':['فواكه','جرام'],'نعناع':['أعشاب','جرام'],'شاي':['شاي وأعشاب','جرام'],'كركديه':['شاي وأعشاب','جرام'],'زهورات':['شاي وأعشاب','جرام'],'هيل':['بهارات','جرام'],'قرفة':['بهارات','جرام'],'زعفران':['بهارات','جرام'],'زنجبيل':['بهارات','جرام'],'ماء':['سوائل','مل'],'صودا':['سوائل','مل'],'ثلج':['تشغيل','جرام'],'سكر':['مواد جافة','جرام'],'بودرة فرابتشينو':['مواد جافة','جرام'],'بودرة سحلب':['مواد جافة','جرام'],'بودرة شوكولاتة':['مواد جافة','جرام'],'آيس كريم':['مجمدات','جرام'],'أوريو':['إضافات','جرام'],'فانيلا':['نكهات','مل'],'مياه معبأة':['مشروبات جاهزة','حبة'],'مياه غازية معبأة':['مشروبات جاهزة','حبة'],'بيبسي':['مشروبات جاهزة','حبة'],'سفن أب':['مشروبات جاهزة','حبة'],'ميرندا':['مشروبات جاهزة','حبة'],'كود رد':['مشروبات جاهزة','حبة'],'ريد بل':['مشروبات جاهزة','حبة']
+ };
+ const ing=n=>{let x=data.inventoryItems.find(v=>v.name===n);if(!x){let d=defs[n]||['مكونات وصفات','جرام'];x={id:crypto.randomUUID(),name:n,category:d[0],unit:d[1],sku:'',stock:0,minStock:0,cost:0};data.inventoryItems.push(x);}return x.id;};
+ const p=(n,q,u)=>({inventoryItemId:ing(n),quantity:q,unit:u});
+ const coffee=(q)=>[p('بن مختص',q||18,'جرام')],milk=(q)=>[p('حليب',q||180,'مل')],ice=(q)=>[p('ثلج',q||120,'جرام')];
+ const make=m=>{let n=m.name,c=m.category;
+ if(c==='المشروبات الساخنة'){
+ if(n==='قهوة تركية')return [p('بن تركي',10,'جرام'),p('ماء',120,'مل'),p('سكر',8,'جرام')];
+ if(n==='قهوة سعودية')return [p('بن سعودي',12,'جرام'),p('ماء',180,'مل'),p('هيل',1,'جرام'),p('زعفران',.1,'جرام')];
+ if(n==='قهوة اليوم'||n==='أمريكانو')return [...coffee(15),p('ماء',220,'مل')];
+ if(n==='إسبريسو سنجل')return coffee(9);if(n==='إسبريسو دبل')return coffee(18);
+ if(n==='شاي'||n==='شاي أخضر'||n==='زهورات')return [p('شاي',2,'جرام'),p('ماء',250,'مل'),p('سكر',8,'جرام')];
+ if(n==='سحلب')return [p('بودرة سحلب',25,'جرام'),...milk(200),p('قرفة',1,'جرام')];
+ if(n==='شوكولاتة ساخنة')return [p('بودرة شوكولاتة',25,'جرام'),...milk(220)];
+ if(n.includes('كراميل'))return [...coffee(),...milk(),p('كراميل',20,'مل')];
+ if(n.includes('جوز الهند'))return [...coffee(),p('حليب جوز الهند',180,'مل')];
+ if(n.includes('سبانش'))return [...coffee(),...milk(150),p('حليب مكثف',35,'جرام')];
+ if(n==='موكا')return [...coffee(),...milk(),p('شوكولاتة',25,'مل')];
+ if(n==='كابتشينو'||n==='لاتيه')return [...coffee(),...milk()];
+ if(n==='كورتادو'||n==='ماكياتو')return [...coffee(9),...milk(50)];
+ return [...coffee(),...milk()];
+ }
+ if(c==='القهوة الباردة'){
+ if(n==='V60')return [p('بن V60',18,'جرام'),p('ماء',300,'مل'),...ice(100)];
+ if(n.includes('أمريكانو'))return [...coffee(),p('ماء',150,'مل'),...ice(140)];
+ if(n.includes('سبانش'))return [...coffee(),...milk(150),p('حليب مكثف',35,'جرام'),...ice()];
+ if(n.includes('كراميل'))return [...coffee(),...milk(),p('كراميل',25,'مل'),...ice()];
+ if(n.includes('موكا'))return [...coffee(),...milk(),p('شوكولاتة',25,'مل'),...ice()];
+ if(n.includes('فرابتشينو'))return [...milk(160),p('بودرة فرابتشينو',25,'جرام'),p('آيس كريم',40,'جرام'),...ice(160),...(n.includes('فراولة')?[p('فراولة',25,'جرام')]:coffee(9))];
+ return [...coffee(),...milk(),...ice()];
+ }
+ if(c==='الميلك شيك'){let a=[...milk(220),p('آيس كريم',100,'جرام'),...ice(100)];if(n.includes('فراولة'))return [...a,p('فراولة',90,'جرام')];if(n.includes('أوريو'))return [...a,p('أوريو',35,'جرام')];if(n.includes('توت'))return [...a,p('توت أزرق',80,'جرام')];if(n.includes('موز'))return [...a,p('موز',100,'جرام')];return [...a,p('فانيلا',8,'مل')];}
+ if(c==='موهيتو وشاي مثلج'){if(n.includes('شاي مثلج'))return [p('شاي',3,'جرام'),p('ماء',180,'مل'),p('صوص فواكه',25,'مل'),p('سكر',10,'جرام'),...ice(140)];let f=n.includes('فراولة')?'فراولة':n.includes('رمان')?'رمان':n.includes('بطيخ')?'بطيخ':n.includes('أزرق')?'توت أزرق':'صوص فواكه';return [p(f,30,'جرام'),p('ليمون',20,'جرام'),p('نعناع',8,'جرام'),p('صودا',180,'مل'),...ice(150)];}
+ if(c==='العصائر الطازجة'){if(n==='كركديه بارد')return [p('كركديه',8,'جرام'),p('ماء',220,'مل'),p('سكر',18,'جرام'),...ice(100)];if(n==='ليمون بالنعناع')return [p('ليمون',100,'جرام'),p('نعناع',10,'جرام'),p('ماء',150,'مل'),p('سكر',20,'جرام'),...ice()];let f=n.includes('برتقال')?'برتقال':n.includes('رمان')?'رمان':n.includes('بطيخ')?'بطيخ':n.includes('شمام')?'شمام':n.includes('فراولة')?'فراولة':n.includes('جوافة')?'جوافة':n.includes('مانجو')?'مانجو':n.includes('أفوكادو')?'أفوكادو':'خليط فواكه';return [p(f,n.includes('برتقال')?250:200,'جرام'),p('ماء',90,'مل'),p('سكر',12,'جرام'),...ice(80)];}
+ if(c==='المشروبات الغازية والمياه'){let f=n==='مياه'?'مياه معبأة':n==='مياه غازية'?'مياه غازية معبأة':n.includes('بيبسي')?'بيبسي':n.includes('سفن')?'سفن أب':n.includes('ميرندا')?'ميرندا':n.includes('كود')?'كود رد':'ريد بل';return [p(f,1,'حبة')];}
+ return [p('ماء',200,'مل')];
+ };
+ let added=0;(data.menuItems||[]).forEach(m=>{if(m?.id&&(!Array.isArray(data.menuRecipes[m.id])||!data.menuRecipes[m.id].length)){data.menuRecipes[m.id]=make(m);data.menuRecipeStatus[m.id]='draft';added++;}});return added;
+}
 function recipeUnitFactor(unit,stockUnit){
  const u=String(unit||'').replace(/\s/g,'').toLowerCase(),s=String(stockUnit||'').replace(/\s/g,'').toLowerCase();
  const grams=['جرام','غرام','جم','g'],kgs=['كجم','كيلو','كيلوجرام','kg'],mls=['مل','ملليلتر','ml'],liters=['لتر','l'];
@@ -360,7 +402,7 @@ function recipeUnitFactor(unit,stockUnit){
 }
 function refreshRecipeSelects(){const m=document.getElementById('recipeMenuItem'),i=document.getElementById('recipeInventoryItem');if(m)m.innerHTML='<option value="">اختر صنف المنيو</option>'+(data.menuItems||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');if(i)i.innerHTML='<option value="">اختر مكوّن المخزون</option>'+data.inventoryItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — '+esc(x.unit)+'</option>').join('');}
 function renderRecipes(){
- ensureRecipeData();refreshRecipeSelects();const recipes=Object.entries(data.menuRecipes).filter(([id,parts])=>Array.isArray(parts)&&parts.length),total=recipes.reduce((a,[,p])=>a+p.length,0);
+ ensureRecipeData();seedBellaStandardRecipes();refreshRecipeSelects();const recipes=Object.entries(data.menuRecipes).filter(([id,parts])=>Array.isArray(parts)&&parts.length),total=recipes.reduce((a,[,p])=>a+p.length,0);
  const summary=document.getElementById('recipeSummary');if(summary)summary.innerHTML=[['أصناف لها وصفات',recipes.length],['إجمالي المكونات',total],['مبيعات تنتظر التسوية',data.transactions.filter(t=>t.type==='income'&&Array.isArray(t.items)&&t.items.some(l=>!t.stockConsumption?.[l.menuItemId])).length]].map(x=>'<div class="rounded-xl bg-rose-50 p-3"><div class="text-xs muted">'+x[0]+'</div><b class="text-lg">'+x[1]+'</b></div>').join('');
  const tableEl=document.getElementById('recipeTable');if(!tableEl)return;const rows=[];
  recipes.forEach(([menuId,parts])=>{const menu=(data.menuItems||[]).find(x=>x.id===menuId);parts.forEach((p,idx)=>{const item=opsItem(p.inventoryItemId),factor=item?recipeUnitFactor(p.unit,item.unit):null,perStock=factor===null?null:Number(p.quantity)*factor,yieldCount=item&&perStock>0?Math.floor(Number(item.stock||0)/perStock):0;rows.push('<tr><td class="font-bold">'+esc(menu?.name||'صنف محذوف')+'</td><td>'+esc(item?.name||'مكوّن محذوف')+'</td><td>'+Number(p.quantity).toLocaleString('en-US')+' '+esc(p.unit)+'</td><td>'+(perStock===null?'—':perStock.toFixed(4)+' '+esc(item.unit))+'</td><td>'+(item?yieldCount.toLocaleString('en-US')+' طلب':'—')+'</td><td><button class="btn soft text-xs" onclick="removeRecipePart(\''+esc(menuId)+'\','+idx+')">حذف</button></td></tr>');});});
@@ -370,7 +412,7 @@ function removeRecipePart(menuId,index){ensureRecipeData();data.menuRecipes[menu
 function applyTransactionRecipeConsumption(tx){
  ensureRecipeData();if(tx.type!=='income'||!Array.isArray(tx.items))return {applied:0,missing:0};tx.stockConsumption=tx.stockConsumption||{};let applied=0,missing=0;
  const grouped={};tx.items.forEach(line=>{if(!line.menuItemId)return;grouped[line.menuItemId]=(grouped[line.menuItemId]||0)+Number(line.quantity||0);});
- Object.entries(grouped).forEach(([menuId,quantity])=>{if(tx.stockConsumption[menuId])return;const parts=data.menuRecipes[menuId];if(!Array.isArray(parts)||!parts.length){missing++;return;}if(quantity<=0)return;
+ Object.entries(grouped).forEach(([menuId,quantity])=>{if(tx.stockConsumption[menuId])return;const parts=data.menuRecipes[menuId];if(!Array.isArray(parts)||!parts.length){missing++;return;}if(data.menuRecipeStatus?.[menuId]==='draft'){missing++;return;}if(quantity<=0)return;
  parts.forEach(part=>{const item=opsItem(part.inventoryItemId),factor=item?recipeUnitFactor(part.unit,item.unit):null;if(!item||factor===null)return;const required=Number(part.quantity)*factor*quantity;if(!(required>0))return;const available=Number(item.stock||0),deducted=Math.min(available,required);if(deducted>0)consumeFefo(item,deducted);data.inventoryMovements.push({id:crypto.randomUUID(),itemId:item.id,type:'صرف مبيعات',quantity:deducted,expectedQuantity:required,shortage:Math.max(0,required-deducted),date:tx.date||opsToday(),reason:'استهلاك مبيعات '+(tx.invoiceNo||tx.id)+' — '+((tx.items.find(x=>x.menuItemId===menuId)||{}).itemName||menuId)});applied++;});
  tx.stockConsumption[menuId]=true;
  });
