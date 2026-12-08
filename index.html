@@ -260,26 +260,34 @@ function payrollTotals(period){return data.staff.reduce((a,x)=>{const r=payrollF
 function totals(period=new Date().toISOString().slice(0,7)){const tx=data.transactions.filter(x=>String(x.date||'').startsWith(period));let income=tx.filter(x=>x.type==='income').reduce((a,x)=>a+ +x.amount,0),expense=tx.filter(x=>x.type==='expense').reduce((a,x)=>a+ +x.amount,0),payroll=payrollTotals(period).net;return{income,expense,payroll,profit:income-expense-payroll}}
 function nav(page){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hiddenpage',x.id!==page));document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.page===page))}
 function table(headers,rows){return '<table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+headers.length+'" class="text-center muted py-10">لا توجد بيانات مسجلة حتى الآن</td></tr>')+'</tbody></table>'}
-function salesMenuOptions(selected='',query=''){
+function salesMenuOptions(selected=''){
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
+ return '<option value="">اختر صنفاً من المنيو</option>'+items.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===selected?'selected':'')+'>'+esc(x.name)+'</option>').join('');
+}
+function renderSalesSuggestions(row,query=''){
+ const box=row.querySelector('.sales-line-suggestions');if(!box)return;
  const q=String(query||'').trim().toLocaleLowerCase('ar');
+ const items=Array.isArray(data.menuItems)?data.menuItems:[];
  const filtered=q?items.filter(x=>(String(x.name||'')+' '+String(x.category||'')).toLocaleLowerCase('ar').includes(q)):items;
- return '<option value="">اختر صنفاً من المنيو</option>'+filtered.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===selected?'selected':'')+'>'+esc(x.name)+' — '+money(x.price)+' ر.س · '+esc(x.category)+'</option>').join('');
+ box.innerHTML=filtered.length?filtered.map(x=>'<button type="button" class="sales-suggestion w-full text-right px-3 py-2 hover:bg-rose-50 border-b last:border-0" data-item-id="'+esc(x.id)+'"><span class="font-bold block">'+esc(x.name)+'</span><span class="text-xs muted">'+esc(x.category||'')+' · '+money(x.price)+' ر.س</span></button>').join(''):'<div class="px-3 py-3 text-sm muted">لا توجد أصناف مطابقة</div>';
+ box.classList.remove('hidden');
 }
 function renderSalesMenuOptions(){
  const status=document.getElementById('menuImportStatus'),items=Array.isArray(data.menuItems)?data.menuItems:[];
  if(status)status.textContent=items.length?'المنيو محمّل: '+items.length+' صنفاً.':'لم يتم استيراد المنيو بعد.';
- document.querySelectorAll('.sales-line-item').forEach(select=>{const current=select.value,row=select.closest('.sales-line'),search=row?.querySelector('.sales-line-search');select.innerHTML=salesMenuOptions(current,search?.value||'');});
+ document.querySelectorAll('.sales-line').forEach(row=>{const select=row.querySelector('.sales-line-item');if(select){const current=select.value;select.innerHTML=salesMenuOptions(current);}});
 }
 function addSalesLine(){
  const host=document.getElementById('salesLines');if(!host)return;
  const row=document.createElement('div');row.className='sales-line panel p-3';
- row.innerHTML='<div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end"><label class="text-xs font-bold md:col-span-5">الصنف<input type="search" class="field mt-1 mb-2 sales-line-search" placeholder="ابحث باسم الصنف أو القسم..." autocomplete="off"><select class="field sales-line-item" required>'+salesMenuOptions()+'</select></label><label class="text-xs font-bold md:col-span-2">الكمية<input class="field mt-1 sales-line-qty" type="number" min="1" step="1" value="1" required></label><label class="text-xs font-bold md:col-span-2">سعر الوحدة<input class="field mt-1 sales-line-price" type="number" min="0.01" step=".01" required></label><div class="md:col-span-2"><div class="text-xs muted">الإجمالي</div><b class="sales-line-total block mt-2">0 ر.س</b></div><button type="button" class="btn soft md:col-span-1" title="حذف البند">✕</button></div>';
+ row.innerHTML='<div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end"><div class="text-xs font-bold md:col-span-5 relative"><label class="block">الصنف<input type="search" class="field mt-1 sales-line-search" placeholder="ابحث باسم الصنف أو القسم..." autocomplete="off"></label><div class="sales-line-suggestions hidden absolute right-0 left-0 top-full mt-1 bg-white border rounded-xl shadow-xl z-30 max-h-64 overflow-y-auto"></div><select class="sales-line-item" required style="display:none">'+salesMenuOptions()+'</select></div><label class="text-xs font-bold md:col-span-2">الكمية<input class="field mt-1 sales-line-qty" type="number" min="1" step="1" value="1" required></label><label class="text-xs font-bold md:col-span-2">سعر الوحدة<input class="field mt-1 sales-line-price" type="number" min="0.01" step=".01" required></label><div class="md:col-span-2"><div class="text-xs muted">الإجمالي</div><b class="sales-line-total block mt-2">0 ر.س</b></div><button type="button" class="btn soft md:col-span-1" title="حذف البند">✕</button></div>';
  host.appendChild(row);
  row.querySelector('button').addEventListener('click',()=>{row.remove();updateSalesInvoiceTotal()});
- const search=row.querySelector('.sales-line-search'),select=row.querySelector('.sales-line-item');
- search.addEventListener('input',()=>{const current=select.value;select.innerHTML=salesMenuOptions(current,search.value);});
- select.addEventListener('change',e=>{const item=(data.menuItems||[]).find(x=>x.id===e.target.value);row.querySelector('.sales-line-price').value=item?item.price:'';updateSalesInvoiceTotal();});
+ const search=row.querySelector('.sales-line-search'),select=row.querySelector('.sales-line-item'),suggestions=row.querySelector('.sales-line-suggestions');
+ search.addEventListener('focus',()=>renderSalesSuggestions(row,search.value));
+ search.addEventListener('input',()=>renderSalesSuggestions(row,search.value));
+ suggestions.addEventListener('click',e=>{const option=e.target.closest('[data-item-id]');if(!option)return;const item=(data.menuItems||[]).find(x=>x.id===option.dataset.itemId);if(!item)return;select.value=item.id;search.value=item.name;suggestions.classList.add('hidden');row.querySelector('.sales-line-price').value=item.price;updateSalesInvoiceTotal();});
+ document.addEventListener('click',e=>{if(!row.contains(e.target))suggestions.classList.add('hidden');});
  row.querySelectorAll('.sales-line-qty,.sales-line-price').forEach(input=>input.addEventListener('input',updateSalesInvoiceTotal));
 }
 function updateSalesInvoiceTotal(){
