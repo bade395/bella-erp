@@ -1,7 +1,7 @@
 const { getPool } = require("../lib/db");
 const { verifySession } = require("../lib/auth");
 
-const emptyState = () => ({ transactions: [], staff: [], suppliers: [], attendance: {}, managerPlan: { completed: {}, notes: "" } });
+const emptyState = () => ({ transactions: [], staff: [], suppliers: [], menuItems: [], attendance: {}, managerPlan: { completed: {}, notes: "" } });
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -21,6 +21,7 @@ module.exports = async function handler(req, res) {
       transactions: Array.isArray(body.transactions) ? body.transactions : [],
       staff: Array.isArray(body.staff) ? body.staff : [],
       suppliers: Array.isArray(body.suppliers) ? body.suppliers : [],
+      menuItems: Array.isArray(body.menuItems) ? body.menuItems : [],
       attendance: body.attendance && typeof body.attendance === "object" && !Array.isArray(body.attendance) ? body.attendance : {},
       managerPlan: body.managerPlan && typeof body.managerPlan === "object" && !Array.isArray(body.managerPlan) ? {
         completed: body.managerPlan.completed && typeof body.managerPlan.completed === "object" && !Array.isArray(body.managerPlan.completed) ? body.managerPlan.completed : {},
