@@ -399,6 +399,7 @@ function receivePurchase(id){
  item.stock=Number(item.stock||0)+qty;item.cost=Number(p.unitCost||item.cost||0);item.batches=Array.isArray(item.batches)?item.batches:[];item.batches.push({quantity:qty,expiryDate});
  p.receivedQty=Number(p.receivedQty||0)+qty;p.status=p.receivedQty>=Number(p.quantity)?'مستلم بالكامل':'مستلم جزئياً';p.invoiceNo=invoiceNo||p.invoiceNo||'';p.inspection=inspection;p.receivedDate=opsToday();
  data.inventoryMovements.push({id:crypto.randomUUID(),itemId:item.id,type:'وارد',quantity:qty,date:opsToday(),expiryDate,reason:'استلام وفحص طلب شراء '+p.orderNo+' — '+inspection});
+ const receiptId=crypto.randomUUID(),receiptBase=qty*Number(p.unitCost||0),receiptVat=receiptBase*Number(p.taxRate??15)/100;data.transactions.push({id:receiptId,type:'expense',date:opsToday(),amount:receiptBase+receiptVat,subtotal:receiptBase,vatAmount:receiptVat,taxRate:Number(p.taxRate??15),category:'مشتريات مخزون',desc:'استلام مشتريات '+p.orderNo+' — '+p.itemName,purchaseId:p.id,receiptId,supplierId:p.supplierId});
  save();toast('تم تسجيل الاستلام وتحديث رصيد المخزون');
 }
 function cancelPurchase(id){const p=data.purchases.find(x=>x.id===id);if(!p||!confirm('تأكيد إلغاء طلب الشراء؟'))return;p.status='ملغي';save();toast('تم إلغاء الطلب')}
@@ -458,13 +459,14 @@ document.getElementById('salesForm').addEventListener('submit',e=>{
  save();form.reset();document.getElementById('salesLines').innerHTML='';addSalesLine();updateSalesInvoiceTotal();form.elements.date.value=new Date().toISOString().slice(0,10);closeModal('salesModal');toast('تم حفظ الفاتورة بإجمالي '+money(amount));
 });
 document.getElementById('expensesForm').addEventListener('submit',e=>{e.preventDefault();const x=Object.fromEntries(new FormData(e.target));x.id=crypto.randomUUID();x.type='expense';x.amount=Number(x.amount);x.desc=x.desc||'مصروف';data.transactions.push(x);save();e.target.reset();e.target.elements.date.value=new Date().toISOString().slice(0,10);closeModal('expensesModal');toast('تم تسجيل المصروف')});
-document.getElementById('supplierForm').addEventListener('submit',e=>{e.preventDefault();const x=Object.fromEntries(new FormData(e.target));x.id=crypto.randomUUID();x.amount=Number(x.amount);data.suppliers.push(x);save();e.target.reset();closeModal('supplierModal');toast('تم حفظ المورد')});
+document.getElementById('supplierForm').addEventListener('submit',e=>{e.preventDefault();const x=Object.fromEntries(new FormData(e.target));const id=x.id||crypto.randomUUID(),old=data.suppliers.find(v=>v.id===id);if(old)Object.assign(old,x,{id});else data.suppliers.push({...x,id});save();e.target.reset();document.getElementById('supplierModalTitle').textContent='إضافة مورد جديد';closeModal('supplierModal');toast(old?'تم تحديث بيانات المورد':'تم حفظ بيانات المورد')});
 
+function editSupplier(id){const x=data.suppliers.find(v=>v.id===id);if(!x)return;const form=document.getElementById('supplierForm');form.reset();Object.entries(x).forEach(([k,v])=>{if(form.elements[k])form.elements[k].value=v??''});document.getElementById('supplierModalTitle').textContent='تعديل بيانات المورد';openModal('supplierModal');}
 document.getElementById('purchaseForm').addEventListener('submit',e=>{
  e.preventDefault();ensureOpsData();const x=Object.fromEntries(new FormData(e.target));const supplier=data.suppliers.find(v=>v.id===x.supplierId);
  if(!supplier){toast('أضف المورد أولاً ثم أنشئ طلب الشراء');return;}
- x.id=crypto.randomUUID();x.orderNo='PO-'+Date.now().toString().slice(-8);x.quantity=Number(x.quantity);x.unitCost=Number(x.unitCost);x.receivedQty=0;x.status='طلب شراء';
- data.purchases.push(x);save();e.target.reset();e.target.elements.date.value=opsToday();closeModal('purchaseModal');toast('تم إنشاء طلب الشراء');
+ x.id=crypto.randomUUID();x.orderNo='PO-'+Date.now().toString().slice(-8);x.quantity=Number(x.quantity);x.unitCost=Number(x.unitCost);x.taxRate=15;x.subtotal=x.quantity*x.unitCost;x.vatAmount=x.subtotal*.15;x.total=x.subtotal+x.vatAmount;x.receivedQty=0;x.status='طلب شراء';
+ data.purchases.push(x);save();e.target.reset();e.target.elements.date.value=opsToday();updatePurchaseTotals();closeModal('purchaseModal');toast('تم إنشاء طلب الشراء');
 });
 document.getElementById('inventoryItemForm').addEventListener('submit',e=>{
  e.preventDefault();ensureOpsData();const x=Object.fromEntries(new FormData(e.target));if(data.inventoryItems.some(v=>v.name.trim().toLowerCase()===x.name.trim().toLowerCase())){toast('الصنف مسجل بالفعل');return;}
