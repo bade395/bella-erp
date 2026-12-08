@@ -402,8 +402,8 @@ function renderPurchases(){
 }));
 }
 function renderInventory(){
- ensureRecipeData();renderRecipes();
- ensureOpsData();refreshOpsSelects();
+ ensureOpsData();ensureRecipeData();renderRecipes();
+ refreshOpsSelects();
  const q=(document.getElementById('inventorySearch')?.value||'').trim().toLocaleLowerCase('ar');
  const list=data.inventoryItems.filter(x=>!q||(x.name+' '+x.category+' '+x.sku).toLocaleLowerCase('ar').includes(q));
  const low=data.inventoryItems.filter(x=>Number(x.stock||0)<=Number(x.minStock||0)).length;
