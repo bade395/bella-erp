@@ -366,15 +366,15 @@ function renderPurchases(){
  const filter=document.getElementById('purchaseStatusFilter')?.value||'';
  const rows=data.purchases.filter(x=>!filter||x.status===filter).slice().reverse();
  const open=data.purchases.filter(x=>!['مستلم بالكامل','ملغي'].includes(x.status));
- const total=open.reduce((a,x)=>a+Number(x.quantity||0)*Number(x.unitCost||0),0);
+ const total=open.reduce((a,x)=>a+Number(x.quantity||0)*Number(x.unitCost||0)*(1+Number(x.taxRate??15)/100),0);
  const summary=[['إجمالي طلبات الشراء',data.purchases.length],['طلبات قيد التوريد',open.length],['قيمة الطلبات المفتوحة',money(total)],['عدد الموردين',data.suppliers.length]];
  const box=document.getElementById('purchaseSummary');if(box)box.innerHTML=summary.map((x,i)=>'<div class="panel p-4"><div class="muted text-sm">'+x[0]+'</div><div class="text-xl font-black mt-2">'+x[1]+'</div></div>').join('');
  const tableEl=document.getElementById('purchaseTable');if(!tableEl)return;
- tableEl.innerHTML=table(['رقم الطلب','تاريخ الطلب','المورد','الصنف','الكمية المطلوبة','المستلم','تكلفة الوحدة','موعد التوريد','الحالة','إجراء'],rows.map(x=>{
- const supplier=data.suppliers.find(v=>v.id===x.supplierId),received=Number(x.receivedQty||0),remaining=Math.max(0,Number(x.quantity||0)-received);
+ tableEl.innerHTML=table(['رقم الطلب','تاريخ الطلب','المورد','الصنف','الكمية المطلوبة','المستلم','سعر الوحدة','الإجمالي شامل الضريبة','موعد التوريد','الحالة','الفاتورة / إجراء'],rows.map(x=>{
+ const supplier=data.suppliers.find(v=>v.id===x.supplierId),received=Number(x.receivedQty||0),remaining=Math.max(0,Number(x.quantity||0)-received),base=Number(x.quantity||0)*Number(x.unitCost||0),grand=base*(1+Number(x.taxRate??15)/100);
  const action=x.status==='ملغي'||x.status==='مستلم بالكامل'?'—':'<button class="btn soft text-xs" onclick="receivePurchase(\''+x.id+'\')">استلام كمية</button> <button class="text-red-600 text-xs" onclick="cancelPurchase(\''+x.id+'\')">إلغاء</button>';
- return '<tr><td>'+esc(x.orderNo)+'</td><td>'+esc(x.date)+'</td><td>'+esc(supplier?.name||'مورد محذوف')+'</td><td>'+esc(x.itemName)+'</td><td>'+x.quantity+'</td><td>'+received+'</td><td>'+money(x.unitCost)+'</td><td>'+esc(x.expectedDate||'—')+'</td><td><span class="font-bold">'+esc(x.status)+'</span><div class="text-xs muted">'+esc(x.inspection||'بانتظار الاستلام')+'</div></td><td>'+action+(remaining>0&&x.status!=='ملغي'?'<div class="text-xs muted mt-1">متبقي '+remaining+'</div>':'')+(x.invoiceNo?'<div class="text-xs muted">فاتورة: '+esc(x.invoiceNo)+'</div>':'')+'<label class="text-xs block mt-1"><input type="checkbox" '+(x.invoiceReviewed?'checked':'')+' onchange="togglePurchaseInvoice(\''+x.id+'\',this.checked)"> مراجعة الفاتورة</label></td></tr>';
- }));
+ return '<tr><td>'+esc(x.orderNo)+'</td><td>'+esc(x.date)+'</td><td>'+esc(supplier?.name||'مورد محذوف')+'</td><td>'+esc(x.itemName)+'</td><td>'+x.quantity+' '+esc(x.unit||'عدد')+'</td><td>'+received+' '+esc(x.unit||'عدد')+'</td><td>'+money(x.unitCost)+'</td><td>'+money(grand)+'</td><td>'+esc(x.expectedDate||'—')+'</td><td><span class="font-bold">'+esc(x.status)+'</span><div class="text-xs muted">'+esc(x.inspection||'بانتظار الاستلام')+'</div></td><td><button class="btn soft text-xs" onclick="printPurchaseInvoice(\''+x.id+'\')">طباعة الفاتورة</button>'+action+(remaining>0&&x.status!=='ملغي'?'<div class="text-xs muted mt-1">متبقي '+remaining+'</div>':'')+(x.invoiceNo?'<div class="text-xs muted">فاتورة مورد: '+esc(x.invoiceNo)+'</div>':'')+'<label class="text-xs block mt-1"><input type="checkbox" '+(x.invoiceReviewed?'checked':'')+' onchange="togglePurchaseInvoice(\''+x.id+'\',this.checked)"> مراجعة الفاتورة</label></td></tr>';
+}));
 }
 function renderInventory(){
  ensureOpsData();refreshOpsSelects();
