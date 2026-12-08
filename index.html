@@ -264,11 +264,19 @@ function salesMenuOptions(selected=''){
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
  return '<option value="">اختر صنفاً من المنيو</option>'+items.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===selected?'selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
+function normalizeSalesSearch(value){
+ return String(value||'').normalize('NFKD').replace(/[\\u064B-\\u065F\\u0670]/g,'').replace(/[أإآٱ]/g,'ا').toLocaleLowerCase('ar').trim();
+}
 function renderSalesSuggestions(row,query=''){
  const box=row.querySelector('.sales-line-suggestions');if(!box)return;
- const q=String(query||'').trim().toLocaleLowerCase('ar');
+ const q=normalizeSalesSearch(query);
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
- const filtered=q?items.filter(x=>(String(x.name||'')+' '+String(x.category||'')).toLocaleLowerCase('ar').includes(q)):items;
+ let filtered=items;
+ if(q){
+  const normalized=items.map(x=>({item:x,name:normalizeSalesSearch(x.name),category:normalizeSalesSearch(x.category)}));
+  const starts=normalized.filter(x=>x.name.startsWith(q)||x.category.startsWith(q));
+  filtered=(starts.length?starts:normalized.filter(x=>x.name.includes(q)||x.category.includes(q))).map(x=>x.item);
+ }
  box.innerHTML=filtered.length?filtered.map(x=>'<button type="button" class="sales-suggestion w-full text-right px-3 py-2 hover:bg-rose-50 border-b last:border-0" data-item-id="'+esc(x.id)+'"><span class="font-bold block">'+esc(x.name)+'</span><span class="text-xs muted">'+esc(x.category||'')+' · '+money(x.price)+' ر.س</span></button>').join(''):'<div class="px-3 py-3 text-sm muted">لا توجد أصناف مطابقة</div>';
  box.classList.remove('hidden');
 }
