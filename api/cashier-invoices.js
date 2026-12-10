@@ -7,10 +7,8 @@ module.exports = async function handler(req, res) {
   const ownerKey = String(req.query?.ownerKey || "");
   if (!/^[0-9a-f-]{36}$/i.test(ownerKey)) return res.status(400).json({ error: "بيانات سجل الكاشير غير صحيحة." });
   try {
-    const result = await getPool().query("SELECT payload->'cashierOpenInvoices' AS invoices FROM bella_app_state WHERE id = $1", ["main"]);
-    if (!result.rowCount) return res.status(503).json({ error: "سجل الفواتير غير متاح حالياً." });
-    const invoices = Array.isArray(result.rows[0].invoices) ? result.rows[0].invoices : [];
-    return res.status(200).json({ invoices: invoices.filter(x => x && x.ownerKey === ownerKey && x.status === "open").map(({ ownerKey: _owner, ...invoice }) => invoice) });
+    const result = await getPool().query("SELECT payload FROM bella_cashier_open_invoices WHERE owner_key = $1 ORDER BY updated_at DESC", [ownerKey]);
+    return res.status(200).json({ invoices: result.rows.map(row => row.payload).filter(x => x && x.status === "open") });
   } catch (error) {
     console.error("Bella cashier invoices API error:", error);
     return res.status(500).json({ error: "تعذر تحميل الفواتير المفتوحة." });
