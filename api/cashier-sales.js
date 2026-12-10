@@ -70,9 +70,63 @@ module.exports = async function handler(req, res) {
       menuCategory: items.length === 1 ? items[0].category : "متعدد",
       items, amount, invoiceNo, stockConsumption: {}
     };
+
+    // Apply the same recipe-based stock consumption used by the main sales form.
+    const inventoryItems = Array.isArray(payload.inventoryItems) ? payload.inventoryItems : [];
+    const inventoryMovements = Array.isArray(payload.inventoryMovements) ? payload.inventoryMovements : [];
+    const recipes = payload.menuRecipes && typeof payload.menuRecipes === "object" ? payload.menuRecipes : {};
+    const grouped = {};
+    items.forEach(line => { grouped[line.menuItemId] = (grouped[line.menuItemId] || 0) + line.quantity; });
+    const unitFactor = (unit, stockUnit) => {
+      const u = String(unit || "").replace(/\\s/g, "").toLowerCase();
+      const st = String(stockUnit || "").replace(/\\s/g, "").toLowerCase();
+      const grams = ["جرام", "غرام", "جم", "g"], kgs = ["كجم", "كيلو", "كيلوجرام", "kg"];
+      const mls = ["مل", "ملليلتر", "ml"], liters = ["لتر", "l"];
+      if ((grams.includes(u) || kgs.includes(u)) && (grams.includes(st) || kgs.includes(st))) return (kgs.includes(u) ? 1000 : 1) / (kgs.includes(st) ? 1000 : 1);
+      if ((mls.includes(u) || liters.includes(u)) && (mls.includes(st) || liters.includes(st))) return (liters.includes(u) ? 1000 : 1) / (liters.includes(st) ? 1000 : 1);
+      if (["حبة", "عدد", "قطعة", "عبوة"].includes(u) && ["حبة", "عدد", "قطعة", "عبوة"].includes(st)) return 1;
+      return u === st ? 1 : null;
+    };
+    const consume = (item, quantity) => {
+      item.batches = Array.isArray(item.batches) ? item.batches : [];
+      const tracked = item.batches.reduce((sum, batch) => sum + Number(batch.quantity || 0), 0);
+      const untracked = Math.max(0, Number(item.stock || 0) - tracked);
+      if (untracked > 0) item.batches.push({ quantity: untracked, expiryDate: "" });
+      item.batches.sort((a, b) => String(a.expiryDate || "9999-12-31").localeCompare(String(b.expiryDate || "9999-12-31")));
+      let left = quantity;
+      for (const batch of item.batches) {
+        if (left <= 0) break;
+        const take = Math.min(left, Number(batch.quantity || 0));
+        batch.quantity = Number(batch.quantity || 0) - take;
+        left -= take;
+      }
+      item.batches = item.batches.filter(batch => Number(batch.quantity || 0) > 0.000001);
+      item.stock = Math.max(0, Number(item.stock || 0) - quantity);
+    };
+    for (const [menuId, quantity] of Object.entries(grouped)) {
+      const parts = recipes[menuId];
+      if (!Array.isArray(parts) || !parts.length || payload.menuRecipeStatus?.[menuId] === "draft" || quantity <= 0) continue;
+      for (const part of parts) {
+        const item = inventoryItems.find(x => x.id === part.inventoryItemId);
+        const factor = item ? unitFactor(part.unit, item.unit) : null;
+        if (!item || factor === null) continue;
+        const required = Number(part.quantity) * factor * quantity;
+        if (!(required > 0)) continue;
+        const deducted = Math.min(Number(item.stock || 0), required);
+        if (deducted > 0) consume(item, deducted);
+        inventoryMovements.push({
+          id: crypto.randomUUID(), itemId: item.id, type: "صرف مبيعات",
+          quantity: deducted, expectedQuantity: required,
+          shortage: Math.max(0, required - deducted), date,
+          reason: "استهلاك مبيعات " + invoiceNo + " — " + (items.find(x => x.menuItemId === menuId)?.itemName || menuId)
+        });
+      }
+      sale.stockConsumption[menuId] = true;
+    }
+    const updatedPayload = { ...payload, transactions: [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale], inventoryItems, inventoryMovements };
     await client.query(
-      "UPDATE bella_app_state SET payload = jsonb_set(COALESCE(payload, '{}'::jsonb), '{transactions}', COALESCE(payload->'transactions', '[]'::jsonb) || $1::jsonb, true), version = version + 1, updated_at = now() WHERE id = $2",
-      [JSON.stringify([sale]), "main"]
+      "UPDATE bella_app_state SET payload = $1::jsonb, version = version + 1, updated_at = now() WHERE id = $2",
+      [JSON.stringify(updatedPayload), "main"]
     );
     await client.query("COMMIT");
     limit.count += 1;
