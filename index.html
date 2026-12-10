@@ -344,7 +344,7 @@ function renderMenuManagement(){
  const filtered=items.filter(x=>!query||normalizeSalesSearch(x.name).includes(query)||normalizeSalesSearch(x.category).includes(query));
  const count=document.getElementById('menuManagementCount');if(count)count.textContent=items.length;
  const host=document.getElementById('menuManagementTable');if(!host)return;
- host.innerHTML=table(['الصنف','التصنيف','السعر الحالي (ر.س)','السعر الجديد (ر.س)'],filtered.map(x=>'<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category||'—')+'</td><td>'+money(x.price)+'</td><td><input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(x.id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'"></td></tr>')));
+ host.innerHTML=table(['الصنف','التصنيف','السعر الحالي (ر.س)','السعر الجديد (ر.س)'],filtered.map(x=>'<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category||'—')+'</td><td>'+money(x.price)+'</td><td><input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(x.id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'"></td></tr>'));
 }
 function saveMenuPrices(){
  if(!Array.isArray(data.menuItems))data.menuItems=[];
