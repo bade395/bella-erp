@@ -27,6 +27,11 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "أضف صنفاً واحداً على الأقل، وبحد أقصى 30 صنفاً." });
   }
 
+  const status = String(body.status || "completed");
+  const ownerKey = String(body.ownerKey || "");
+  if (!["open", "completed"].includes(status)) return res.status(400).json({ error: "حالة الفاتورة غير صحيحة." });
+  if ((status === "open" || body.draftId) && !/^[0-9a-f-]{36}$/i.test(ownerKey)) return res.status(400).json({ error: "تعذر التحقق من سجل الكاشير." });
+
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
@@ -37,6 +42,16 @@ module.exports = async function handler(req, res) {
     }
     const payload = state.rows[0].payload || {};
     const menu = Array.isArray(payload.menuItems) ? payload.menuItems : [];
+    const cashierOpenInvoices = Array.isArray(payload.cashierOpenInvoices) ? payload.cashierOpenInvoices : [];
+    if (status === "completed" && body.draftId) {
+      const linked = cashierOpenInvoices.find(x => x.id === String(body.draftId) && x.ownerKey === ownerKey);
+      if (!linked) { await client.query("ROLLBACK"); return res.status(404).json({ error: "الفاتورة المفتوحة غير موجودة في سجل هذا الكاشير." }); }
+      body.items = linked.items;
+      body.date = linked.date;
+      body.paymentMethod = linked.paymentMethod;
+      body.tableNumber = linked.tableNumber;
+      body.desc = linked.desc;
+    }
     const items = [];
     for (const submitted of body.items) {
       const menuItem = submitted.menuItemId ? menu.find(item => item && String(item.id) === String(submitted.menuItemId)) : null;
@@ -63,12 +78,27 @@ module.exports = async function handler(req, res) {
     const invoiceNo = "BR-" + Date.now() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
     const sale = {
       id, type: "income", date, paymentMethod: String(body.paymentMethod),
-      desc: String(body.desc || "فاتورة بيع عبر رابط الكاشير").trim().slice(0, 240),
+      desc: String(body.desc || "فاتورة بيع عبر رابط الكاشير").trim().slice(0, 240),\n      tableNumber: String(body.tableNumber || "").trim().slice(0, 20),
       category: items.length === 1 ? items[0].itemName : "فاتورة متعددة الأصناف",
       itemName: items.length === 1 ? items[0].itemName : "عدة أصناف",
       menuCategory: items.length === 1 ? items[0].category : "متعدد",
       items, amount, invoiceNo, stockConsumption: {}
     };
+
+    if (status === "open") {
+      const draftId = body.draftId ? String(body.draftId) : id;
+      const existingIndex = cashierOpenInvoices.findIndex(x => x.id === draftId && x.ownerKey === ownerKey);
+      const draft = { id: draftId, ownerKey, status: "open", invoiceNo: existingIndex >= 0 ? cashierOpenInvoices[existingIndex].invoiceNo : invoiceNo,
+        date, paymentMethod: String(body.paymentMethod), tableNumber: sale.tableNumber, desc: sale.desc,
+        items, amount, updatedAt: new Date().toISOString() };
+      if (existingIndex >= 0) cashierOpenInvoices[existingIndex] = draft;
+      else cashierOpenInvoices.push(draft);
+      const updatedPayload = { ...payload, cashierOpenInvoices };
+      await client.query("UPDATE bella_app_state SET payload = $1::jsonb, version = version + 1, updated_at = now() WHERE id = $2", [JSON.stringify(updatedPayload), "main"]);
+      await client.query("COMMIT");
+      limit.count += 1; attempts.set(ip, limit);
+      return res.status(201).json({ ok: true, id: draftId, invoiceNo: draft.invoiceNo, amount, status: "open" });
+    }
 
     // Apply the same recipe-based stock consumption used by the main sales form.
     const inventoryItems = Array.isArray(payload.inventoryItems) ? payload.inventoryItems : [];
@@ -122,7 +152,10 @@ module.exports = async function handler(req, res) {
       }
       sale.stockConsumption[menuId] = true;
     }
-    const updatedPayload = { ...payload, transactions: [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale], inventoryItems, inventoryMovements };
+    const remainingOpenInvoices = body.draftId
+      ? cashierOpenInvoices.filter(x => !(x.id === String(body.draftId) && x.ownerKey === ownerKey))
+      : cashierOpenInvoices;
+    const updatedPayload = { ...payload, cashierOpenInvoices: remainingOpenInvoices, transactions: [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale], inventoryItems, inventoryMovements };
     await client.query(
       "UPDATE bella_app_state SET payload = $1::jsonb, version = version + 1, updated_at = now() WHERE id = $2",
       [JSON.stringify(updatedPayload), "main"]
