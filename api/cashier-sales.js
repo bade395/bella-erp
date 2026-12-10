@@ -39,21 +39,20 @@ module.exports = async function handler(req, res) {
     const menu = Array.isArray(payload.menuItems) ? payload.menuItems : [];
     const items = [];
     for (const submitted of body.items) {
-      const menuItem = menu.find(item => item && String(item.id) === String(submitted.menuItemId || ""));
+      const menuItem = submitted.menuItemId ? menu.find(item => item && String(item.id) === String(submitted.menuItemId)) : null;
       const quantity = Number(submitted.quantity);
-      if (!menuItem || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1000) {
+      const itemName = String(menuItem?.name || submitted.itemName || "").trim().slice(0, 120);
+      const unitPrice = Number(submitted.unitPrice);
+      if (!itemName || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1000 ||
+          !Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1000000 ||
+          (submitted.menuItemId && !menuItem)) {
         await client.query("ROLLBACK");
-        return res.status(400).json({ error: "يوجد صنف غير صالح أو كمية غير صحيحة. حدّث المنيو وحاول مرة أخرى." });
-      }
-      const unitPrice = Number(menuItem.price);
-      if (!Number.isFinite(unitPrice) || unitPrice < 0) {
-        await client.query("ROLLBACK");
-        return res.status(400).json({ error: "سعر أحد الأصناف غير صالح في المنيو." });
+        return res.status(400).json({ error: "يوجد صنف غير صالح أو كمية أو سعر غير صحيح." });
       }
       items.push({
-        menuItemId: String(menuItem.id),
-        itemName: String(menuItem.name),
-        category: String(menuItem.category || "أصناف المنيو"),
+        ...(menuItem ? { menuItemId: String(menuItem.id) } : {}),
+        itemName,
+        category: String(menuItem?.category || submitted.category || "بيع يدوي").trim().slice(0, 80),
         quantity,
         unitPrice,
         total: Math.round(quantity * unitPrice * 100) / 100
@@ -64,7 +63,7 @@ module.exports = async function handler(req, res) {
     const invoiceNo = "BR-" + Date.now() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
     const sale = {
       id, type: "income", date, paymentMethod: String(body.paymentMethod),
-      desc: "فاتورة بيع عبر رابط الكاشير",
+      desc: String(body.desc || "فاتورة بيع عبر رابط الكاشير").trim().slice(0, 240),
       category: items.length === 1 ? items[0].itemName : "فاتورة متعددة الأصناف",
       itemName: items.length === 1 ? items[0].itemName : "عدة أصناف",
       menuCategory: items.length === 1 ? items[0].category : "متعدد",
@@ -76,7 +75,7 @@ module.exports = async function handler(req, res) {
     const inventoryMovements = Array.isArray(payload.inventoryMovements) ? payload.inventoryMovements : [];
     const recipes = payload.menuRecipes && typeof payload.menuRecipes === "object" ? payload.menuRecipes : {};
     const grouped = {};
-    items.forEach(line => { grouped[line.menuItemId] = (grouped[line.menuItemId] || 0) + line.quantity; });
+    items.forEach(line => { if (line.menuItemId) grouped[line.menuItemId] = (grouped[line.menuItemId] || 0) + line.quantity; });
     const unitFactor = (unit, stockUnit) => {
       const u = String(unit || "").replace(/\\s/g, "").toLowerCase();
       const st = String(stockUnit || "").replace(/\\s/g, "").toLowerCase();
