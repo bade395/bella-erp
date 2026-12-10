@@ -322,7 +322,9 @@ function renderSalesSuggestions(row,query=''){
   const starts=normalized.filter(x=>x.name.startsWith(q)||x.category.startsWith(q));
   filtered=(starts.length?starts:normalized.filter(x=>x.name.includes(q)||x.category.includes(q))).map(x=>x.item);
  }
- box.innerHTML=filtered.length?filtered.map(x=>'<button type="button" class="sales-suggestion w-full text-right px-3 py-2 hover:bg-rose-50 border-b last:border-0" data-item-id="'+esc(x.id)+'"><span class="font-bold block">'+esc(x.name)+'</span><span class="text-xs muted">'+esc(x.category||'')+' · '+money(x.price)+' ر.س</span></button>').join(''):'<div class="px-3 py-3 text-sm muted">لا توجد أصناف مطابقة</div>';
+ const matches=filtered.length?filtered.map(x=>'<button type="button" class="sales-suggestion w-full text-right px-3 py-2 hover:bg-rose-50 border-b last:border-0" data-item-id="'+esc(x.id)+'"><span class="font-bold block">'+esc(x.name)+'</span><span class="text-xs muted">'+esc(x.category||'')+' · '+money(x.price)+' ر.س</span></button>').join(''):'';
+ const manual=q?'<button type="button" class="w-full text-right px-3 py-3 text-sm font-bold text-rose-800 bg-rose-50 hover:bg-rose-100" data-manual-item="1">＋ استخدام «'+esc(query.trim())+'» كصنف خارج المنيو</button>':'';
+ box.innerHTML=matches+manual+(!matches&&!manual?'<div class="px-3 py-3 text-sm muted">اكتب اسم الصنف أو اختر صنفًا من المنيو</div>':'');
  box.classList.remove('hidden');
 }
 function printPurchaseInvoice(id){
@@ -352,13 +354,18 @@ function renderSalesMenuOptions(){
 function addSalesLine(){
  const host=document.getElementById('salesLines');if(!host)return;
  const row=document.createElement('div');row.className='sales-line panel p-3';
- row.innerHTML='<div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end"><div class="text-xs font-bold md:col-span-5 relative"><label class="block">الصنف<input type="search" class="field mt-1 sales-line-search" placeholder="ابحث باسم الصنف أو القسم..." autocomplete="off"></label><div class="sales-line-suggestions hidden absolute right-0 left-0 top-full mt-1 bg-white border rounded-xl shadow-xl z-30 max-h-64 overflow-y-auto"></div><select class="sales-line-item" required style="display:none">'+salesMenuOptions()+'</select></div><label class="text-xs font-bold md:col-span-2">الكمية<input class="field mt-1 sales-line-qty" type="number" min="1" step="1" value="1" required></label><label class="text-xs font-bold md:col-span-2">سعر الوحدة<input class="field mt-1 sales-line-price" type="number" min="0.01" step=".01" required></label><div class="md:col-span-2"><div class="text-xs muted">الإجمالي</div><b class="sales-line-total block mt-2">0 ر.س</b></div><button type="button" class="btn soft md:col-span-1" title="حذف البند">✕</button></div>';
+ row.innerHTML='<div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end"><div class="text-xs font-bold md:col-span-5 relative"><label class="block">الصنف<input type="search" class="field mt-1 sales-line-search" placeholder="اختر من المنيو أو اكتب صنفًا يدويًا..." autocomplete="off" required></label><div class="sales-line-suggestions hidden absolute right-0 left-0 top-full mt-1 bg-white border rounded-xl shadow-xl z-30 max-h-64 overflow-y-auto"></div><select class="sales-line-item" style="display:none">'+salesMenuOptions()+'</select><p class="text-[10px] muted mt-1">يمكنك كتابة صنف غير موجود في المنيو وتحديد سعره بنفسك.</p></div><label class="text-xs font-bold md:col-span-2">الكمية<input class="field mt-1 sales-line-qty" type="number" min="0.01" step="0.01" value="1" required></label><label class="text-xs font-bold md:col-span-2">سعر الوحدة<input class="field mt-1 sales-line-price" type="number" min="0.01" step=".01" required></label><div class="md:col-span-2"><div class="text-xs muted">الإجمالي</div><b class="sales-line-total block mt-2">0 ر.س</b></div><button type="button" class="btn soft md:col-span-1" title="حذف البند">✕</button></div>';
  host.appendChild(row);
  row.querySelector('button').addEventListener('click',()=>{row.remove();updateSalesInvoiceTotal()});
  const search=row.querySelector('.sales-line-search'),select=row.querySelector('.sales-line-item'),suggestions=row.querySelector('.sales-line-suggestions');
  search.addEventListener('focus',()=>renderSalesSuggestions(row,search.value));
- search.addEventListener('input',()=>renderSalesSuggestions(row,search.value));
- suggestions.addEventListener('click',e=>{const option=e.target.closest('[data-item-id]');if(!option)return;const item=(data.menuItems||[]).find(x=>x.id===option.dataset.itemId);if(!item)return;select.value=item.id;search.value=item.name;suggestions.classList.add('hidden');row.querySelector('.sales-line-price').value=item.price;updateSalesInvoiceTotal();});
+ search.addEventListener('input',()=>{if(select.value){const selected=(data.menuItems||[]).find(x=>x.id===select.value);if(!selected||normalizeSalesSearch(selected.name)!==normalizeSalesSearch(search.value))select.value='';}renderSalesSuggestions(row,search.value);});
+ suggestions.addEventListener('click',e=>{
+  const manual=e.target.closest('[data-manual-item]');if(manual){select.value='';suggestions.classList.add('hidden');row.querySelector('.sales-line-price').focus();return;}
+  const option=e.target.closest('[data-item-id]');if(!option)return;
+  const item=(data.menuItems||[]).find(x=>x.id===option.dataset.itemId);if(!item)return;
+  select.value=item.id;search.value=item.name;suggestions.classList.add('hidden');row.querySelector('.sales-line-price').value=item.price;updateSalesInvoiceTotal();
+ });
  document.addEventListener('click',e=>{if(!row.contains(e.target))suggestions.classList.add('hidden');});
  row.querySelectorAll('.sales-line-qty,.sales-line-price').forEach(input=>input.addEventListener('input',updateSalesInvoiceTotal));
 }
@@ -581,12 +588,17 @@ document.getElementById('salesForm').addEventListener('submit',e=>{
  e.preventDefault();
  const form=e.target,fd=new FormData(form),lines=[];
  document.querySelectorAll('#salesLines .sales-line').forEach(row=>{
-  const item=(data.menuItems||[]).find(m=>m.id===row.querySelector('.sales-line-item').value);
+  const select=row.querySelector('.sales-line-item'),typedName=row.querySelector('.sales-line-search').value.trim();
+  const item=(data.menuItems||[]).find(m=>m.id===select.value);
   const quantity=Number(row.querySelector('.sales-line-qty').value),unitPrice=Number(row.querySelector('.sales-line-price').value);
-  if(item&&quantity>0&&unitPrice>0)lines.push({menuItemId:item.id,itemName:item.name,category:item.category,quantity,unitPrice,total:quantity*unitPrice});
+  if(typedName&&quantity>0&&Number.isFinite(quantity)&&unitPrice>0&&Number.isFinite(unitPrice)){
+   const line={itemName:item?.name||typedName,category:item?.category||'أصناف خارج المنيو',quantity,unitPrice,total:quantity*unitPrice};
+   if(item)line.menuItemId=item.id;
+   lines.push(line);
+  }
  });
- if(!lines.length){toast('أضف صنفاً واحداً على الأقل وحدد الكمية والسعر');return;}
- if(document.querySelectorAll('#salesLines .sales-line').length!==lines.length){toast('يرجى استكمال بيانات جميع بنود الفاتورة');return;}
+ if(!lines.length){toast('أضف صنفاً واحداً على الأقل واكتب اسمه وحدد الكمية والسعر');return;}
+ if(document.querySelectorAll('#salesLines .sales-line').length!==lines.length){toast('يرجى استكمال اسم الصنف والكمية والسعر لجميع بنود الفاتورة');return;}
  const amount=lines.reduce((sum,line)=>sum+line.total,0);
  const saleTx={id:crypto.randomUUID(),type:'income',date:fd.get('date'),paymentMethod:fd.get('paymentMethod'),desc:fd.get('desc')||('فاتورة بيع — '+lines.length+' أصناف'),category:lines.length===1?lines[0].itemName:'فاتورة متعددة الأصناف',itemName:lines.length===1?lines[0].itemName:'عدة أصناف',menuCategory:lines.length===1?lines[0].category:'متعدد',items:lines,amount,invoiceNo:'BR-'+Date.now()};applyTransactionRecipeConsumption(saleTx);data.transactions.push(saleTx);
  save();form.reset();document.getElementById('salesLines').innerHTML='';addSalesLine();updateSalesInvoiceTotal();form.elements.date.value=new Date().toISOString().slice(0,10);closeModal('salesModal');toast('تم حفظ الفاتورة بإجمالي '+money(amount));
