@@ -523,7 +523,7 @@ function receivePurchase(id){
  if(!item){item={id:crypto.randomUUID(),name:String(p.itemName||'').trim(),category:'مواد مشتراة',unit:p.unit||'وحدة',stock:0,minStock:0,cost:0,recipeOnly:false};data.inventoryItems.push(item);}
  const factor=recipeUnitFactor(p.unit||item.unit,item.unit);
  if(factor===null){toast('وحدة الشراء غير متوافقة مع وحدة المخزون للصنف '+item.name+'. استخدم وحدات قابلة للتحويل مثل كجم/جرام أو لتر/مل.');return;}
- const stockQty=qty*factor,previousStock=Number(item.stock||0),previousCost=Number(item.cost||0),incomingUnitCost=Number(p.unitCost||0)/factor;
+ const stockQty=qty*factor,previousStock=Number(item.stock||0),previousCost=Number(item.cost||0),incomingUnitCost=Math.max(0,Number(p.unitCost||0)-Number(p.discount||0)/Math.max(1,Number(p.quantity||0)))/factor;
  item.recipeOnly=false;item.stock=previousStock+stockQty;item.cost=item.stock>0?((previousStock*previousCost)+(stockQty*incomingUnitCost))/item.stock:incomingUnitCost;item.batches=Array.isArray(item.batches)?item.batches:[];item.batches.push({quantity:stockQty,expiryDate,purchaseId:p.id,sourceQuantity:qty,sourceUnit:p.unit});
  p.receivedQty=Number(p.receivedQty||0)+qty;p.status=p.receivedQty>=Number(p.quantity)?'مستلم بالكامل':'مستلم جزئياً';p.invoiceNo=invoiceNo||p.invoiceNo||'';p.inspection=inspection;p.receivedDate=opsToday();
  data.inventoryMovements.push({id:crypto.randomUUID(),itemId:item.id,purchaseId:p.id,purchaseOrderNo:p.orderNo,type:'وارد مشتريات',quantity:stockQty,purchaseQuantity:qty,purchaseUnit:p.unit,date:opsToday(),expiryDate,reason:'استلام وفحص طلب شراء '+p.orderNo+' — '+inspection});
