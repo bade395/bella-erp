@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#3b101e"><title>تسجيل المبيعات | Bella Rose</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fbf7f6;color:#351923;font-family:Cairo,sans-serif}.top{background:linear-gradient(105deg,#2b0c18,#4a1425 55%,#270c17);color:#fff;padding:22px max(18px,calc((100% - 900px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:900;font-size:21px;letter-spacing:.4px}.sub{font-size:11px;color:#f0d8df}.wrap{max-width:900px;margin:28px auto;padding:0 16px}.card{background:#fff;border:1px solid #eee3e5;border-radius:20px;padding:22px;box-shadow:0 3px 12px #3b10200a;margin-bottom:16px}.muted{color:#92868a;font-size:12px}.row{display:grid;grid-template-columns:minmax(0,1fr) 130px 42px;gap:10px;align-items:end;margin-top:12px}.field{width:100%;border:1px solid #eadde2;border-radius:12px;padding:11px;background:#fff;font:inherit;font-size:14px;color:#351923}.field:focus{outline:2px solid #d8b6c1;border-color:#81243e}label{font-size:12px;font-weight:800;display:block}.fieldlabel{display:block;margin-bottom:6px}.btn{border:0;border-radius:12px;padding:12px 17px;font:inherit;font-weight:900;cursor:pointer}.primary{background:#81243e;color:#fff}.soft{background:#f8e9eb;color:#81243e}.remove{height:44px;padding:0 10px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.total{display:flex;justify-content:space-between;align-items:center;background:#fbf1f3;color:#70213a;border-radius:14px;padding:16px;font-weight:900;margin-top:18px}.total strong{font-size:23px}.notice{padding:13px 15px;border-radius:12px;margin:12px 0;font-size:13px;display:none}.error{background:#fff0f0;color:#a32139}.success{background:#eaf8f0;color:#176b43}.btn:disabled{opacity:.6;cursor:wait}.small{font-size:11px;color:#92868a;margin-top:5px}@media(max-width:620px){.wrap{margin:16px auto}.card{padding:16px}.row{grid-template-columns:minmax(0,1fr) 88px 38px;gap:6px}.field{padding:10px 8px;font-size:12px}.top{padding:18px}.brand{font-size:18px}}
+</style>
+</head>
+<body>
+<header class="top"><div><div class="brand">BELLA ROSE</div><div class="sub">LOUNGE &amp; CAFÉ · تسجيل المبيعات</div></div><div class="sub">نقطة بيع الكاشير</div></header>
+<main class="wrap">
+ <section class="card"><h2 style="margin:0 0 5px;font-size:20px">تسجيل فاتورة بيع جديدة</h2><p class="muted" style="margin:0">اختر الأصناف والكميات وطريقة الدفع، ثم احفظ الفاتورة.</p><div id="notice" class="notice"></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:18px">
+   <label><span class="fieldlabel">تاريخ البيع</span><input id="saleDate" class="field" type="date" required></label>
+   <label><span class="fieldlabel">طريقة الدفع</span><select id="paymentMethod" class="field"><option>مدى</option><option>نقدي</option><option>تحويل بنكي</option><option>بطاقة ائتمانية</option><option>تطبيق توصيل</option></select></label>
+  </div>
+ </section>
+ <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h3 style="margin:0">أصناف الفاتورة</h3><div id="menuStatus" class="small">جارٍ تحميل المنيو...</div></div><button class="btn soft" type="button" id="addLine">＋ إضافة صنف</button></div>
+  <div id="lines"></div><div class="total"><span>إجمالي الفاتورة</span><strong id="total">0.00 ر.س</strong></div>
+  <div class="actions"><button class="btn primary" id="saveSale" type="button" disabled>حفظ الفاتورة</button><button class="btn soft" id="reloadMenu" type="button">تحديث المنيو</button></div>
+ </section>
+ <p class="muted" style="text-align:center">واجهة تسجيل فقط — لا تعرض سجل المبيعات أو بيانات الإدارة.</p>
+</main>
+<script>
+let menuItems=[];
+const $=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat('ar-SA',{style:'currency',currency:'SAR',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
+function localToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function notify(message,type='error'){const el=$('notice');el.textContent=message;el.className='notice '+type;el.style.display='block'}
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function loadMenu(){
+ $('menuStatus').textContent='جارٍ تحميل المنيو...';$('saveSale').disabled=true;
+ try{const r=await fetch('/api/cashier-menu',{cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'تعذر تحميل المنيو');menuItems=Array.isArray(j.items)?j.items:[];$('menuStatus').textContent=menuItems.length?'تم تحميل '+menuItems.length+' صنفاً من المنيو.':'لا توجد أصناف في المنيو.';$('saveSale').disabled=!menuItems.length;if(!$('lines').children.length&&menuItems.length)addLine()}
+ catch(e){$('menuStatus').textContent=e.message;notify(e.message)}
+}
+function addLine(){
+ if(!menuItems.length)return;
+ const row=document.createElement('div');row.className='row';
+ row.innerHTML='<label><span class="fieldlabel">الصنف</span><select class="field item"><option value="">اختر الصنف</option>'+menuItems.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+' — '+money(x.price)+'</option>').join('')+'</select><span class="small category"></span></label><label><span class="fieldlabel">الكمية</span><input class="field qty" type="number" min="0.01" max="1000" step="0.01" value="1"></label><button class="btn soft remove" type="button" title="حذف الصنف">×</button>';
+ $('lines').appendChild(row);
+ row.querySelector('.item').addEventListener('change',()=>{const item=menuItems.find(x=>x.id===row.querySelector('.item').value);row.querySelector('.category').textContent=item?item.category+' · '+money(item.price):'';updateTotal()});
+ row.querySelector('.qty').addEventListener('input',updateTotal);
+ row.querySelector('.remove').addEventListener('click',()=>{row.remove();updateTotal()});
+ updateTotal();
+}
+function getLines(){return [...document.querySelectorAll('.row')].map(row=>({menuItemId:row.querySelector('.item').value,quantity:Number(row.querySelector('.qty').value)}))}
+function updateTotal(){const amount=getLines().reduce((sum,line)=>{const item=menuItems.find(x=>x.id===line.menuItemId);return sum+(item?item.price*line.quantity:0)},0);$('total').textContent=money(amount)}
+$('addLine').addEventListener('click',addLine);$('reloadMenu').addEventListener('click',loadMenu);
+$('saveSale').addEventListener('click',async()=>{
+ const all=getLines(),items=all.filter(x=>x.menuItemId&&Number.isFinite(x.quantity)&&x.quantity>0);
+ if(!items.length||items.length!==all.length){notify('اختر صنفاً وحدد كمية صحيحة لكل بند.');return}
+ const btn=$('saveSale');btn.disabled=true;btn.textContent='جارٍ حفظ الفاتورة...';$('notice').style.display='none';
+ try{const r=await fetch('/api/cashier-sales',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:$('saleDate').value,paymentMethod:$('paymentMethod').value,items})});const j=await r.json();if(!r.ok)throw new Error(j.error||'تعذر حفظ الفاتورة');notify('تم تسجيل الفاتورة '+j.invoiceNo+' بإجمالي '+money(j.amount),'success');$('lines').innerHTML='';addLine();$('paymentMethod').value='مدى';$('saleDate').value=localToday()}
+ catch(e){notify(e.message)}
+ finally{btn.disabled=!menuItems.length;btn.textContent='حفظ الفاتورة'}
+});
+$('saleDate').value=localToday();loadMenu();
+</script>
+</body></html>
