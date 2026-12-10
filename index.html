@@ -121,6 +121,15 @@
 <section id="recipes" class="page hiddenpage space-y-5"><div class="panel p-5 flex flex-wrap justify-between items-center gap-3"><div><h1 class="font-black text-2xl">وصفات المنيو واستهلاك المكونات</h1><p class="muted text-sm mt-1">إدارة وصفات المنتجات ومقادير المكونات ومراجعة الأصناف التي تحتاج تسوية — منفصلة عن شاشة الجرد وحركات المخزون</p></div><div class="flex flex-wrap gap-2"><button class="btn soft" onclick="settleUnprocessedSales()">تسوية المبيعات الجاهزة</button><button class="btn primary" onclick="openRecipeEditor()">＋ إعداد وصفة</button></div></div><div id="recipeSummary" class="grid sm:grid-cols-3 gap-3"></div><div class="panel p-5 space-y-3"><div class="flex flex-wrap justify-between items-center gap-2"><div><h3 class="font-black text-lg">دليل وصفات الأصناف</h3><p class="text-xs muted mt-1">ابحث عن المنتج أو التصنيف أو المكوّن للوصول للوصفة وتعديلها</p></div><input id="recipeSearch" class="field !w-full sm:!w-72" placeholder="ابحث عن صنف أو مكوّن..." oninput="renderRecipes()"></div><div id="recipeTable" class="tablewrap"></div></div><div class="panel p-5 space-y-3"><div><h3 class="font-black text-lg">الأصناف التي تحتاج تسوية</h3><p class="text-xs muted mt-1">تفاصيل الأصناف المباعة التي لم يُخصم استهلاكها من المخزون بعد</p></div><div id="settlementTable" class="tablewrap"></div></div></section>
 <section id="menuManagement" class="page hiddenpage space-y-5">
  <div class="panel p-5 flex flex-wrap justify-between items-center gap-3"><div><h1 class="font-black text-2xl">إدارة المنيو والأسعار</h1><p class="muted text-sm mt-1">عدّل السعر الأساسي للصنف؛ سيُستخدم في الفواتير الجديدة وعند تعديل فاتورة محفوظة، دون تغيير الفواتير القديمة تلقائياً.</p></div><div class="soft rounded-xl px-4 py-2 text-sm font-bold">عدد الأصناف: <span id="menuManagementCount">0</span></div></div>
+ <div class="panel p-5 space-y-4">
+  <div class="flex items-center justify-between gap-3 flex-wrap"><div><h2 class="font-black text-lg">＋ إضافة منتج جديد</h2><p class="muted text-xs mt-1">أضف الصنف إلى المنيو ليظهر ضمن اختيارات الفواتير الجديدة.</p></div></div>
+  <form id="newMenuItemForm" onsubmit="addMenuItem(event)" class="grid md:grid-cols-4 gap-3 items-end">
+   <label class="text-sm font-bold">اسم المنتج<input class="field mt-1" name="name" required maxlength="120" placeholder="مثال: لاتيه"></label>
+   <label class="text-sm font-bold">التصنيف<input class="field mt-1" name="category" required maxlength="80" placeholder="مثال: القهوة الساخنة"></label>
+   <label class="text-sm font-bold">السعر (ر.س)<input class="field mt-1" name="price" type="number" min="0" step="0.01" required placeholder="0.00"></label>
+   <button class="btn primary h-11" type="submit">＋ حفظ المنتج</button>
+  </form>
+ </div>
  <div class="panel p-5 space-y-4"><div class="flex flex-wrap justify-between items-center gap-3"><div><h2 class="font-black text-lg">قائمة الأصناف</h2><p class="muted text-xs mt-1">احتفظنا بمعرّفات الأصناف الحالية حتى تظل الوصفات مرتبطة بها.</p></div><input id="menuManagementSearch" class="field sm:!w-80" placeholder="ابحث باسم الصنف أو التصنيف..." oninput="renderMenuManagement()"></div><div id="menuManagementTable" class="tablewrap"></div><div class="flex flex-wrap justify-between items-center gap-3 border-t pt-4"><span class="text-xs muted">التعديلات لا تُطبق إلا بعد الضغط على حفظ الأسعار.</span><button class="btn primary" onclick="saveMenuPrices()">حفظ الأسعار الجديدة</button></div></div>
 </section>
 <section id="shiftHandover" class="page hiddenpage space-y-5">
@@ -345,6 +354,22 @@ function renderMenuManagement(){
  const count=document.getElementById('menuManagementCount');if(count)count.textContent=items.length;
  const host=document.getElementById('menuManagementTable');if(!host)return;
  host.innerHTML=table(['الصنف','التصنيف','السعر الحالي (ر.س)','السعر الجديد (ر.س)'],filtered.map(x=>'<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category||'—')+'</td><td>'+money(x.price)+'</td><td><input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(x.id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'"></td></tr>'));
+}
+function addMenuItem(event){
+ event.preventDefault();
+ const form=event.currentTarget;
+ const values=Object.fromEntries(new FormData(form).entries());
+ const name=String(values.name||'').trim(),category=String(values.category||'').trim(),price=Number(values.price);
+ if(!name||!category||!Number.isFinite(price)||price<0){toast('أدخل اسم المنتج والتصنيف وسعراً صحيحاً غير سالب');return;}
+ if(!Array.isArray(data.menuItems))data.menuItems=[];
+ const duplicate=data.menuItems.some(x=>normalizeSalesSearch(x.name)===normalizeSalesSearch(name)&&normalizeSalesSearch(x.category)===normalizeSalesSearch(category));
+ if(duplicate){toast('هذا المنتج موجود بالفعل في نفس التصنيف');return;}
+ data.menuItems.push({id:crypto.randomUUID(),name,category,price});
+ save();
+ form.reset();
+ renderMenuManagement();
+ renderSalesMenuOptions();
+ toast('تمت إضافة المنتج إلى المنيو بنجاح');
 }
 function saveMenuPrices(){
  if(!Array.isArray(data.menuItems))data.menuItems=[];
