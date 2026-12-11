@@ -33,7 +33,7 @@ module.exports = async function handler(req, res) {
       if (!employeeId || !fileName || !encoded) return res.status(400).json({ error: "بيانات الملف غير مكتملة." });
       if (!(mimeType === "application/pdf" || mimeType.startsWith("image/"))) return res.status(415).json({ error: "يسمح بملفات PDF والصور فقط." });
       const buffer = Buffer.from(encoded, "base64");
-      if (!buffer.length || buffer.length > 8 * 1024 * 1024) return res.status(413).json({ error: "الحد الأقصى لحجم الملف 8 ميجابايت." });
+      if (!buffer.length || buffer.length > 3 * 1024 * 1024) return res.status(413).json({ error: "الحد الأقصى لحجم الملف 3 ميجابايت." });
       const id = crypto.randomUUID();
       const result = await db.query("INSERT INTO bella_staff_files (id, employee_id, file_name, mime_type, file_size, category, file_data) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, employee_id, file_name, mime_type, file_size, category, created_at", [id, employeeId, fileName, mimeType, buffer.length, category, buffer]);
       return res.status(201).json({ file: result.rows[0] });
@@ -51,4 +51,4 @@ module.exports = async function handler(req, res) {
   }
 };
 
-module.exports.config = { api: { bodyParser: { sizeLimit: "12mb" } } };
+module.exports.config = { api: { bodyParser: { sizeLimit: "4.2mb" } } };
