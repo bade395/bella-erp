@@ -755,30 +755,38 @@ function loadStaffOcrLibrary(){
   document.head.appendChild(script);
  });
 }
-function extractStaffIdentityFields(rawText){
+function extractStaffIdentityFields(rawText,priorityText=''){
  const raw=String(rawText||'').replace(/\r/g,'\n');
- const lines=raw.split(/\n+/).map(x=>x.replace(/[|¦]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+ const priority=String(priorityText||'').replace(/\r/g,'\n');
  const norm=normalizeOcrDigits(raw);
  const idMatches=[...norm.matchAll(/(?:^|[^0-9])([12][0-9]{9})(?=$|[^0-9])/g)].map(x=>x[1]);
  const nationalId=idMatches[0]||'';
  const forbidden=/(صاحب\s*العمل|جهة\s*العمل|اسم\s*العمل|الكفيل|كفيل|sponsor|employer|company|المملكة|العربية|السعودية|هوية|وطنية|مقيم|إقامة|رقم|تاريخ|ميلاد|انتهاء|الجنسية|الجواز|وزارة|الداخلية|بطاقة|identity|national|date|birth|expiry|issue|number)/i;
  const clean=v=>String(v||'').replace(/^[\s:：؛,.-]+|[\s:：؛,.-]+$/g,'').replace(/\s+/g,' ').trim();
- const candidates=[];
- for(let i=0;i<lines.length;i++){
-  const line=clean(lines[i]);
-  if(forbidden.test(line))continue;
-  const label=line.match(/^(?:الاسم|الاسم\s+بالكامل|اسم\s+حامل\s+الهوية|اسم\s+صاحب\s+الهوية|name)\s*[:：-]?\s*(.*)$/i);
-  let value=label?clean(label[1]):'';
-  if(label&&!value){
-   for(let j=i+1;j<Math.min(lines.length,i+3);j++){
-    if(forbidden.test(lines[j]))break;
-    if(/[\u0600-\u06FF]/.test(lines[j])&&lines[j].split(' ').length>=2){value=clean(lines[j]);break;}
+ const collect=text=>{
+  const lines=String(text||'').split(/\n+/).map(x=>x.replace(/[|¦]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+  const found=[];
+  for(let i=0;i<lines.length;i++){
+   const line=clean(lines[i]);
+   if(forbidden.test(line))continue;
+   const label=line.match(/^(?:الاسم|الاسم\s+بالكامل|اسم\s+حامل\s+الهوية|اسم\s+صاحب\s+الهوية|name)\s*[:：-]?\s*(.*)$/i);
+   let value=label?clean(label[1]):'';
+   if(label&&!value){
+    for(let j=i+1;j<Math.min(lines.length,i+3);j++){
+     if(forbidden.test(lines[j]))break;
+     if(/[\u0600-\u06FF]/.test(lines[j])&&lines[j].split(' ').length>=2){value=clean(lines[j]);break;}
+    }
    }
+   // في المنطقة العلوية: الاسم هو أول سطر عربي صالح أسفل شعار المملكة.
+   if(!value&&!label&&/[\u0600-\u06FF]/.test(line)&&line.split(' ').length>=2&&!/[0-9٠-٩]{3}/.test(line))value=line;
+   value=value.replace(/[^\u0600-\u06FFa-zA-Z\s'-]/g,' ').replace(/\s+/g,' ').trim();
+   if(value&&value.split(' ').length>=2&&!forbidden.test(value)&&!found.includes(value))found.push(value);
   }
-  if(!value&&!label&&/[\u0600-\u06FF]/.test(line)&&line.split(' ').length>=3&&!/[0-9٠-٩]{3}/.test(line))value=line;
-  value=value.replace(/[^\u0600-\u06FFa-zA-Z\s'-]/g,' ').replace(/\s+/g,' ').trim();
-  if(value&&value.split(' ').length>=2&&!forbidden.test(value)&&!candidates.includes(value))candidates.push(value);
- }
+  return found;
+ };
+ const priorityCandidates=collect(priority),allCandidates=collect(raw);
+ const candidates=[...priorityCandidates,...allCandidates.filter(x=>!priorityCandidates.includes(x))];
+ const lines=raw.split(/\n+/).map(x=>clean(x)).filter(Boolean);
  return{name:candidates[0]||'',nameCandidates:candidates.slice(0,12),nationalId,lines};
 }
 function applyStaffOcrName(value){if(value)document.querySelector('#staffForm [name="name"]').value=value;}
@@ -804,8 +812,14 @@ async function analyzeStaffIdentity(){
   step.textContent='الخطوة 2 من 3: تحسين الصورة';status.textContent='جارٍ تحسين الصورة لرفع دقة القراءة...';
   const prepared=await prepareStaffIdentityImage(file);
   step.textContent='الخطوة 3 من 3: قراءة النص';status.textContent='جارٍ قراءة النص العربي والإنجليزي...';
+  // قراءة الشريط العلوي أسفل شعار المملكة بشكل مستقل، ثم قراءة البطاقة كاملة.
+  const topCanvas=document.createElement('canvas');
+  topCanvas.width=prepared.width;
+  topCanvas.height=Math.max(1,Math.round(prepared.height*.52));
+  topCanvas.getContext('2d').drawImage(prepared,0,0,prepared.width,topCanvas.height,0,0,prepared.width,topCanvas.height);
+  const topResult=await staffOcrWorker.recognize(topCanvas);
   const result=await staffOcrWorker.recognize(prepared);
-  const raw=result.data?.text||'',fields=extractStaffIdentityFields(raw);
+  const raw=result.data?.text||'',topRaw=topResult.data?.text||'',fields=extractStaffIdentityFields(raw,topRaw);
   const form=document.getElementById('staffForm');
   const choice=document.getElementById('identityOcrNameChoice');choice.innerHTML='';
   fields.nameCandidates.forEach((name,i)=>{const option=document.createElement('option');option.value=name;option.textContent=name;choice.appendChild(option);});
