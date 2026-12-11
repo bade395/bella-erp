@@ -80,7 +80,8 @@ module.exports = async function handler(req, res) {
     const invoiceNo = "BR-" + Date.now() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
     const sale = {
       id, type: "income", status: "مكتملة", date, paymentMethod: String(body.paymentMethod),
-      desc: String(body.desc || "فاتورة بيع عبر رابط الكاشير").trim().slice(0, 240),\n      tableNumber: String(body.tableNumber || "").trim().slice(0, 20),
+      desc: String(body.desc || "فاتورة بيع عبر رابط الكاشير").trim().slice(0, 240),
+      tableNumber: String(body.tableNumber || "").trim().slice(0, 20),
       category: items.length === 1 ? items[0].itemName : "فاتورة متعددة الأصناف",
       itemName: items.length === 1 ? items[0].itemName : "عدة أصناف",
       menuCategory: items.length === 1 ? items[0].category : "متعدد",
