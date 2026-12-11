@@ -338,7 +338,7 @@ function copyCashierLink(){
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(()=>toast('تم نسخ رابط الكاشير: '+url)).catch(()=>window.prompt('انسخ رابط الكاشير وأرسله للكاشير:',url));}
  else window.prompt('انسخ رابط الكاشير وأرسله للكاشير:',url);
 }
-function nav(page){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hiddenpage',x.id!==page));document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.page===page));if(page==='recipes'){ensureOpsData();ensureRecipeData();renderRecipes();}if(page==='menuManagement')renderMenuManagement();if(page==='shiftHandover')renderShiftHandovers();if(page==='reportsDev')renderOperationsReport();if(page==='development')renderImprovementActions();if(page==='suppliers')renderSuppliers();if(page==='purchases')renderPurchases();}
+function nav(page){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hiddenpage',x.id!==page));document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.page===page));if(page==='recipes'){ensureOpsData();ensureRecipeData();renderRecipes();}if(page==='menuManagement')renderMenuManagement();if(page==='shiftHandover')renderShiftHandovers();if(page==='development')renderImprovementActions();if(page==='suppliers')renderSuppliers();if(page==='purchases')renderPurchases();}
 function table(headers,rows){return '<table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+headers.length+'" class="text-center muted py-10">لا توجد بيانات مسجلة حتى الآن</td></tr>')+'</tbody></table>'}
 function salesMenuOptions(selected=''){
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
@@ -766,7 +766,7 @@ function printSectionReport(section){
  const row=a=>'<tr>'+a.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>';
  if(section==='dashboard'){
   const tx=data.transactions.filter(x=>String(x.date||'').startsWith(month)),sales=tx.filter(x=>x.type==='income'),expenses=tx.filter(x=>x.type==='expense'&&!x.purchaseId&&x.category!=='مشتريات مخزون'),purchases=tx.filter(x=>x.type==='expense'&&(x.purchaseId||x.category==='مشتريات مخزون')),sum=a=>a.reduce((n,x)=>n+Number(x.amount||0),0),inc=sum(sales),exp=sum(expenses),buy=sum(purchases),pay=payrollTotals(month).net;
-  cards=[['الإيرادات',money(inc)],['المصروفات التشغيلية',money(exp)],['مشتريات المخزون المستلمة',money(buy)],['صافي الرواتب',money(pay)],['صافي الربح',money(inc-exp-buy-pay)]];
+  cards=[['المبيعات',money(inc)],['المشتريات',money(buy)],['المصروفات',money(exp)],['الرواتب',money(pay)]];
   headers.push('التاريخ','النوع','البيان','القسم','المبلغ');rows.push(...tx.map(x=>row([x.date,x.type==='income'?'إيراد':(x.purchaseId||x.category==='مشتريات مخزون'?'مشتريات مخزون':'مصروف تشغيلي'),x.desc,x.category,money(x.amount)])));
  }else if(section==='sales'||section==='expenses'){
   const type=section==='sales'?'income':'expense',tx=data.transactions.filter(x=>x.type===type&&(section!=='expenses'||(!x.purchaseId&&x.category!=='مشتريات مخزون'))&&String(x.date||'').startsWith(month)),total=tx.reduce((a,x)=>a+Number(x.amount||0),0);
