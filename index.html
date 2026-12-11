@@ -780,7 +780,19 @@ function extractStaffIdentityFields(rawText,priorityText=''){
  const known=[['مصري','مصري|مصرية|egyptian'],['سعودي','سعودي|سعودية|saudi'],['هندي','هندي|هندية|indian'],['باكستاني','باكستاني|باكستانية|pakistani'],['بنجلاديشي','بنجلاديشي|بنجلاديشية|bangladeshi'],['فلبيني','فلبيني|فلبينية|filipino'],['نيبالي','نيبالي|نيبالية|nepali'],['سوداني','سوداني|سودانية|sudanese'],['يمني','يمني|يمنية|yemeni'],['سوري','سوري|سورية|syrian'],['أردني','أردني|أردنية|jordanian'],['لبناني','لبناني|لبنانية|lebanese'],['أفغاني','أفغاني|أفغانية|afghan'],['إثيوبي','إثيوبي|إثيوبية|ethiopian'],['إندونيسي','إندونيسي|إندونيسية|indonesian'],['سريلانكي','سريلانكي|سريلانكية|sri lankan']];
  for(const [value,pattern] of known){if(new RegExp('(?:^|[^\\u0600-\\u06FFa-z])(?:'+pattern+')(?:$|[^\\u0600-\\u06FFa-z])','i').test(combined)&&!nationalityCandidates.includes(value))nationalityCandidates.push(value);}
  const forbidden=/(صاحب\s*العمل|جهة\s*العمل|الكفيل|كفيل|sponsor|employer|company|المملكة|العربية|السعودية|هوية|وطنية|مقيم|إقامة|رقم|تاريخ|ميلاد|انتهاء|الجنسية|الجواز|وزارة|الداخلية|بطاقة|identity|national|date|birth|expiry|issue|number)/i;
- const collectNames=text=>String(text||'').split(/\n+/).map(x=>clean(x.replace(/[|¦]/g,' '))).filter(line=>line&&!forbidden.test(line)&&/[\u0600-\u06FF]/.test(line)&&line.split(' ').length>=2&&!/[0-9٠-٩]{3}/.test(line)).map(v=>v.replace(/[^\u0600-\u06FFa-zA-Z\s'-]/g,' ').replace(/\s+/g,' ').trim()).filter((v,i,arr)=>v&&v.split(' ').length>=2&&arr.indexOf(v)===i);
+ const collectNames=text=>{
+  const list=String(text||'').split(/\n+/).map(x=>clean(x.replace(/[|¦]/g,' '))).filter(Boolean),found=[];
+  for(let i=0;i<list.length;i++){
+   const line=list[i];if(forbidden.test(line))continue;
+   const label=line.match(/(?:^|\s)(?:الاسم|الاسم\s+بالكامل|اسم\s+حامل\s+الهوية|اسم\s+صاحب\s+الهوية|name)\s*[:：-]?\s*(.*)$/i);
+   let value=label?clean(label[1]):'';
+   if(label&&!value)for(let j=i+1;j<Math.min(list.length,i+3);j++){if(forbidden.test(list[j]))break;if(/[\u0600-\u06FF]/.test(list[j])&&list[j].split(' ').length>=2){value=list[j];break;}}
+   if(!value&&!label&&/[\u0600-\u06FF]/.test(line)&&line.split(' ').length>=2&&!/[0-9٠-٩]{3}/.test(line))value=line;
+   value=value.replace(/[^\u0600-\u06FFa-zA-Z\s'-]/g,' ').replace(/\s+/g,' ').trim();
+   if(value&&value.split(' ').length>=2&&!forbidden.test(value)&&!found.includes(value))found.push(value);
+  }
+  return found;
+ };
  const nameCandidates=[...collectNames(priority),...collectNames(raw)].slice(0,15);
  return{name:nameCandidates[0]||'',nameCandidates,nationalId:idCandidates[0]||'',idCandidates,nationality:nationalityCandidates[0]||'',nationalityCandidates,expiryDate:expiryCandidates[0]||'',expiryCandidates,lines};
 }
