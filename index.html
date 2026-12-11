@@ -302,7 +302,7 @@ function closeModal(id){document.getElementById(id).classList.add('hidden');docu
 function monthParts(value){const parts=String(value||new Date().toISOString().slice(0,7)).split('-').map(Number),y=parts[0],m=parts[1];return{year:y,month:m-1,days:new Date(y,m,0).getDate(),first:new Date(y,m-1,1),last:new Date(y,m,0)}}
 function employeeGross(x){return Number(x.basicSalary??x.salary??0)+Number(x.housingAllowance||0)+Number(x.transportAllowance||0)+Number(x.otherAllowance||0)}
 function timeMinutes(v){if(!v||!String(v).includes(':'))return null;const p=String(v).split(':').map(Number);return p[0]*60+p[1]}
-function employeeShiftForDate(x,date=new Date()){const period=String(x.shiftPeriod||'');if(period==='1')return{start:'10:00',end:'20:00'};if(period==='2'){const long=[4,5,6].includes(date.getDay());return{start:'16:00',end:long?'04:00':'02:00'};}return{start:x.shiftStart||'10:00',end:x.shiftEnd||'20:00'};}
+function employeeShiftForDate(x,date=new Date()){const period=String(x.shiftPeriod||((x.shiftStart==='16:00'||x.shiftStart==='15:00')?'2':(x.shiftStart==='09:00'&&x.shiftEnd==='17:00')?'1':''));if(period==='1')return{start:'10:00',end:'20:00'};if(period==='2'){const long=[4,5,6].includes(date.getDay());return{start:'16:00',end:long?'04:00':'02:00'};}return{start:x.shiftStart||'10:00',end:x.shiftEnd||'20:00'};}
 function shiftHours(x,date=new Date()){const shift=employeeShiftForDate(x,date),a=timeMinutes(shift.start),b=timeMinutes(shift.end);let span=b-a;if(span<=0)span+=1440;return Math.max(0,(span-Number(x.breakMinutes||0))/60)}
 function restDaySet(x){return String(x.restDays||'الجمعة').split(/[،,]/).map(v=>v.trim()).filter(Boolean)}
 const dayNames=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
