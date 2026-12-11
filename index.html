@@ -810,12 +810,12 @@ async function prepareStaffIdentityImage(file){
 let pendingStaffIdentityImage='';
 async function compressStaffIdentityImage(file){
  const image=await new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('تعذر تجهيز صورة الهوية للحفظ'))};img.src=url;});
- const scale=Math.min(1,1500/Math.max(image.width,image.height)),canvas=document.createElement('canvas');
+ const scale=Math.min(1,1200/Math.max(image.width,image.height)),canvas=document.createElement('canvas');
  canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
  const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,canvas.width,canvas.height);
- let quality=.78,blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
- while(blob&&blob.size>850*1024&&quality>.48){quality-=.1;blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));}
- if(!blob||blob.size>1024*1024)throw new Error('تعذر ضغط صورة الهوية للحفظ. اختر صورة أصغر.');
+ let quality=.72,blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+ while(blob&&blob.size>420*1024&&quality>.48){quality-=.1;blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));}
+ if(!blob||blob.size>480*1024)throw new Error('تعذر ضغط صورة الهوية للحفظ. اختر صورة أصغر.');
  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('تعذر قراءة صورة الهوية للحفظ'));reader.readAsDataURL(blob);});
 }
 function openStaffIdentityImage(id){
