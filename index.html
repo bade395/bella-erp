@@ -140,7 +140,7 @@
 <div class="md:col-span-2 xl:col-span-3 flex flex-wrap items-center gap-3"><button class="btn primary" type="submit">حفظ محضر التسليم</button><span id="shiftFormStatus" class="text-xs muted"></span></div></form></div>
 <div class="panel p-5"><div class="flex justify-between items-center gap-2 mb-3"><h2 class="font-black text-lg">سجل تسليم الشفتات</h2><span id="shiftHandoverCount" class="muted text-xs"></span></div><div id="shiftHandoverTable" class="tablewrap"></div></div></section>
 <section id="reportsDev" class="page hiddenpage space-y-5">
-<div class="panel p-5 space-y-4"><div><h1 class="font-black text-2xl">مركز التقارير الإدارية</h1><p class="muted text-sm mt-1">تقارير تنفيذية مستقلة وجاهزة للتصدير للإدارة العليا</p></div><div class="flex flex-wrap items-end gap-3"><label class="text-sm font-bold">التاريخ المرجعي لجميع التقارير<input id="opsReportDate" type="date" class="field mt-1" onchange="renderOperationsReport()"></label><span class="muted text-xs" id="opsReportRange"></span></div><div class="grid sm:grid-cols-3 gap-3"><button class="btn primary" onclick="printOperationsReport('daily')">تقرير يومي PDF</button><button class="btn primary" onclick="printOperationsReport('weekly')">تقرير أسبوعي PDF</button><button class="btn primary" onclick="printOperationsReport('monthly')">تقرير شهري PDF</button></div></div>
+<div class="panel p-5 space-y-4"><div><h1 class="font-black text-2xl">مركز التقارير الإدارية</h1><p class="muted text-sm mt-1">تقارير تنفيذية مستقلة وجاهزة للتصدير للإدارة العليا</p></div><div class="flex flex-wrap items-end gap-3"><label class="text-sm font-bold">التاريخ المرجعي لجميع التقارير<input id="opsReportDate" type="date" class="field mt-1"></label><span class="muted text-xs" id="opsReportRange"></span></div><div class="grid sm:grid-cols-3 gap-3"><button class="btn primary" onclick="printOperationsReport('daily')">تقرير يومي PDF</button><button class="btn primary" onclick="printOperationsReport('weekly')">تقرير أسبوعي PDF</button><button class="btn primary" onclick="printOperationsReport('monthly')">تقرير شهري PDF</button></div></div>
 <input id="opsReportPeriod" type="hidden" value="monthly"></section>
 <section id="development" class="page hiddenpage space-y-5">
 <div class="panel p-5"><h1 class="font-black text-2xl">التطوير والإجراءات التصحيحية</h1><p class="muted text-sm mt-1">تسجيل أسباب المشكلات وتحويلها إلى مهام تطوير بمسؤول وموعد ومتابعة حالة التنفيذ</p></div>
@@ -925,8 +925,9 @@ function reportRangeForPeriod(period){
  return{start,end};
 }
 function printDetailedRegister(kind){
- const from=document.getElementById(kind==='sales'?'salesFrom':'purchaseFrom')?.value||((kind==='sales'?document.getElementById('salesMonth')?.value: new Date().toISOString().slice(0,7))+'-01');
- const to=document.getElementById(kind==='sales'?'salesTo':'purchaseTo')?.value||(kind==='sales'?from.slice(0,7)+'-31':'9999-12-31');
+ const month=new Date().toISOString().slice(0,7),monthDays=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate();
+ const from=document.getElementById(kind==='sales'?'salesFrom':'purchaseFrom')?.value||month+'-01';
+ const to=document.getElementById(kind==='sales'?'salesTo':'purchaseTo')?.value||month+'-'+String(monthDays).padStart(2,'0');
  const escv=v=>esc(v===0?'0':v||'—'),moneyv=v=>money(Number(v||0)),brand='BELLA ROSE | LOUNGE & CAFÉ';
  let body='',total=0,count=0,title=kind==='sales'?'تقرير تفصيلي للمبيعات':'تقرير تفصيلي للمشتريات';
  if(kind==='sales'){
