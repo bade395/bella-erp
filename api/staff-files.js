@@ -31,7 +31,7 @@ module.exports = async function handler(req, res) {
       const category = String(body?.category || "مستند آخر").slice(0, 80);
       const encoded = String(body?.data || "").replace(/^data:[^;]+;base64,/, "");
       if (!employeeId || !fileName || !encoded) return res.status(400).json({ error: "بيانات الملف غير مكتملة." });
-      if (!(mimeType === "application/pdf" || mimeType.startsWith("image/"))) return res.status(415).json({ error: "يسمح بملفات PDF والصور فقط." });
+      if (!(mimeType === "application/pdf" || ["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp"].includes(mimeType))) return res.status(415).json({ error: "يسمح بملفات PDF وصور JPG وPNG وWEBP وGIF وBMP فقط." });
       const buffer = Buffer.from(encoded, "base64");
       if (!buffer.length || buffer.length > 3 * 1024 * 1024) return res.status(413).json({ error: "الحد الأقصى لحجم الملف 3 ميجابايت." });
       const id = crypto.randomUUID();
