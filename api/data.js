@@ -20,6 +20,31 @@ module.exports = async function handler(req, res) {
     // Preserve the complete application state, including purchasing and inventory modules.
     const payload = body;
     if (Buffer.byteLength(JSON.stringify(payload), "utf8") > 2 * 1024 * 1024) return res.status(413).json({ error: "Data exceeds 2 MB" });
+    // Preserve portal check-in/check-out events when an older browser snapshot is saved.
+    // Attendance events are written server-side and must not be erased by a stale full-state PUT.
+    const current = await db.query("SELECT payload FROM bella_app_state WHERE id = $1 FOR UPDATE", ["main"]);
+    const existing = current.rows[0]?.payload || {};
+    const mergedAttendance = { ...(existing.attendance || {}) };
+    for (const [day, employees] of Object.entries(payload.attendance || {})) {
+      mergedAttendance[day] = { ...(mergedAttendance[day] || {}) };
+      for (const [employeeId, incomingValue] of Object.entries(employees || {})) {
+        const incoming = typeof incomingValue === "string" ? { status: incomingValue } : (incomingValue || {});
+        const remoteValue = mergedAttendance[day][employeeId];
+        const remote = typeof remoteValue === "string" ? { status: remoteValue } : (remoteValue || {});
+        const combined = { ...remote, ...incoming };
+        // The verified portal timestamps and event references are authoritative.
+        for (const prefix of ["checkIn", "checkOut"]) {
+          if (remote[prefix + "Source"] === "بوابة الموقع") {
+            combined[prefix] = remote[prefix];
+            combined[prefix + "Source"] = remote[prefix + "Source"];
+            combined[prefix + "Event"] = remote[prefix + "Event"];
+          }
+        }
+        if (remote.checkInSource === "بوابة الموقع" && ["حاضر", "متأخر"].includes(remote.status)) combined.status = remote.status;
+        mergedAttendance[day][employeeId] = combined;
+      }
+    }
+    payload.attendance = mergedAttendance;
     const result = await db.query(
       "INSERT INTO bella_app_state (id, payload) VALUES ($1, $2::jsonb) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, version = bella_app_state.version + 1, updated_at = now() RETURNING version, updated_at",
       ["main", JSON.stringify(payload)]
