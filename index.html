@@ -327,7 +327,7 @@ function payrollForEmployee(x,period){
   const expectedIn=timeMinutes(employeeShiftForDate(x,d).start),actualIn=status==='متأخر'?timeMinutes(rec.checkIn):null;
   if(actualIn!==null&&expectedIn!==null&&actualIn>expectedIn)lateMinutes+=actualIn-expectedIn;
  }
- const dailyRate=scheduled?gross/scheduled:0,prorated=dailyRate*attendedDays,scheduledHours=[...Array(0)].length?8:(()=>{let total=0,count=0;for(let d=new Date(p.first);d<=p.last;d.setDate(d.getDate()+1)){if(isEmployeeWorkday(x,d)){total+=shiftHours(x,d);count++;}}return count?total/count:shiftHours(x)||8;})(),hours=scheduledHours||8,hourRate=scheduled?gross/(scheduled*hours):0;
+ const dailyRate=scheduled?gross/scheduled:0,prorated=dailyRate*attendedDays,scheduledHours=(()=>{let total=0,count=0;for(let d=new Date(p.first);d<=p.last;d.setDate(d.getDate()+1)){if(isEmployeeWorkday(x,d)){total+=shiftHours(x,d);count++;}}return count?total/count:shiftHours(x)||8;})(),hours=scheduledHours||8,hourRate=scheduled?gross/(scheduled*hours):0;
  const absenceDeduction=0,lateDeduction=(lateMinutes/60)*hourRate,overtimePay=(overtimeMinutes/60)*hourRate*1.5;
  const fixedDeduction=Number(x.fixedDeduction||0),totalDeductions=lateDeduction+fixedDeduction;
  return{gross,eligibleDays:attendedDays,attendedDays,scheduled,scheduledToDate,absences,unrecordedDays,lateMinutes,overtimeMinutes,dailyRate,prorated,absenceDeduction,lateDeduction,overtimePay,fixedDeduction,totalDeductions,net:Math.max(0,prorated-totalDeductions+overtimePay),hours};
@@ -796,10 +796,10 @@ function extractStaffIdentityFields(rawText,priorityText=''){
  const nationalityLabel=/(?:الجنسية|جنسيته|nationality)\s*[:：-]?/i;
  let nationality=getLabeledValue(nationalityLabel);
  if(!nationality){
-  const known=[['مصري','مصري|مصرية|egyptian'],['سعودي','سعودي|سعودية|saudi'],['هندي','هندي|هندية|indian'],['باكستاني','باكستاني|باكستانية|pakistani'],['بنجلاديشي','بنجلاديشي|بنجلاديشية|bangladeshi'],['فلبيني','فلبيني|فلبينية|filipino'],['نيبالي','نيبالي|نيبالية|nepali'],['سوداني','سوداني|سودانية|sudanese'],['يمني','يمني|يمنية|yemeni'],['سوري','سوري|سورية|syrian'],['أردني','أردني|أردنية|jordanian'],['لبناني','لبناني|لبنانية|lebanese'],['أفغاني','أفغاني|أفغانية|afghan'],['إثيوبي','إثيوبي|إثيوبية|ethiopian'],['إندونيسي','إندونيسي|إندونيسية|indonesian'],['سريلانكي','سريلانكي|سريلانكية|sri lankan']];
+  const known=[['مصري','مصري|مصرية|egyptian'],['سعودي','سعودي|سعودية|saudi national'],['هندي','هندي|هندية|indian'],['باكستاني','باكستاني|باكستانية|pakistani'],['بنجلاديشي','بنجلاديشي|بنجلاديشية|bangladeshi'],['فلبيني','فلبيني|فلبينية|filipino'],['نيبالي','نيبالي|نيبالية|nepali'],['سوداني','سوداني|سودانية|sudanese'],['يمني','يمني|يمنية|yemeni'],['سوري','سوري|سورية|syrian'],['أردني','أردني|أردنية|jordanian'],['لبناني','لبناني|لبنانية|lebanese'],['أفغاني','أفغاني|أفغانية|afghan'],['إثيوبي','إثيوبي|إثيوبية|ethiopian'],['إندونيسي','إندونيسي|إندونيسية|indonesian'],['سريلانكي','سريلانكي|سريلانكية|sri lankan']];
   for(const [value,pattern] of known){if(new RegExp('(?:^|[^\\u0600-\\u06FFa-z])(?:'+pattern+')(?:$|[^\\u0600-\\u06FFa-z])','i').test(combined)){nationality=value;break;}}
  }
- const expiryLabel=/(?:تاريخ\s*(?:انتهاء|الانتهاء|الصلاحية)|انتهاء\s*(?:الإقامة|الاقامة|الصلاحية)|تاريخ\s*انتهاء\s*الإقامة|expiry\s*date|expiration\s*date|valid\s*until)\s*[:：-]?/i;
+ const expiryLabel=/(?:تاريخ\s*انتهاء\s*(?:الإقامة|الاقامة)|تاريخ\s*(?:انتهاء|الانتهاء|الصلاحية)|انتهاء\s*(?:الإقامة|الاقامة|الصلاحية)|expiry\s*date|expiration\s*date|valid\s*until)\s*[:：-]?/i;
  const expiryRaw=getLabeledValue(expiryLabel);
  const datePattern=/(?:[0-9]{1,4}[\/.-]){2}[0-9]{2,4}/;
  let expiryDate=normalizeOcrDigits(expiryRaw).match(datePattern)?.[0]||'';
