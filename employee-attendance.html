@@ -1,1 +1,111 @@
-<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الحضور والانصراف | Bella Rose</title><script src="https://cdn.tailwindcss.com"></script><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet"><style>body{font-family:Cairo;background:linear-gradient(#fff,#f8edef);color:#351923}.panel{background:white;border:1px solid #eee3e5;border-radius:22px;box-shadow:0 10px 35px #81243e0b}.btn{border-radius:13px;padding:13px 18px;font-weight:900}.primary{background:#81243e;color:white}video{width:100%;max-height:360px;object-fit:cover;border-radius:16px;background:#24151b}canvas{display:none}</style><body class="min-h-screen p-4 flex items-center justify-center"><main class="panel w-full max-w-md p-5 space-y-4"><header class="text-center"><div class="text-xs tracking-widest text-amber-700 font-black">BELLA ROSE LOUNGE & CAFÉ</div><h1 class="text-2xl font-black mt-2">بوابة الحضور والانصراف</h1><p id="employee" class="text-sm text-gray-500 mt-1">جارٍ التحقق...</p></header><div id="status" class="rounded-xl bg-rose-50 p-3 text-sm text-center">جارٍ التحقق من الرابط</div><div id="cameraWrap" class="hidden space-y-3"><video id="video" autoplay playsinline muted></video><canvas id="canvas"></canvas><p class="text-xs text-gray-500 text-center">صورة مباشرة بالكاميرا الأمامية فقط — لا يوجد اختيار من الاستوديو.</p><button id="capture" class="btn primary w-full" onclick="capture()">التقاط الصورة وتسجيل الحركة</button></div><button id="start" class="btn primary w-full hidden" onclick="start()">تسجيل الحضور / الانصراف</button><p class="text-xs text-gray-500 text-center">سيتم حفظ صورة الإثبات وموقع التسجيل للاطلاع الإداري المصرح به.</p><p class="text-xs text-gray-500 text-center">التسجيل داخل نطاق 50 مترًا فقط. الوقت من الخادم بتوقيت الرياض.</p></main><script>const token=new URLSearchParams(location.search).get("t");let state,stream,coords;const statusEl=document.getElementById("status"),startBtn=document.getElementById("start"),wrap=document.getElementById("cameraWrap"),video=document.getElementById("video");async function load(){try{if(!token)throw Error("رابط غير مكتمل");const r=await fetch("/api/attendance-event?t="+encodeURIComponent(token)),d=await r.json();if(!r.ok)throw Error(d.error);state=d;document.getElementById("employee").textContent=d.employee+" · "+d.date;const a=d.attendance||{};if(!a.checkIn){statusEl.textContent="لم يتم تسجيل الحضور اليوم";startBtn.textContent="تسجيل الحضور"}else if(!a.checkOut){statusEl.textContent="تم الحضور "+a.checkIn+" — سجل الانصراف عند المغادرة";startBtn.textContent="تسجيل الانصراف"}else{statusEl.textContent="اكتمل اليوم: حضور "+a.checkIn+" — انصراف "+a.checkOut;return}startBtn.classList.remove("hidden")}catch(e){statusEl.textContent=e.message}}function locate(){return new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>ok({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy}),()=>no(Error("اسمح بالوصول إلى الموقع لتسجيل الحركة")),{enableHighAccuracy:true,timeout:15000,maximumAge:0}))}async function start(){try{statusEl.textContent="جارٍ التحقق من الموقع...";coords=await locate();const m=state.center,q=v=>v*Math.PI/180,a=q(coords.latitude-m.lat),b=q(coords.longitude-m.lon),h=Math.sin(a/2)**2+Math.cos(q(m.lat))*Math.cos(q(coords.latitude))*Math.sin(b/2)**2,meters=12742000*Math.asin(Math.sqrt(h));if(meters>state.radius){statusEl.textContent="أنت خارج النطاق: "+Math.round(meters)+" متر";return}stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});video.srcObject=stream;wrap.classList.remove("hidden");startBtn.classList.add("hidden");statusEl.textContent="داخل النطاق — التقط صورة مباشرة"}catch(e){statusEl.textContent=e.message||"تعذر تشغيل الكاميرا أو الموقع"}}async function capture(){try{const c=document.getElementById("canvas"),w=Math.min(video.videoWidth,720),h=Math.round(video.videoHeight*w/video.videoWidth);c.width=w;c.height=h;c.getContext("2d").drawImage(video,0,0,w,h);const photo=c.toDataURL("image/jpeg",.68),action=state.attendance?.checkIn?"checkout":"checkin";document.getElementById("capture").disabled=true;statusEl.textContent="جارٍ الحفظ...";const r=await fetch("/api/attendance-event?t="+encodeURIComponent(token),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy,photo})}),d=await r.json();if(!r.ok)throw Error(d.error);stream?.getTracks().forEach(t=>t.stop());wrap.classList.add("hidden");statusEl.textContent=(action==="checkin"?"تم تسجيل الحضور":"تم تسجيل الانصراف")+" الساعة "+d.time+" · "+d.distance+" متر";await load()}catch(e){statusEl.textContent=e.message;document.getElementById("capture").disabled=false}}load();addEventListener("pagehide",()=>stream?.getTracks().forEach(t=>t.stop()));</script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#3b101e">
+<title>الحضور والانصراف | Bella Rose</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{font-family:Cairo;background:linear-gradient(145deg,#fff 0%,#fbf3f4 55%,#f3e6e9 100%);color:#351923}
+.panel{background:#fff;border:1px solid #eadde1;border-radius:25px;box-shadow:0 18px 55px #48132612}
+.btn{border-radius:15px;padding:15px 18px;font-weight:900;min-height:54px;transition:.2s}
+.btn:disabled{opacity:.55;cursor:not-allowed}.primary{background:linear-gradient(110deg,#6f1c38,#982f53);color:#fff;box-shadow:0 8px 20px #81243e26}
+.secondary{background:#f8e9ed;color:#81243e;border:1px solid #efd9df}
+video{width:100%;max-height:430px;aspect-ratio:4/3;object-fit:cover;border-radius:19px;background:#24151b}
+canvas{display:none}.step{display:flex;align-items:center;gap:10px;padding:12px;border-radius:15px;background:#fbf7f8;border:1px solid #f0e5e8}
+.step.active{background:#fff4e1;border-color:#ead39a}.step.done{background:#effaf4;border-color:#c9ead7}
+.dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#eadde1;color:#81243e;font-weight:900;flex:none}.done .dot{background:#16865b;color:#fff}.active .dot{background:#d7b64c;color:#32141c}
+</style>
+</head>
+<body class="min-h-screen p-3 sm:p-6 flex items-center justify-center">
+<main class="panel w-full max-w-xl p-5 sm:p-7 space-y-5">
+<header class="text-center pb-4 border-b border-rose-100">
+<div class="inline-flex items-center gap-2 rounded-full bg-rose-50 px-4 py-2 text-xs font-black tracking-wider text-rose-900">BELLA ROSE LOUNGE & CAFÉ</div>
+<h1 class="text-2xl sm:text-3xl font-black mt-4">بوابة الحضور والانصراف</h1>
+<p id="employee" class="text-sm text-gray-500 mt-2">جارٍ التحقق من رابط الموظف...</p>
+</header>
+<div class="grid grid-cols-2 gap-2">
+<div id="stepIn" class="step"><span class="dot">1</span><div><b class="block text-sm">تسجيل الحضور</b><small class="text-xs text-gray-500">صورة عند بداية الدوام</small></div></div>
+<div id="stepOut" class="step"><span class="dot">2</span><div><b class="block text-sm">تسجيل الانصراف</b><small class="text-xs text-gray-500">صورة عند المغادرة</small></div></div>
+</div>
+<section id="statusCard" class="rounded-2xl bg-rose-50 border border-rose-100 p-4 text-center">
+<div id="statusIcon" class="text-3xl mb-2">⌛</div>
+<div id="status" class="font-bold leading-7">جارٍ التحقق من الرابط...</div>
+<div id="statusDetail" class="text-xs text-gray-500 mt-1"></div>
+</section>
+<section id="cameraWrap" class="hidden space-y-3">
+<div class="font-black text-center" id="cameraTitle">صورة إثبات الحضور</div>
+<video id="video" autoplay playsinline muted></video><canvas id="canvas"></canvas>
+<p class="text-sm text-gray-600 text-center leading-6">قف في مكان واضح وانظر إلى الكاميرا. سيتم التقاط صورة مباشرة بالكاميرا الأمامية، ولا يمكن استخدام صورة من الاستوديو.</p>
+<button id="capture" class="btn primary w-full" type="button">التقاط الصورة وتأكيد التسجيل</button>
+<button id="cancelCamera" class="btn secondary w-full" type="button">إلغاء والعودة</button>
+</section>
+<button id="start" class="btn primary w-full hidden" type="button">تسجيل الحضور</button>
+<div id="nextNotice" class="hidden rounded-2xl bg-emerald-50 border border-emerald-100 p-4 text-center text-sm leading-7 text-emerald-900"></div>
+<div class="rounded-xl bg-gray-50 p-3 text-xs text-gray-600 leading-6">
+<b class="block text-gray-800 mb-1">تعليمات مهمة</b>
+• يجب السماح بالوصول إلى الكاميرا والموقع.<br>
+• التسجيل متاح داخل نطاق الكافيه المحدد (50 مترًا).<br>
+• بعد تسجيل الحضور تُقفل صورة الحضور، ولا تتاح صورة أخرى إلا لتسجيل الانصراف.<br>
+• وقت التسجيل يعتمد على توقيت الخادم في الرياض.
+</div>
+</main>
+<script>
+const token=new URLSearchParams(location.search).get("t");
+let state=null,stream=null,coords=null,busy=false;
+const $=id=>document.getElementById(id),statusEl=$("status"),startBtn=$("start"),wrap=$("cameraWrap"),video=$("video");
+function stopCamera(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;wrap.classList.add("hidden")}
+function paint(){
+ const a=state.attendance||{},checkedIn=!!a.checkIn,checkedOut=!!a.checkOut;
+ $("employee").textContent=state.employee+" · "+state.date;
+ $("stepIn").className="step "+(checkedIn?"done": "active");
+ $("stepOut").className="step "+(checkedOut?"done":checkedIn?"active":"");
+ $("stepIn").querySelector(".dot").textContent=checkedIn?"✓":"1";
+ $("stepOut").querySelector(".dot").textContent=checkedOut?"✓":"2";
+ $("nextNotice").classList.add("hidden");startBtn.classList.add("hidden");wrap.classList.add("hidden");
+ if(!checkedIn){
+  $("statusIcon").textContent="📍";statusEl.textContent="جاهز لتسجيل حضورك";$("statusDetail").textContent="ابدأ بتحديد موقعك ثم التقط صورة مباشرة.";startBtn.textContent="بدء تسجيل الحضور";startBtn.classList.remove("hidden");$("cameraTitle").textContent="صورة إثبات الحضور";
+ }else if(!checkedOut){
+  $("statusIcon").textContent="✅";statusEl.textContent="تم تسجيل حضورك بنجاح";$("statusDetail").textContent="وقت الحضور: "+a.checkIn;
+  $("nextNotice").textContent="تم اعتماد صورة الحضور. لن تتمكن من التقاط صورة أخرى للحضور. عند مغادرتك اضغط زر تسجيل الانصراف لتفعيل الكاميرا مرة واحدة."; $("nextNotice").classList.remove("hidden");
+  startBtn.textContent="أنا الآن في وقت الانصراف — تسجيل الانصراف";startBtn.classList.remove("hidden");$("cameraTitle").textContent="صورة إثبات الانصراف";
+ }else{
+  $("statusIcon").textContent="🎉";statusEl.textContent="اكتمل تسجيل حضورك وانصرافك لهذا اليوم";$("statusDetail").textContent="الحضور: "+a.checkIn+" · الانصراف: "+a.checkOut;
+  $("nextNotice").textContent="تم إغلاق التسجيل لهذا اليوم. شكرًا لك، نتمنى لك يومًا سعيدًا."; $("nextNotice").classList.remove("hidden");
+ }
+}
+async function load(){
+ try{if(!token)throw Error("رابط الموظف غير مكتمل");const r=await fetch("/api/attendance-event?t="+encodeURIComponent(token),{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.error||"تعذر التحقق من الرابط");state=d;paint()}
+ catch(e){$("statusIcon").textContent="⚠️";statusEl.textContent=e.message;$("statusDetail").textContent="تأكد من استخدام رابطك الشخصي الصحيح."}
+}
+function locate(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(Error("المتصفح لا يدعم تحديد الموقع"));navigator.geolocation.getCurrentPosition(p=>ok({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy}),()=>no(Error("اسمح بالوصول إلى الموقع لتسجيل الحركة")),{enableHighAccuracy:true,timeout:20000,maximumAge:0})})}
+async function start(){
+ if(busy)return;const a=state?.attendance||{},action=a.checkIn?"checkout":"checkin";
+ if(action==="checkin"&&a.checkIn||action==="checkout"&&a.checkOut){await load();return}
+ busy=true;startBtn.disabled=true;statusEl.textContent="جارٍ التحقق من موقعك...";
+ try{
+  coords=await locate();const m=state.center,q=v=>v*Math.PI/180,la=q(coords.latitude-m.lat),lo=q(coords.longitude-m.lon),h=Math.sin(la/2)**2+Math.cos(q(m.lat))*Math.cos(q(coords.latitude))*Math.sin(lo/2)**2,meters=12742000*Math.asin(Math.sqrt(h));
+  if(meters>state.radius)throw Error("أنت خارج نطاق الكافيه المحدد. المسافة الحالية "+Math.round(meters)+" متر.");
+  if(!navigator.mediaDevices?.getUserMedia)throw Error("افتح الرابط من متصفح يدعم الكاميرا وباتصال آمن HTTPS.");
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});video.srcObject=stream;await video.play();
+  $("cameraTitle").textContent=action==="checkin"?"صورة إثبات الحضور":"صورة إثبات الانصراف";
+  wrap.classList.remove("hidden");startBtn.classList.add("hidden");statusEl.textContent=action==="checkin"?"الكاميرا جاهزة — التقط صورة الحضور":"الكاميرا جاهزة — التقط صورة الانصراف";
+ }catch(e){statusEl.textContent=e.message||"تعذر تشغيل الكاميرا أو الموقع";startBtn.disabled=false}
+ finally{busy=false}
+}
+async function capture(){
+ if(busy||!stream||!state)return;busy=true;$("capture").disabled=true;
+ try{
+  const a=state.attendance||{},action=a.checkIn?"checkout":"checkin";
+  if(action==="checkin"&&a.checkIn||action==="checkout"&&a.checkOut){throw Error("تم تسجيل هذه الحركة مسبقًا. حدّث الصفحة للتحقق من الحالة.");}
+  const c=$("canvas"),w=Math.min(video.videoWidth||720,900),h=Math.round((video.videoHeight||960)*w/(video.videoWidth||720));c.width=w;c.height=h;c.getContext("2d").drawImage(video,0,0,w,h);
+  const photo=c.toDataURL("image/jpeg",.72);statusEl.textContent="جارٍ حفظ الصورة وتسجيل "+(action==="checkin"?"الحضور":"الانصراف")+"...";
+  const r=await fetch("/api/attendance-event?t="+encodeURIComponent(token),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy,photo})}),d=await r.json();if(!r.ok)throw Error(d.error||"تعذر حفظ التسجيل");
+  stopCamera();await load();
+ }catch(e){statusEl.textContent=e.message||"تعذر حفظ التسجيل"}
+ finally{$("capture").disabled=false;busy=false;startBtn.disabled=false}
+}
+startBtn.addEventListener("click",start);$("capture").addEventListener("click",capture);$("cancelCamera").addEventListener("click",()=>{stopCamera();paint()});
+load();addEventListener("pagehide",stopCamera);
+</script>
+</body></html>
