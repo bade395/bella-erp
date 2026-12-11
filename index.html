@@ -308,6 +308,9 @@ function restDaySet(x){return String(x.restDays||'الجمعة').split(/[،,]/).
 const dayNames=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 function isEmployeeWorkday(x,date){const rests=restDaySet(x),limit=Math.max(1,Math.min(7,Number(x.workingDays||6)));if(rests.includes(dayNames[date.getDay()]))return false;let count=0;for(let i=0;i<=date.getDay();i++){const wd=new Date(date.getFullYear(),date.getMonth(),date.getDate()-date.getDay()+i);if(!rests.includes(dayNames[wd.getDay()]))count++;}return count<=limit}
 function getAttendanceRecord(date,id){const v=data.attendance?.[date]?.[id];if(!v)return{};return typeof v==='string'?{status:v}:v}
+function employeeShiftEndDateTime(x,date){const shift=employeeShiftForDate(x,date),start=timeMinutes(shift.start),end=timeMinutes(shift.end);const overnight=end<=start,day=new Date(date.getFullYear(),date.getMonth(),date.getDate()+(overnight?1:0));return new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(end/60),end%60,0,0)}
+function employeeShiftEnded(x,date,now=new Date()){return now.getTime()>=employeeShiftEndDateTime(x,date).getTime()}
+function effectiveAttendanceStatus(x,date,rec){return rec.status||(isEmployeeWorkday(x,date)&&employeeShiftEnded(x,date)?'غائب':'')}
 function payrollForEmployee(x,period){
  const p=monthParts(period),gross=employeeGross(x),startValue=x.startDate||x.hireDate||(String(p.year)+'-'+String(p.month+1).padStart(2,'0')+'-01'),start=new Date(startValue+'T00:00:00');
  const today=new Date(),todayKey=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
@@ -320,11 +323,11 @@ function payrollForEmployee(x,period){
   const date=String(d.getFullYear())+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   if(d<eligibleStart||d>cutoff)continue;
   scheduledToDate++;
-  const rec=getAttendanceRecord(date,x.id),status=rec.status||'';
+  const rec=getAttendanceRecord(date,x.id),status=effectiveAttendanceStatus(x,d,rec);
   if(status==='حاضر'||status==='متأخر')attendedDays++;
   else if(status==='غائب')absences++;
   else unrecordedDays++;
-  const expectedIn=timeMinutes(employeeShiftForDate(x,d).start),actualIn=status==='متأخر'?timeMinutes(rec.checkIn):null;
+  const expectedIn=timeMinutes(employeeShiftForDate(x,d).start),actualIn=(status==='متأخر'||rec.checkIn)?timeMinutes(rec.checkIn):null;
   if(actualIn!==null&&expectedIn!==null&&actualIn>expectedIn)lateMinutes+=actualIn-expectedIn;
  }
  const dailyRate=scheduled?gross/scheduled:0,prorated=dailyRate*attendedDays,scheduledHours=(()=>{let total=0,count=0;for(let d=new Date(p.first);d<=p.last;d.setDate(d.getDate()+1)){if(isEmployeeWorkday(x,d)){total+=shiftHours(x,d);count++;}}return count?total/count:shiftHours(x)||8;})(),hours=scheduledHours||8,hourRate=scheduled?gross/(scheduled*hours):0;
@@ -644,11 +647,11 @@ const monthInfo=monthParts(attendanceMonth),todayKey=new Date().toISOString().sl
 const attendanceHost=document.getElementById('attendanceTable');const openAttendanceIds=new Set([...attendanceHost.querySelectorAll('details[data-attendance-employee][open]')].map(el=>el.dataset.attendanceEmployee));attendanceHost.innerHTML=data.staff.length?data.staff.map(x=>{
  const startValue=x.startDate||x.hireDate||attendanceMonth+'-01';
  const days=Array.from({length:monthInfo.days},(_,i)=>{const d=new Date(monthInfo.year,monthInfo.month,i+1),date=String(d.getFullYear())+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),rec=getAttendanceRecord(date,x.id),work=isEmployeeWorkday(x,d),before=date<startValue,future=date>todayKey;
- const fallback=before?'قبل المباشرة':!work?'راحة':future?'—':'لم يسجل';
+ const fallback=before?'قبل المباشرة':!work?'راحة':future?'—':employeeShiftEnded(x,d)?'غائب':'لم يسجل';
  const status=rec.status||fallback;
  const lateInput=status==='متأخر'?'<div class="flex items-center gap-2 mt-2"><label class="text-xs muted">وقت الحضور المتأخر</label><input class="field !w-auto" type="time" value="'+esc(rec.checkIn||'')+'" onchange="updateAttendance(\''+x.id+'\',\''+date+'\',\'checkIn\',this.value)"></div>':'';
  const options=['لم يسجل','حاضر','غائب','إجازة','راحة','متأخر'].map(v=>'<option value="'+v+'" '+(status===v?'selected':'')+'>'+v+'</option>').join('');
- const choices=['حاضر','غائب','إجازة','راحة','متأخر'];const quickButtons=choices.map(v=>'<button type="button" class="btn '+(status===v?'primary':'soft')+' !px-2 !py-1 text-xs" '+(before||future?'disabled':'')+' onclick="markAttendance(&quot;'+x.id+'&quot;,&quot;'+date+'&quot;,&quot;'+v+'&quot;)">'+v+'</button>').join('')+(rec.status?'<button type="button" class="btn soft !px-2 !py-1 text-xs" onclick="markAttendance(&quot;'+x.id+'&quot;,&quot;'+date+'&quot;,&quot;—&quot;)">مسح التسجيل</button>':'');const lateBox=status==='متأخر'?'<div class="flex items-center gap-2 mt-2"><label class="text-xs muted">وقت الحضور</label><input class="field !w-auto" type="time" value="'+esc(rec.checkIn||'')+'" onchange="updateAttendance(&quot;'+x.id+'&quot;,&quot;'+date+'&quot;,&quot;checkIn&quot;,this.value)"></div>':'';return '<div class="flex flex-wrap items-center justify-between gap-2 border-b py-2"><div class="min-w-[130px]"><b>'+d.toLocaleDateString('ar-SA',{weekday:'long',day:'numeric'})+'</b><div class="text-xs muted">'+date+'</div></div><div class="flex-1 min-w-[220px]"><div class="flex flex-wrap gap-1">'+(before?'<span class="text-xs muted">قبل المباشرة</span>':future?'<span class="text-xs muted">لم يحن اليوم بعد</span>':quickButtons)+'</div>'+lateBox+'</div><div class="text-xs muted min-w-[90px]">'+(status==='غائب'?'يُحتسب خصم الغياب':status==='متأخر'?(rec.checkIn?'يُحسب التأخير تلقائيًا':'أدخل وقت الحضور'):status==='حاضر'?'لا يلزم تسجيل وقت':'—')+'</div></div>';
+ const choices=['حاضر','غائب','إجازة','راحة','متأخر'];const quickButtons=choices.map(v=>'<button type="button" class="btn '+(status===v?'primary':'soft')+' !px-2 !py-1 text-xs" '+(before||future?'disabled':'')+' onclick="markAttendance(&quot;'+x.id+'&quot;,&quot;'+date+'&quot;,&quot;'+v+'&quot;)">'+v+'</button>').join('')+(rec.status?'<button type="button" class="btn soft !px-2 !py-1 text-xs" onclick="markAttendance(&quot;'+x.id+'&quot;,&quot;'+date+'&quot;,&quot;—&quot;)">مسح التسجيل</button>':'');const lateBox=rec.checkIn?'<div class="flex items-center gap-2 mt-2"><label class="text-xs muted">وقت الحضور الفعلي</label><b class="text-sm">'+esc(rec.checkIn)+'</b></div>':'';return '<div class="flex flex-wrap items-center justify-between gap-2 border-b py-2"><div class="min-w-[130px]"><b>'+d.toLocaleDateString('ar-SA',{weekday:'long',day:'numeric'})+'</b><div class="text-xs muted">'+date+'</div></div><div class="flex-1 min-w-[220px]"><div class="flex flex-wrap gap-1">'+(before?'<span class="text-xs muted">قبل المباشرة</span>':future?'<span class="text-xs muted">لم يحن اليوم بعد</span>':quickButtons)+'</div>'+lateBox+'</div><div class="text-xs muted min-w-[90px]">'+(status==='غائب'?'يُحتسب خصم الغياب':status==='متأخر'?(rec.checkIn?'يُحسب التأخير تلقائيًا':'أدخل وقت الحضور'):status==='حاضر'?'لا يلزم تسجيل وقت':'—')+'</div></div>';
  }).join('');
  return '<details data-attendance-employee="'+x.id+'" class="panel p-4 attendance-employee-card" '+(openAttendanceIds.has(String(x.id))?'open':'')+'><summary class="cursor-pointer flex flex-wrap items-center justify-between gap-2"><div><b class="text-base">'+esc(x.name)+'</b><div class="text-xs muted">'+esc(x.job||'')+' · '+esc(x.department||'بدون قسم')+'</div></div><div class="text-xs muted">أيام الشهر: '+monthInfo.days+' · افتح لعرض الكشف</div></summary><div class="attendance-days-scroll mt-3">'+days+'</div></details>';
 }).join(''):'<div class="panel p-8 text-center muted">لا يوجد موظفون مسجلون حتى الآن</div>';
@@ -671,7 +674,7 @@ function drawCharts(){
  }
 }
 function removeItem(group,id){if(!confirm('هل تريد حذف هذا السجل؟'))return;data[group]=data[group].filter(x=>x.id!==id);save();toast('تم حذف السجل')}
-function markAttendance(id,date,v){data.attendance[date]??={};const old=getAttendanceRecord(date,id);if(v==='—'){delete data.attendance[date][id]}else{data.attendance[date][id]={...old,status:v};if(v!=='متأخر')delete data.attendance[date][id].checkIn}save();render();toast('تم تحديث حالة اليوم')}
+function markAttendance(id,date,v){data.attendance[date]??={};const old=getAttendanceRecord(date,id);if(v==='—'){delete data.attendance[date][id]}else{data.attendance[date][id]={...old,status:v};if(v!=='متأخر'&&v!=='حاضر')delete data.attendance[date][id].checkIn}save();render();toast('تم تحديث حالة اليوم')}
 function updateAttendance(id,date,field,value){data.attendance[date]??={};const old=getAttendanceRecord(date,id);data.attendance[date][id]={...old,[field]:value};save();toast('تم حفظ وقت التأخير')}
 function editSale(id){
  const sale=data.transactions.find(x=>x.id===id&&x.type==='income');if(!sale){toast('تعذر العثور على فاتورة المبيعات');return;}
@@ -982,7 +985,7 @@ function printSectionReport(section){
   headers.push('الاسم','الرقم الوظيفي','القسم','المسمى','المباشرة','العقد','إجمالي الراتب','الحالة');rows.push(...data.staff.map(x=>row([x.name,x.employeeNo||'—',x.department||'—',x.job||'—',x.startDate||x.hireDate||'—',x.contractType||'—',money(employeeGross(x)),x.status||'على رأس العمل'])));
  }else if(section==='attendance'){
   const p=monthParts(month);let a={حاضر:0,غائب:0,متأخر:0,إجازة:0,راحة:0};headers.push('الموظف','التاريخ','اليوم','الحالة','وقت الحضور');
-  for(const x of data.staff)for(let i=1;i<=p.days;i++){const d=new Date(p.year,p.month,i),date=month+'-'+String(i).padStart(2,'0');if(date<(x.startDate||x.hireDate||month+'-01')||date>new Date().toISOString().slice(0,10))continue;const rec=getAttendanceRecord(date,x.id),status=rec.status||(isEmployeeWorkday(x,d)?'حاضر':'راحة');a[status]=(a[status]||0)+1;rows.push(row([x.name,date,d.toLocaleDateString('ar-SA',{weekday:'long'}),status,rec.checkIn||'—']));}
+  for(const x of data.staff)for(let i=1;i<=p.days;i++){const d=new Date(p.year,p.month,i),date=month+'-'+String(i).padStart(2,'0');if(date<(x.startDate||x.hireDate||month+'-01')||date>new Date().toISOString().slice(0,10))continue;const rec=getAttendanceRecord(date,x.id),status=rec.status||(isEmployeeWorkday(x,d)?(employeeShiftEnded(x,d)?'غائب':'لم يسجل'):'راحة');a[status]=(a[status]||0)+1;rows.push(row([x.name,date,d.toLocaleDateString('ar-SA',{weekday:'long'}),status,rec.checkIn||'—']));}
   cards=Object.entries(a).map(([k,v])=>[k,v]);
  }else if(section==='payroll'){
   const p=payrollTotals(month);cards=[['إجمالي المستحق',money(p.gross)],['الخصومات',money(p.deductions)],['صافي الرواتب',money(p.net)]];
