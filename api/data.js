@@ -30,3 +30,5 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ error: "تعذر حفظ البيانات على الخادم." });
   }
 };
+
+module.exports.config = { api: { bodyParser: { sizeLimit: '3mb' } } };
