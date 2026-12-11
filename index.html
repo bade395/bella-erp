@@ -758,17 +758,32 @@ function loadStaffOcrLibrary(){
 }
 function extractStaffIdentityFields(rawText,priorityText=''){
  const raw=String(rawText||'').replace(/\r/g,'\n'),priority=String(priorityText||'').replace(/\r/g,'\n');
- const normalized=normalizeOcrDigits(raw);
- const idMatches=[...normalized.matchAll(/([12](?:[\s-]*[0-9]){9})/g)].map(m=>m[1].replace(/\D/g,'')).filter(v=>v.length===10);
+ const combined=priority+'\n'+raw,normalized=normalizeOcrDigits(combined);
+ const idMatches=[...normalized.matchAll(/([12](?:[\s\-–—.,،:;|]*[0-9]){9})/g)].map(m=>m[1].replace(/\D/g,'')).filter(v=>v.length===10);
  const nationalId=idMatches[0]||'';
- const lines=raw.split(/\n+/).map(x=>x.replace(/[|¦]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+ const lines=combined.split(/\n+/).map(x=>x.replace(/[|¦]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
  const clean=v=>String(v||'').replace(/^[\s:：؛,.-]+|[\s:：؛,.-]+$/g,'').replace(/\s+/g,' ').trim();
+ const labelWords=/(?:الجنسية|جنسيته|nationality|تاريخ|انتهاء|الصلاحية|expiry|expiration|valid\s*until|رقم|هوية|إقامة|ميلاد|birth|issue|number)/i;
+ const getLabeledValue=pattern=>{
+  for(let i=0;i<lines.length;i++){
+   const line=lines[i],match=line.match(pattern);
+   if(!match)continue;
+   const tail=clean(line.slice((match.index||0)+match[0].length));
+   if(tail&&tail.length<75&&!labelWords.test(tail))return tail;
+   for(let j=i+1;j<Math.min(lines.length,i+4);j++){
+    const next=clean(lines[j]);
+    if(!next||labelWords.test(next))continue;
+    if(next.length<75&&/[\u0600-\u06FFa-zA-Z0-9٠-٩]/.test(next))return next;
+   }
+  }
+  return '';
+ };
  const forbidden=/(صاحب\s*العمل|جهة\s*العمل|الكفيل|كفيل|sponsor|employer|company|المملكة|العربية|السعودية|هوية|وطنية|مقيم|إقامة|رقم|تاريخ|ميلاد|انتهاء|الجنسية|الجواز|وزارة|الداخلية|بطاقة|identity|national|date|birth|expiry|issue|number)/i;
  const collectNames=text=>{
   const list=String(text||'').split(/\n+/).map(x=>clean(x.replace(/[|¦]/g,' '))).filter(Boolean),found=[];
   for(let i=0;i<list.length;i++){
    const line=list[i];if(forbidden.test(line))continue;
-   const label=line.match(/^(?:الاسم|الاسم\s+بالكامل|اسم\s+حامل\s+الهوية|اسم\s+صاحب\s+الهوية|name)\s*[:：-]?\s*(.*)$/i);
+   const label=line.match(/(?:^|\s)(?:الاسم|الاسم\s+بالكامل|اسم\s+حامل\s+الهوية|اسم\s+صاحب\s+الهوية|name)\s*[:：-]?\s*(.*)$/i);
    let value=label?clean(label[1]):'';
    if(label&&!value)for(let j=i+1;j<Math.min(list.length,i+3);j++){if(forbidden.test(list[j]))break;if(/[\u0600-\u06FF]/.test(list[j])&&list[j].split(' ').length>=2){value=list[j];break;}}
    if(!value&&!label&&/[\u0600-\u06FF]/.test(line)&&line.split(' ').length>=2&&!/[0-9٠-٩]{3}/.test(line))value=line;
@@ -777,26 +792,22 @@ function extractStaffIdentityFields(rawText,priorityText=''){
   }
   return found;
  };
- const getLabeledValue=pattern=>{
-  for(let i=0;i<lines.length;i++){
-   const line=lines[i],match=line.match(pattern);
-   if(!match)continue;
-   const tail=clean(line.replace(pattern,''));
-   if(tail&&tail.length<70)return tail;
-   for(let j=i+1;j<Math.min(lines.length,i+3);j++){
-    const next=clean(lines[j]);
-    if(!next||forbidden.test(next))continue;
-    if(/[\u0600-\u06FFa-zA-Z0-9٠-٩]/.test(next)&&next.length<70)return next;
-   }
-  }
-  return '';
- };
- const priorityNames=collectNames(priority),allNames=collectNames(raw);
- const nameCandidates=[...priorityNames,...allNames.filter(x=>!priorityNames.includes(x))];
- const nationality=getLabeledValue(/^(?:الجنسية|جنسيته|nationality)\s*[:：-]?\s*/i);
- const expiryRaw=getLabeledValue(/^(?:تاريخ\s*(?:انتهاء|الانتهاء|الصلاحية)|انتهاء\s*(?:الإقامة|الصلاحية)|تاريخ\s*انتهاء\s*الإقامة|expiry\s*date|expiration\s*date|valid\s*until)\s*[:：-]?\s*/i);
- const dateMatch=normalizeOcrDigits(expiryRaw).match(/(?:[0-9]{1,4}[\/.-]){2}[0-9]{2,4}/);
- return{name:nameCandidates[0]||'',nameCandidates:nameCandidates.slice(0,12),nationalId,nationality,expiryDate:dateMatch?dateMatch[0]:expiryRaw,lines};
+ const priorityNames=collectNames(priority),allNames=collectNames(raw),nameCandidates=[...priorityNames,...allNames.filter(x=>!priorityNames.includes(x))];
+ const nationalityLabel=/(?:الجنسية|جنسيته|nationality)\s*[:：-]?/i;
+ let nationality=getLabeledValue(nationalityLabel);
+ if(!nationality){
+  const known=[['مصري','مصري|مصرية|egyptian'],['سعودي','سعودي|سعودية|saudi'],['هندي','هندي|هندية|indian'],['باكستاني','باكستاني|باكستانية|pakistani'],['بنجلاديشي','بنجلاديشي|بنجلاديشية|bangladeshi'],['فلبيني','فلبيني|فلبينية|filipino'],['نيبالي','نيبالي|نيبالية|nepali'],['سوداني','سوداني|سودانية|sudanese'],['يمني','يمني|يمنية|yemeni'],['سوري','سوري|سورية|syrian'],['أردني','أردني|أردنية|jordanian'],['لبناني','لبناني|لبنانية|lebanese'],['أفغاني','أفغاني|أفغانية|afghan'],['إثيوبي','إثيوبي|إثيوبية|ethiopian'],['إندونيسي','إندونيسي|إندونيسية|indonesian'],['سريلانكي','سريلانكي|سريلانكية|sri lankan']];
+  for(const [value,pattern] of known){if(new RegExp('(?:^|[^\\u0600-\\u06FFa-z])(?:'+pattern+')(?:$|[^\\u0600-\\u06FFa-z])','i').test(combined)){nationality=value;break;}}
+ }
+ const expiryLabel=/(?:تاريخ\s*(?:انتهاء|الانتهاء|الصلاحية)|انتهاء\s*(?:الإقامة|الاقامة|الصلاحية)|تاريخ\s*انتهاء\s*الإقامة|expiry\s*date|expiration\s*date|valid\s*until)\s*[:：-]?/i;
+ const expiryRaw=getLabeledValue(expiryLabel);
+ const datePattern=/(?:[0-9]{1,4}[\/.-]){2}[0-9]{2,4}/;
+ let expiryDate=normalizeOcrDigits(expiryRaw).match(datePattern)?.[0]||'';
+ if(!expiryDate){
+  const idx=lines.findIndex(line=>expiryLabel.test(line));
+  if(idx>=0){for(const line of lines.slice(idx,idx+4)){const found=normalizeOcrDigits(line).match(datePattern);if(found){expiryDate=found[0];break;}}}
+ }
+ return{name:nameCandidates[0]||'',nameCandidates:nameCandidates.slice(0,12),nationalId,nationality,expiryDate:expiryDate||expiryRaw,lines};
 }
 function applyStaffOcrName(value){if(value)document.querySelector('#staffForm [name="name"]').value=value;}
 async function prepareStaffIdentityImage(file){
@@ -859,7 +870,7 @@ async function analyzeStaffIdentity(){
   document.getElementById('identityOcrExtraPreview').textContent='الجنسية: '+(fields.nationality||'غير محددة')+' — تاريخ الانتهاء: '+(fields.expiryDate||'غير محدد');
   document.getElementById('identityImageSavedStatus').textContent='تم تجهيز صورة الهوية للحفظ مع ملف الموظف بعد الضغط على حفظ.';
   resultBox.classList.remove('hidden');bar.style.width='100%';step.textContent='اكتمل التحليل';
-  status.textContent=fields.name||fields.nationalId?'تم التحليل. راجع الاسم واختر الصحيح من القائمة، ويمكنك تصحيحه يدوياً.':'لم يتم التعرف على البيانات بشكل كافٍ. راجع النص المقروء أدناه أو جرّب صورة أوضح.';
+  status.textContent=fields.name||fields.nationalId||fields.nationality||fields.expiryDate?'تم التحليل. راجع البيانات المستخرجة وصحح أي خانة تحتاج إلى تعديل.':'لم يتم التعرف على البيانات بشكل كافٍ. راجع النص المقروء أدناه أو جرّب صورة أوضح.';
  }catch(error){status.textContent=error?.message||'تعذر تحليل الصورة. حاول مرة أخرى.';step.textContent='تعذر إكمال التحليل';}
  finally{button.disabled=false;button.textContent='✦ تحليل الصورة';input.value='';}
 }
