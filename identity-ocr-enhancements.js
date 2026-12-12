@@ -45,7 +45,7 @@ function datesFrom(values){
   for(const match of compact){const date=Number(match.slice(0,4))>=1300?validDateText(match.slice(0,4)+'/'+match.slice(4,6)+'/'+match.slice(6)):validDateText(match.slice(0,2)+'/'+match.slice(2,4)+'/'+match.slice(4));if(date)out.push(date);}
   const monthMap={jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
   const english=normalized.match(/\b(\d{1,2})\s+([a-z]{3,9})\s+(\d{4})\b/i)||normalized.match(/\b([a-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})\b/i);
-  if(english){const day=Number(english[1].length<=2?english[1]:english[2]),month=monthMap[String(english[2].length<=2?english[2]:english[1]).toLowerCase()],year=Number(english[3]);if(month&&day>=1&&day<=new Date(year,month,0).getDate()&&year>=1601&&year<=2100)out.push(String(day).padStart(2,'0')+'/'+String(month).padStart(2,'0')+'/'+year);}
+  if(english){const dayFirst=/^\d/.test(english[1]),day=Number(dayFirst?english[1]:english[2]),monthName=String(dayFirst?english[2]:english[1]).toLowerCase(),month=monthMap[monthName],year=Number(english[3]);if(month&&day>=1&&day<=new Date(year,month,0).getDate()&&year>=1601&&year<=2100)out.push(String(day).padStart(2,'0')+'/'+String(month).padStart(2,'0')+'/'+year);}
  }
  return [...new Set(out)];
 }
