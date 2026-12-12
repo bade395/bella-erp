@@ -109,6 +109,7 @@ if(typeof originalAnalyze==='function'){
  window.analyzeStaffIdentity=async function(){
   await originalAnalyze.apply(this,arguments);
   ensureFields();
+  if(window.__bellaGeminiIdentityAnalysis)return;
   const raw=document.getElementById('identityOcrRaw')?.textContent||'';
   const fields=extract(raw,'');
   const clearAmbiguous=(id,name,count)=>{if(count>1){const select=document.getElementById(id);if(select)select.selectedIndex=0;const input=document.querySelector('#staffForm [name="'+name+'"]');if(input)input.value='';}};
