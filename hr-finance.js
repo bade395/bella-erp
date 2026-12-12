@@ -13,7 +13,7 @@ function advanceDue(a,period){
  const amount=Math.max(0,Number(a.amount||0)),installment=Math.max(0,Number(a.installmentAmount||0));
  if(!amount||!installment)return 0;
  const elapsed=monthsBetween(a.startMonth,period),scheduled=Math.min(amount,installment*(elapsed+1));
- const paidBefore=(Array.isArray(a.payments)?a.payments:[]).filter(p=>monthOf(p.date)<period).reduce((s,p)=>s+Number(p.amount||0),0);
+ const paidBefore=(Array.isArray(a.payments)?a.payments:[]).filter(p=>monthOf(p.date)<=period).reduce((s,p)=>s+Number(p.amount||0),0);
  return Math.max(0,Math.min(installment,scheduled-paidBefore));
 }
 function deductionDue(d,period){
@@ -31,10 +31,10 @@ if(typeof originalPayroll==='function'&&!window.__bellaPayrollWrapped){
   const advances=entries.filter(x=>x.type==='advance').reduce((s,x)=>s+advanceDue(x,period),0);
   const deductions=entries.filter(x=>x.type==='deduction').reduce((s,x)=>s+deductionDue(x,period),0);
   const extra=Math.round((advances+deductions)*100)/100;
-  return {...base,advanceDeduction:advances,manualDeduction:deductions,hrDeductions:extra,totalDeductions:Number(base.totalDeductions||0)+extra,net:Math.max(0,Number(base.net||0)-extra)};
+  return {...base,fixedDeduction:Number(base.fixedDeduction||0)+extra,advanceDeduction:advances,manualDeduction:deductions,hrDeductions:extra,totalDeductions:Number(base.totalDeductions||0)+extra,net:Math.max(0,Number(base.net||0)-extra)};
  };
 }
-function employeeById(id){return (window.data?.staff||[]).find(x=>String(x.id)===String(id));}
+function employeeById(id){return (data?.staff||[]).find(x=>String(x.id)===String(id));}
 function persist(){if(typeof window.save==='function')window.save();if(typeof window.render==='function')window.render();}
 function ensurePanel(){
  const fileSection=document.getElementById('staffProfileFiles')?.closest('section');
@@ -56,7 +56,7 @@ window.bellaHrTypeChanged=function(){
  document.querySelector('#bellaHrEntryForm [name="startMonth"]').required=type==='advance';
 };
 window.bellaOpenHrEntry=function(type){
- const employee=employeeById(window.activeStaffProfileId);if(!employee)return;
+ const employee=employeeById(activeStaffProfileId);if(!employee)return;
  ensureModal();activeEntryType=type||'advance';
  const f=document.getElementById('bellaHrEntryForm');f.reset();f.elements.id.value='';
  f.elements.type.value=activeEntryType;f.elements.date.value=new Date().toISOString().slice(0,10);f.elements.startMonth.value=monthNow();
