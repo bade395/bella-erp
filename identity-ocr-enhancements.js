@@ -16,7 +16,9 @@ function labeledValues(lines,pattern,maxNext=2){
  const out=[];
  for(let i=0;i<lines.length;i++){
   const line=lines[i],match=line.match(pattern);if(!match)continue;
-  const tail=clean(line.slice((match.index||0)+match[0].length));
+  const tailRaw=line.slice((match.index||0)+match[0].length);
+  const nextLabels=Object.values(labelPatterns).map(p=>{const m=tailRaw.match(p);return m?m.index:-1;}).filter(i=>i>=0);
+  const tail=clean(tailRaw.slice(0,nextLabels.length?Math.min(...nextLabels):tailRaw.length));
   if(tail)out.push(tail);
   else for(let j=i+1;j<Math.min(lines.length,i+1+maxNext);j++){
    if(anyLabel.test(lines[j]))break;
@@ -53,9 +55,10 @@ function extract(rawText,priorityText){
   if(name.split(/\s+/).length>=2&&!anyLabel.test(name)&&!nameCandidates.includes(name))nameCandidates.push(name);
  }
  if(!nameCandidates.length){
+  const nameNoise=/(?:المملكة|العربية|السعودية|بطاقة|هوية|إقامة|اقامة|رقم|تاريخ|الجنسية|وزارة|الداخلية|الميلاد|birth|identity|national|iqama|kingdom|saudi|arabia|expiry|issue|date|number)/i;
   for(const line of lines.slice(0,7)){
    const candidate=clean(line.replace(/[^\u0600-\u06FFa-zA-Z\s'-]/g,' '));
-   if(candidate.split(/\s+/).length>=2&&candidate.length<=70&&!anyLabel.test(candidate)&&!/\d{3}/.test(candidate)&&!nameCandidates.includes(candidate))nameCandidates.push(candidate);
+   if(candidate.split(/\s+/).length>=2&&candidate.length<=70&&!anyLabel.test(candidate)&&!nameNoise.test(candidate)&&!/\d{3}/.test(candidate)&&!nameCandidates.includes(candidate))nameCandidates.push(candidate);
   }
  }
  const idCandidates=[];
