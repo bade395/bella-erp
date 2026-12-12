@@ -17,14 +17,14 @@ function addControls(){
  if(thermalButton){
   thermalButton.textContent='طباعة';
   thermalButton.type='button';
-  thermalButton.disabled=true;
+  thermalButton.disabled=false;
   if(!thermalButton.dataset.thermalBound){
-   thermalButton.addEventListener('click',()=>{if(lastCompletedReceipt)printThermalReceipt(lastCompletedReceipt);});
+   thermalButton.addEventListener('click',()=>printThermalReceipt(receiptFromForm('مسودة')));
    thermalButton.dataset.thermalBound='1';
   }
  }else{
-  const button=document.createElement('button');button.id='thermalPrintBtn';button.type='button';button.className='btn soft';button.textContent='طباعة';button.disabled=true;
-  button.addEventListener('click',()=>{if(lastCompletedReceipt)printThermalReceipt(lastCompletedReceipt);});
+  const button=document.createElement('button');button.id='thermalPrintBtn';button.type='button';button.className='btn soft';button.textContent='طباعة';button.disabled=false;
+  button.addEventListener('click',()=>printThermalReceipt(receiptFromForm('مسودة')));
   actions.insertBefore(button,$('reloadMenu'));
  }
 }
@@ -64,7 +64,7 @@ function printThermalReceipt(receipt){
 }
 window.printThermalReceipt=printThermalReceipt;
 const originalPopulateForm=window.populateForm;
-if(typeof originalPopulateForm==='function'){window.populateForm=function(invoice){const result=originalPopulateForm.apply(this,arguments);if($('thermalPrintBtn'))$('thermalPrintBtn').disabled=true;return result;};}
+if(typeof originalPopulateForm==='function'){window.populateForm=function(invoice){const result=originalPopulateForm.apply(this,arguments);if($('thermalPrintBtn'))$('thermalPrintBtn').disabled=false;return result;};}
 const originalRenderOpen=window.renderOpenInvoices;
 if(typeof originalRenderOpen==='function'){
  window.renderOpenInvoices=function(){
@@ -73,7 +73,7 @@ if(typeof originalRenderOpen==='function'){
   host.querySelectorAll('[data-edit]').forEach(button=>{
    const line=button.closest('.line'),actions=line?.querySelector('.actions');if(!actions||actions.querySelector('[data-thermal]'))return;
    const id=button.dataset.edit,invoice=(typeof openInvoices!=='undefined'?openInvoices:[]).find(x=>String(x.id)===String(id));if(!invoice)return;
-   const print=document.createElement('button');print.type='button';print.className='btn soft';print.dataset.thermal='1';print.textContent='طباعة حرارية';print.addEventListener('click',()=>printThermalReceipt(invoice));actions.appendChild(print);
+   const print=document.createElement('button');print.type='button';print.className='btn soft';print.dataset.thermal='1';print.textContent='طباعة';print.addEventListener('click',()=>printThermalReceipt(invoice));actions.appendChild(print);
   });
  };
 }
