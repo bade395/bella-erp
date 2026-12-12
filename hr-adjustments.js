@@ -17,7 +17,7 @@ function scheduledAmount(record,index){
 function adjustmentForEmployee(employeeId,period){
  ensureStore();const seen=new Set();let total=0,items=[];
  for(const record of data.staffAdjustments){
-  if(record.status!=='active'||String(record.employeeId)!==String(employeeId))continue;
+  if((record.status!=='active'&&!(record.status==='cancelled'&&record.stopAfterMonth&&period<=record.stopAfterMonth))||String(record.employeeId)!==String(employeeId))continue;
   let due=0,key=String(record.id)+':'+period;
   if(seen.has(key))continue;
   if(record.kind==='advance'){
