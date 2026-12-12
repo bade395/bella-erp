@@ -19,17 +19,17 @@ function addControls(){
   thermalButton.type='button';
   thermalButton.disabled=false;
   if(!thermalButton.dataset.thermalBound){
-   thermalButton.addEventListener('click',()=>printThermalReceipt(receiptFromForm('مسودة')));
+   thermalButton.addEventListener('click',()=>{const draft=receiptFromForm('مسودة');printThermalReceipt(draft.items.length?draft:lastCompletedReceipt);});
    thermalButton.dataset.thermalBound='1';
   }
  }else{
   const button=document.createElement('button');button.id='thermalPrintBtn';button.type='button';button.className='btn soft';button.textContent='طباعة';button.disabled=false;
-  button.addEventListener('click',()=>printThermalReceipt(receiptFromForm('مسودة')));
+  button.addEventListener('click',()=>{const draft=receiptFromForm('مسودة');printThermalReceipt(draft.items.length?draft:lastCompletedReceipt);});
   actions.insertBefore(button,$('reloadMenu'));
  }
 }
 function receiptFromForm(invoiceNo){
- const items=typeof getLines==='function'?getLines().map(x=>({...x,total:Math.round(Number(x.quantity||0)*Number(x.unitPrice||0)*100)/100})):[];
+ const items=typeof getLines==='function'?getLines().filter(x=>String(x.itemName||'').trim()&&Number(x.quantity)>0&&Number.isFinite(Number(x.unitPrice))&&Number(x.unitPrice)>=0).map(x=>({...x,total:Math.round(Number(x.quantity||0)*Number(x.unitPrice||0)*100)/100})):[];
  const amount=Math.round(items.reduce((sum,x)=>sum+x.total,0)*100)/100;
  return{invoiceNo,date:$('saleDate')?.value||'',paymentMethod:$('paymentMethod')?.value||'',tableNumber:$('tableNumber')?.value||'',desc:$('saleDesc')?.value||'',items,amount,status:'مكتملة'};
 }
