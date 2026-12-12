@@ -54,7 +54,7 @@ function printThermalReceipt(receipt){
  w.document.open();w.document.write(html);w.document.close();
 }
 window.printThermalReceipt=printThermalReceipt;
-const originalRenderOpen=window.renderOpenInvoices;
+const originalPopulateForm=window.populateForm;\nif(typeof originalPopulateForm==='function'){window.populateForm=function(invoice){const result=originalPopulateForm.apply(this,arguments);if($('thermalPrintBtn'))$('thermalPrintBtn').disabled=true;return result;};}\nconst originalRenderOpen=window.renderOpenInvoices;
 if(typeof originalRenderOpen==='function'){
  window.renderOpenInvoices=function(){
   originalRenderOpen.apply(this,arguments);
