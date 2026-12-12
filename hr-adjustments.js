@@ -44,16 +44,32 @@ if(typeof originalPayrollForEmployee==='function'&&!window.__bellaPayrollWrapped
  };
 }
 function ensurePanel(){
- const section=document.getElementById('staff');if(!section)return null;
+ let page=document.getElementById('staffAdjustments');
+ if(!page){
+  page=document.createElement('section');page.id='staffAdjustments';page.className='page hiddenpage';
+  page.innerHTML='<div class="panel p-5 mb-4"><h3 class="font-black text-lg">إدارة السلف والخصومات</h3><p class="muted text-sm">قسم مستقل لإدارة السلف والخصومات وسجل العمليات، مع ربط تلقائي بمسير الرواتب.</p></div>';
+  const staffPage=document.getElementById('staff');
+  if(staffPage?.parentElement)staffPage.insertAdjacentElement('afterend',page);
+  else document.querySelector('main.main')?.appendChild(page);
+ }
+ let navButton=document.querySelector('.navbtn[data-page="staffAdjustments"]');
+ if(!navButton){
+  navButton=document.createElement('button');navButton.type='button';navButton.className='navbtn';navButton.dataset.page='staffAdjustments';navButton.innerHTML='<span class="navico">↔</span>إدارة السلف والخصومات';
+  const payrollButton=document.querySelector('.navbtn[data-page="payroll"]');
+  if(payrollButton)payrollButton.insertAdjacentElement('afterend',navButton);
+  else document.getElementById('nav')?.appendChild(navButton);
+  navButton.addEventListener('click',()=>{if(typeof nav==='function')nav('staffAdjustments');});
+ }
  let panel=document.getElementById('staffAdjustmentsPanel');
- if(!panel){panel=document.createElement('section');panel.id='staffAdjustmentsPanel';panel.className='panel p-5 mt-4 space-y-4';panel.innerHTML=
- '<div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-lg">إدارة السلف والخصومات</h3><p class="muted text-sm">سجل مستقل مرتبط بمسير الرواتب دون تعديل الراتب الأساسي أو بيانات الموظف.</p></div><button type="button" class="btn primary" id="addStaffAdjustmentBtn">＋ تسجيل سلفة أو خصم</button></div>'+
- '<div id="staffAdjustmentSummary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>'+
- '<div><h4 class="font-black text-sm mb-2">ملخص السلف والخصومات لكل موظف</h4><div class="tablewrap" id="staffAdjustmentEmployeeSummary"></div></div>'+
- '<div><h4 class="font-black text-sm mb-2">سجل العمليات</h4><div class="tablewrap" id="staffAdjustmentTable"></div></div>'+
- '<div class="text-xs muted">يُحتسب قسط واحد فقط لكل سلفة في الشهر المحدد، والخصم المباشر يُحتسب مرة واحدة في شهر تاريخه. لا ينشئ فتح المسير أو تحديثه قيود خصم جديدة.</div>';
- const staffTable=document.getElementById('staffTable');if(staffTable?.parentElement)staffTable.parentElement.insertAdjacentElement('afterend',panel);else section.appendChild(panel);
- document.getElementById('addStaffAdjustmentBtn').addEventListener('click',()=>openAdjustmentForm());
+ if(!panel){
+  panel=document.createElement('section');panel.id='staffAdjustmentsPanel';panel.className='panel p-5 mt-4 space-y-4';panel.innerHTML=
+  '<div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-lg">سجل السلف والخصومات</h3><p class="muted text-sm">سجل مستقل مرتبط بمسير الرواتب دون تعديل الراتب الأساسي أو بيانات الموظف.</p></div><button type="button" class="btn primary" id="addStaffAdjustmentBtn">＋ تسجيل سلفة أو خصم</button></div>'+
+  '<div id="staffAdjustmentSummary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>'+
+  '<div><h4 class="font-black text-sm mb-2">ملخص السلف والخصومات لكل موظف</h4><div class="tablewrap" id="staffAdjustmentEmployeeSummary"></div></div>'+
+  '<div><h4 class="font-black text-sm mb-2">سجل العمليات</h4><div class="tablewrap" id="staffAdjustmentTable"></div></div>'+
+  '<div class="text-xs muted">يُحتسب قسط واحد فقط لكل سلفة في الشهر المحدد، والخصم المباشر يُحتسب مرة واحدة في شهر تاريخه. لا ينشئ فتح المسير أو تحديثه قيود خصم جديدة.</div>';
+  page.appendChild(panel);
+  document.getElementById('addStaffAdjustmentBtn').addEventListener('click',()=>openAdjustmentForm());
  }
  return panel;
 }
