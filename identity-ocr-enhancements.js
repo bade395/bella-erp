@@ -6,7 +6,7 @@ function digits(v){return String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧�
 function clean(v){return String(v||'').replace(/[|¦]/g,' ').replace(/^[\s:：؛,.\-]+|[\s:：؛,.\-]+$/g,'').replace(/\s+/g,' ').trim();}
 const labelPatterns={
  name:/(?:الاسم\s*(?:بالكامل)?|اسم\s*(?:حامل|صاحب)\s*(?:الهوية|الإقامة)|full\s*name|name)\s*[:：\-]?/i,
- id:/(?:رقم\s*(?:(?:الإقامة|الاقامة)\s*(?:أو|و|\/)?\s*)?(?:الهوية|الإقامة|الاقامة)|رقم\s*الهوية|identity\s*(?:card\s*)?(?:number|no\.?)|iqama\s*(?:number|no\.?)|id\s*(?:number|no\.?))\s*[:：\-]?/i,
+ id:/(?:رقم\s*(?:الإقامة|الاقامة)(?:\s*(?:أو|و|\/)\s*الهوية)?|رقم\s*الهوية|identity\s*(?:card\s*)?(?:number|no\.?)|iqama\s*(?:number|no\.?)|id\s*(?:number|no\.?))\s*[:：\-]?/i,
  nationality:/(?:الجنسية|nationality)\s*[:：\-]?/i,
  issue:/(?:تاريخ\s*(?:الإصدار|الاصدار|إصدار|اصدار)|تاريخ\s*الصدور|issue\s*date|date\s*of\s*issue|issued\s*on)\s*[:：\-]?/i,
  expiry:/(?:تاريخ\s*(?:الانتهاء|انتهاء|الصلاحية)|انتهاء\s*(?:الإقامة|الاقامة|الصلاحية)|valid\s*until|expiry\s*date|expiration\s*date|date\s*of\s*expiry)\s*[:：\-]?/i
@@ -99,7 +99,7 @@ function fillIssueChoice(values){
  const select=document.getElementById('identityOcrIssueChoice');if(!select)return;
  select.innerHTML='';const first=document.createElement('option');first.value='';first.textContent='لم يتم العثور على تاريخ إصدار واضح';select.appendChild(first);
  [...new Set(values||[])].forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=value;select.appendChild(option);});
- if(values?.length){select.value=values[0];const field=document.querySelector('#staffForm [name="issueDate"]');if(field)field.value=values[0];}
+ if(values?.length===1){select.value=values[0];const field=document.querySelector('#staffForm [name="issueDate"]');if(field)field.value=values[0];}
 }
 const originalAnalyze=window.analyzeStaffIdentity;
 if(typeof originalAnalyze==='function'){
@@ -108,6 +108,11 @@ if(typeof originalAnalyze==='function'){
   ensureFields();
   const raw=document.getElementById('identityOcrRaw')?.textContent||'';
   const fields=extract(raw,'');
+  const clearAmbiguous=(id,name,count)=>{if(count>1){const select=document.getElementById(id);if(select)select.selectedIndex=0;const input=document.querySelector('#staffForm [name="'+name+'"]');if(input)input.value='';}};
+  clearAmbiguous('identityOcrNameChoice','name',fields.nameCandidates.length);
+  clearAmbiguous('identityOcrIdChoice','nationalId',fields.idCandidates.length);
+  clearAmbiguous('identityOcrNationalityChoice','nationality',fields.nationalityCandidates.length);
+  clearAmbiguous('identityOcrExpiryChoice','expiryDate',fields.expiryCandidates.length);
   fillIssueChoice(fields.issueDateCandidates);
   const extra=document.getElementById('identityOcrExtraPreview');
   if(extra)extra.textContent='الجنسية: '+(fields.nationality||'غير محددة')+' — تاريخ الإصدار: '+(fields.issueDate||'غير محدد')+' — تاريخ الانتهاء: '+(fields.expiryDate||'غير محدد');
