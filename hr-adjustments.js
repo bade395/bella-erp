@@ -83,7 +83,7 @@ function ensureModal(){
 function toggleAdvanceFields(){
  const form=document.getElementById('staffAdjustmentForm'),advance=form.elements.kind.value==='advance';
  document.getElementById('advanceFields').classList.toggle('hidden',!advance);
- form.elements.installments.required=advance;form.elements.installmentAmount.required=advance;form.elements.startMonth.required=advance;
+ form.elements.installments.required=advance;form.elements.installmentAmount.required=advance;form.elements.startMonth.required=advance;if(advance&&!form.elements.installmentAmount.value)recalcInstallment();
 }
 function recalcInstallment(){
  const form=document.getElementById('staffAdjustmentForm'),amount=Number(form.elements.amount.value)||0,count=Math.max(1,Number(form.elements.installments.value)||1);
@@ -117,7 +117,7 @@ function saveAdjustment(event){
 function cancelAdjustment(id){
  const record=data.staffAdjustments.find(x=>String(x.id)===String(id));if(!record||record.status!=='active')return;
  if(!confirm('سيتم إيقاف احتساب هذه العملية في مسيرات الرواتب القادمة. سيظل سجلها محفوظًا. هل تريد المتابعة؟'))return;
- const before={...record};record.status='cancelled';record.cancelledAt=new Date().toISOString();record.stopAfterMonth=monthNow();record.updatedAt=record.cancelledAt;
+ const before=JSON.parse(JSON.stringify(record));record.status='cancelled';record.cancelledAt=new Date().toISOString();record.stopAfterMonth=monthNow();record.updatedAt=record.cancelledAt;
  record.audit=Array.isArray(record.audit)?record.audit:[];record.audit.push({action:'إلغاء',at:record.cancelledAt,before,after:{status:record.status,stopAfterMonth:record.stopAfterMonth}});
  save();render();renderAdjustmentPanel();toast('تم إيقاف العملية مع الاحتفاظ بسجلها');
 }
