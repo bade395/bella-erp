@@ -1,7 +1,7 @@
 const { getPool } = require("../lib/db");
 const { verifySession } = require("../lib/auth");
 
-const emptyState = () => ({ transactions: [], staff: [], suppliers: [], menuItems: [], attendance: {}, managerPlan: { completed: {}, notes: "" }, purchases: [], inventoryItems: [], inventoryMovements: [], wasteRecords: [], menuRecipes: {} });
+const emptyState = () => ({ transactions: [], staff: [], staffAdjustments: [], suppliers: [], menuItems: [], attendance: {}, managerPlan: { completed: {}, notes: "" }, purchases: [], inventoryItems: [], inventoryMovements: [], wasteRecords: [], menuRecipes: {} });
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
