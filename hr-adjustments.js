@@ -44,7 +44,7 @@ if(typeof originalPayrollForEmployee==='function'&&!window.__bellaPayrollWrapped
  };
 }
 function ensurePanel(){
- const section=document.getElementById('payroll');if(!section)return null;
+ const section=document.getElementById('staff');if(!section)return null;
  let panel=document.getElementById('staffAdjustmentsPanel');
  if(!panel){panel=document.createElement('section');panel.id='staffAdjustmentsPanel';panel.className='panel p-5 mt-4 space-y-4';panel.innerHTML=
  '<div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-lg">إدارة السلف والخصومات</h3><p class="muted text-sm">سجل مستقل مرتبط بمسير الرواتب دون تعديل الراتب الأساسي أو بيانات الموظف.</p></div><button type="button" class="btn primary" id="addStaffAdjustmentBtn">＋ تسجيل سلفة أو خصم</button></div>'+
@@ -52,7 +52,7 @@ function ensurePanel(){
  '<div><h4 class="font-black text-sm mb-2">ملخص السلف والخصومات لكل موظف</h4><div class="tablewrap" id="staffAdjustmentEmployeeSummary"></div></div>'+
  '<div><h4 class="font-black text-sm mb-2">سجل العمليات</h4><div class="tablewrap" id="staffAdjustmentTable"></div></div>'+
  '<div class="text-xs muted">يُحتسب قسط واحد فقط لكل سلفة في الشهر المحدد، والخصم المباشر يُحتسب مرة واحدة في شهر تاريخه. لا ينشئ فتح المسير أو تحديثه قيود خصم جديدة.</div>';
- const payrollTable=document.getElementById('payrollTable');if(payrollTable?.parentElement)payrollTable.parentElement.insertAdjacentElement('afterend',panel);else section.appendChild(panel);
+ const staffTable=document.getElementById('staffTable');if(staffTable?.parentElement)staffTable.parentElement.insertAdjacentElement('afterend',panel);else section.appendChild(panel);
  document.getElementById('addStaffAdjustmentBtn').addEventListener('click',()=>openAdjustmentForm());
  }
  return panel;
@@ -148,6 +148,6 @@ if(typeof originalRender==='function'&&!window.__bellaHrRenderWrapped){
 }
 const monthInput=document.getElementById('payrollMonth');
 if(monthInput)monthInput.addEventListener('change',renderAdjustmentPanel);
-document.querySelectorAll('.navbtn[data-page="payroll"]').forEach(button=>button.addEventListener('click',()=>setTimeout(renderAdjustmentPanel,0)));
+document.querySelectorAll('.navbtn[data-page="staff"],.navbtn[data-page="payroll"]').forEach(button=>button.addEventListener('click',()=>setTimeout(renderAdjustmentPanel,0)));
 ensureStore();ensureModal();renderAdjustmentPanel();
 })();
