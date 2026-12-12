@@ -29,7 +29,7 @@ function adjustmentForEmployee(employeeId,period){
  return{total,items};
 }
 function loanProgress(record,asOf=monthNow()){
- const start=record.startMonth||String(record.date||'').slice(0,7),elapsed=monthDiff(start,asOf),count=Math.max(1,Number(record.installments)||1);
+ const start=record.startMonth||String(record.date||'').slice(0,7),effectiveAsOf=record.stopAfterMonth&&record.stopAfterMonth<asOf?record.stopAfterMonth:asOf,elapsed=monthDiff(start,effectiveAsOf),count=Math.max(1,Number(record.installments)||1);
  const dueCount=Math.max(0,Math.min(count,elapsed+1)),paid=Array.from({length:dueCount},(_,i)=>scheduledAmount(record,i)).reduce((a,b)=>a+b,0);
  const capped=round2(Math.min(Number(record.amount)||0,paid));
  return{paid:capped,remaining:round2(Math.max(0,Number(record.amount||0)-capped)),paidInstallments:dueCount,totalInstallments:count};
@@ -107,7 +107,7 @@ function saveAdjustment(event){
  const installmentAmount=kind==='advance'?round2(fd.get('installmentAmount')||amount/installments):0;
  if(kind==='advance'&&(!(installmentAmount>0)||installmentAmount>amount||installmentAmount*(installments-1)>=amount+0.001)){toast('قيمة القسط لا تغطي مبلغ السلفة أو تتجاوز المبلغ بصورة غير منطقية');return;}
  const snapshot=old?{...old}:null,record={...(old||{}),id:id||crypto.randomUUID(),employeeId,kind,amount,date,installments,installmentAmount,startMonth:kind==='advance'?(String(fd.get('startMonth')||date.slice(0,7))):'',reason:String(fd.get('reason')||'').trim(),notes:String(fd.get('notes')||'').trim(),status:'active',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
- record.audit=Array.isArray(old?.audit)?old.audit.slice():[];
+ delete record.stopAfterMonth;delete record.cancelledAt;record.audit=Array.isArray(old?.audit)?old.audit.slice():[];
  record.audit.push({action:old?'تعديل':'إنشاء',at:new Date().toISOString(),before:snapshot,after:{employeeId,kind,amount,date,installments,installmentAmount,startMonth:record.startMonth,reason:record.reason,notes:record.notes}});
  if(old)Object.assign(old,record);else data.staffAdjustments.push(record);
  save();render();renderAdjustmentPanel();document.getElementById('staffAdjustmentModal').classList.add('hidden');document.getElementById('staffAdjustmentModal').classList.remove('flex');toast(old?'تم تحديث العملية وحفظ سجل التعديل':'تم تسجيل العملية وربطها بمسير الرواتب');
