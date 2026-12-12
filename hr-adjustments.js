@@ -67,7 +67,8 @@ function ensureModal(){
  '<label class="text-sm font-bold">المبلغ (ر.س)<input class="field mt-1" type="number" name="amount" min="0.01" step="0.01" required></label>'+
  '<label class="text-sm font-bold">التاريخ<input class="field mt-1" type="date" name="date" required></label>'+
  '<div id="advanceFields" class="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3"><label class="text-sm font-bold">عدد الأقساط<input class="field mt-1" type="number" name="installments" min="1" max="120" step="1" value="1"></label><label class="text-sm font-bold">قيمة القسط<input class="field mt-1" type="number" name="installmentAmount" min="0.01" step="0.01" required></label><label class="text-sm font-bold">بداية الخصم (الشهر)<input class="field mt-1" type="month" name="startMonth" required></label></div>'+
- '<label class="text-sm font-bold md:col-span-2">السبب / نوع الخصم<input class="field mt-1" name="reason" maxlength="180" placeholder="مثال: سلفة شخصية، مخالفة، تلف عهدة..." required></label>'+
+ '<label class="text-sm font-bold" id="deductionTypeField">نوع الخصم<select class="field mt-1" name="deductionType"><option value="جزاء إداري">جزاء إداري</option><option value="تأخير">تأخير</option><option value="غياب">غياب</option><option value="تلف / عهدة">تلف / عهدة</option><option value="خصم آخر">خصم آخر</option></select></label>'+
+ '<label class="text-sm font-bold md:col-span-2">السبب / الغرض<input class="field mt-1" name="reason" maxlength="180" placeholder="اكتب سبب السلفة أو تفاصيل الخصم..." required></label>'+
  '<label class="text-sm font-bold md:col-span-2">ملاحظات<textarea class="field mt-1" name="notes" rows="2" maxlength="1000" placeholder="تفاصيل إضافية (اختياري)"></textarea></label>'+
  '<div class="md:col-span-2 flex justify-end gap-2"><button type="button" class="btn soft" id="cancelStaffAdjustment">إلغاء</button><button class="btn primary" type="submit">حفظ العملية</button></div></form></div>';
  document.body.appendChild(modal);
@@ -83,7 +84,7 @@ function ensureModal(){
 function toggleAdvanceFields(){
  const form=document.getElementById('staffAdjustmentForm'),advance=form.elements.kind.value==='advance';
  document.getElementById('advanceFields').classList.toggle('hidden',!advance);
- form.elements.installments.required=advance;form.elements.installmentAmount.required=advance;form.elements.startMonth.required=advance;if(advance&&!form.elements.installmentAmount.value)recalcInstallment();
+ form.elements.installments.required=advance;form.elements.installmentAmount.required=advance;form.elements.startMonth.required=advance;form.elements.deductionType.required=!advance;document.getElementById('deductionTypeField').classList.toggle('hidden',advance);if(advance&&!form.elements.installmentAmount.value)recalcInstallment();
 }
 function recalcInstallment(){
  const form=document.getElementById('staffAdjustmentForm'),amount=Number(form.elements.amount.value)||0,count=Math.max(1,Number(form.elements.installments.value)||1);
@@ -95,7 +96,7 @@ function openAdjustmentForm(id){
  form.elements.date.value=new Date().toISOString().slice(0,10);form.elements.startMonth.value=monthNow();form.elements.installments.value='1';
  document.getElementById('staffAdjustmentModalTitle').textContent=id?'تعديل عملية مالية':'تسجيل سلفة أو خصم';
  const old=data.staffAdjustments.find(x=>String(x.id)===String(id));
- if(old){Object.entries(old).forEach(([k,v])=>{if(form.elements[k]&&['id','employeeId','kind','amount','date','installments','installmentAmount','startMonth','reason','notes'].includes(k))form.elements[k].value=v??'';});}
+ if(old){Object.entries(old).forEach(([k,v])=>{if(form.elements[k]&&['id','employeeId','kind','amount','date','installments','installmentAmount','startMonth','deductionType','reason','notes'].includes(k))form.elements[k].value=v??'';});}
  toggleAdvanceFields();document.getElementById('staffAdjustmentModal').classList.remove('hidden');document.getElementById('staffAdjustmentModal').classList.add('flex');
 }
 function saveAdjustment(event){
@@ -108,9 +109,9 @@ function saveAdjustment(event){
  const installments=kind==='advance'?Math.max(1,Math.min(120,Number(fd.get('installments'))||1)):1;
  const installmentAmount=kind==='advance'?round2(fd.get('installmentAmount')||amount/installments):0;
  if(kind==='advance'&&(!(installmentAmount>0)||installmentAmount>amount||installmentAmount*(installments-1)>=amount||installmentAmount*installments+0.01<amount)){toast('قيمة القسط لا تغطي مبلغ السلفة أو تتجاوز المبلغ بصورة غير منطقية');return;}
- const snapshot=old?{...old}:null,record={...(old||{}),id:id||crypto.randomUUID(),employeeId,kind,amount,date,installments,installmentAmount,startMonth:kind==='advance'?(String(fd.get('startMonth')||date.slice(0,7))):'',reason:String(fd.get('reason')||'').trim(),notes:String(fd.get('notes')||'').trim(),status:'active',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+ const snapshot=old?{...old}:null,record={...(old||{}),id:id||crypto.randomUUID(),employeeId,kind,amount,date,installments,installmentAmount,startMonth:kind==='advance'?(String(fd.get('startMonth')||date.slice(0,7))):'',deductionType:kind==='deduction'?String(fd.get('deductionType')||'خصم آخر'):'',reason:String(fd.get('reason')||'').trim(),notes:String(fd.get('notes')||'').trim(),status:'active',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
  delete record.stopAfterMonth;delete record.cancelledAt;record.audit=Array.isArray(old?.audit)?old.audit.slice():[];
- record.audit.push({action:old?'تعديل':'إنشاء',at:new Date().toISOString(),before:snapshot,after:{employeeId,kind,amount,date,installments,installmentAmount,startMonth:record.startMonth,reason:record.reason,notes:record.notes}});
+ record.audit.push({action:old?'تعديل':'إنشاء',at:new Date().toISOString(),before:snapshot,after:{employeeId,kind,amount,date,installments,installmentAmount,startMonth:record.startMonth,deductionType:record.deductionType,reason:record.reason,notes:record.notes}});
  if(old)Object.assign(old,record);else data.staffAdjustments.push(record);
  save();render();renderAdjustmentPanel();document.getElementById('staffAdjustmentModal').classList.add('hidden');document.getElementById('staffAdjustmentModal').classList.remove('flex');toast(old?'تم تحديث العملية وحفظ سجل التعديل':'تم تسجيل العملية وربطها بمسير الرواتب');
 }
@@ -133,7 +134,7 @@ function renderAdjustmentPanel(){
   const status=x.status==='active'?'نشطة':'ملغاة';
   return '<tr><td>'+safe(employeeName(x.employeeId))+'</td><td>'+ (isAdvance?'سلفة':'خصم مباشر')+'</td><td>'+safe(x.reason||'—')+'</td><td>'+safe(x.date||'—')+'</td><td>'+moneyText(x.amount)+'</td><td>'+(isAdvance?(moneyText(x.installmentAmount)+' × '+x.installments):'—')+'</td><td>'+(isAdvance?moneyText(progress.remaining):'—')+'</td><td>'+moneyText(due)+'</td><td>'+status+'</td><td><div class="flex gap-1"><button class="btn soft !px-2 !py-1 text-xs" onclick="openStaffAdjustmentForm(\''+safe(x.id)+'\')">تعديل</button><button class="btn soft !px-2 !py-1 text-xs" onclick="viewStaffAdjustmentHistory(\''+safe(x.id)+'\')">السجل</button>'+(x.status==='active'?'<button class="btn soft !px-2 !py-1 text-xs text-red-700" onclick="cancelStaffAdjustment(\''+safe(x.id)+'\')">إلغاء</button>':'')+'</div></td></tr>';
  }).join('');
- document.getElementById('staffAdjustmentTable').innerHTML=typeof table==='function'?table(['الموظف','النوع','السبب','التاريخ','المبلغ','الأقساط','المتبقي','المخصوم في '+period,'الحالة','إجراء'],rows?[rows]:[]):'<div class="muted">لا توجد عمليات مسجلة.</div>';
+ document.getElementById('staffAdjustmentTable').innerHTML=typeof table==='function'?table(['الموظف','النوع / السبب','التاريخ','المبلغ','الأقساط','المتبقي','المخصوم في '+period,'الحالة','إجراء'],rows?[rows]:[]):'<div class="muted">لا توجد عمليات مسجلة.</div>';
  const employeeRows=data.staff.map(employee=>{const records=data.staffAdjustments.filter(x=>String(x.employeeId)===String(employee.id)&&x.kind==='advance'),principal=records.reduce((a,x)=>a+Number(x.amount||0),0),paid=records.reduce((a,x)=>a+loanProgress(x).paid,0),left=records.reduce((a,x)=>a+loanProgress(x).remaining,0),monthItems=adjustmentForEmployee(employee.id,period).items,discounts=monthItems.filter(x=>x.kind==='deduction').reduce((a,x)=>a+x.amount,0);return '<tr><td>'+safe(employee.name)+'</td><td>'+moneyText(principal)+'</td><td>'+moneyText(paid)+'</td><td>'+moneyText(left)+'</td><td>'+moneyText(discounts)+'</td><td>'+moneyText(monthItems.reduce((a,x)=>a+x.amount,0))+'</td></tr>';});
  document.getElementById('staffAdjustmentEmployeeSummary').innerHTML=table(['الموظف','إجمالي السلف','الأقساط المحتسبة حتى الآن','المتبقي من السلف','الخصومات المباشرة للشهر','إجمالي خصم الشهر'],employeeRows);
 }
