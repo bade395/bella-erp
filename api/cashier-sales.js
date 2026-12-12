@@ -78,8 +78,9 @@ module.exports = async function handler(req, res) {
     const amount = Math.round(items.reduce((sum, item) => sum + item.total, 0) * 100) / 100;
     const id = crypto.randomUUID();
     const invoiceNo = "BR-" + Date.now() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
+    const createdAt = new Date().toISOString();
     const sale = {
-      id, type: "income", status: "مكتملة", date, paymentMethod: String(body.paymentMethod),
+      id, type: "income", status: "مكتملة", date, createdAt, paymentMethod: String(body.paymentMethod),
       desc: String(body.desc || "فاتورة بيع عبر رابط الكاشير").trim().slice(0, 240),
       tableNumber: String(body.tableNumber || "").trim().slice(0, 20),
       category: items.length === 1 ? items[0].itemName : "فاتورة متعددة الأصناف",
@@ -92,7 +93,9 @@ module.exports = async function handler(req, res) {
       const draftId = body.draftId ? String(body.draftId) : id;
       const existing = await client.query("SELECT invoice_no FROM bella_cashier_open_invoices WHERE id = $1 FOR UPDATE", [draftId]);
       const draftInvoiceNo = existing.rows[0]?.invoice_no || invoiceNo;
-      const priorPayload = existing.rows[0] ? (await client.query("SELECT payload FROM bella_cashier_open_invoices WHERE id = $1", [draftId])).rows[0]?.payload : null;\n      const createdAt = priorPayload?.createdAt || new Date().toISOString();\n      const draft = { id: draftId, status: "open", invoiceNo: draftInvoiceNo, date, createdAt, paymentMethod: String(body.paymentMethod), tableNumber: sale.tableNumber, desc: sale.desc, items, amount, updatedAt: new Date().toISOString() };
+      const priorPayload = existing.rows[0] ? (await client.query("SELECT payload FROM bella_cashier_open_invoices WHERE id = $1", [draftId])).rows[0]?.payload : null;
+      const createdAt = priorPayload?.createdAt || new Date().toISOString();
+      const draft = { id: draftId, status: "open", invoiceNo: draftInvoiceNo, date, createdAt, paymentMethod: String(body.paymentMethod), tableNumber: sale.tableNumber, desc: sale.desc, items, amount, updatedAt: new Date().toISOString() };
       await client.query("INSERT INTO bella_cashier_open_invoices (id, owner_key, invoice_no, payload, updated_at) VALUES ($1, $2, $3, $4::jsonb, now()) ON CONFLICT (id) DO UPDATE SET owner_key = EXCLUDED.owner_key, payload = EXCLUDED.payload, invoice_no = EXCLUDED.invoice_no, updated_at = now()", [draftId, ownerKey, draftInvoiceNo, JSON.stringify(draft)]);
       await client.query("COMMIT");
       limit.count += 1; attempts.set(ip, limit);
