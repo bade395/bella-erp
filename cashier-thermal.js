@@ -13,8 +13,17 @@ function addControls(){
   select.innerHTML='<option value="80">80mm</option><option value="58">58mm</option>';
   actions.insertBefore(select,complete.nextSibling);
  }
- if(!$('thermalPrintBtn')){
-  const button=document.createElement('button');button.id='thermalPrintBtn';button.type='button';button.className='btn soft';button.textContent='طباعة فاتورة حرارية';button.disabled=true;
+ const thermalButton=$('thermalPrintBtn');
+ if(thermalButton){
+  thermalButton.textContent='طباعة';
+  thermalButton.type='button';
+  thermalButton.disabled=true;
+  if(!thermalButton.dataset.thermalBound){
+   thermalButton.addEventListener('click',()=>{if(lastCompletedReceipt)printThermalReceipt(lastCompletedReceipt);});
+   thermalButton.dataset.thermalBound='1';
+  }
+ }else{
+  const button=document.createElement('button');button.id='thermalPrintBtn';button.type='button';button.className='btn soft';button.textContent='طباعة';button.disabled=true;
   button.addEventListener('click',()=>{if(lastCompletedReceipt)printThermalReceipt(lastCompletedReceipt);});
   actions.insertBefore(button,$('reloadMenu'));
  }
