@@ -105,8 +105,8 @@ function saveAdjustment(event){
  if(id&&!old){toast('تعذر العثور على العملية المراد تعديلها');return;}
  const installments=kind==='advance'?Math.max(1,Math.min(120,Number(fd.get('installments'))||1)):1;
  const installmentAmount=kind==='advance'?round2(fd.get('installmentAmount')||amount/installments):0;
- if(kind==='advance'&&(!(installmentAmount>0)||installmentAmount*installments+0.01<amount||installmentAmount*installments-amount>installmentAmount)){toast('قيمة القسط لا تغطي مبلغ السلفة أو تتجاوز المبلغ بصورة غير منطقية');return;}
- const snapshot=old?{...old}:null,record={...(old||{}),id:id||crypto.randomUUID(),employeeId,kind,amount,date,installments,installmentAmount,startMonth:kind==='advance'?(String(fd.get('startMonth')||date.slice(0,7))):'',reason:String(fd.get('reason')||'').trim(),notes:String(fd.get('notes')||'').trim(),status:'active',updatedAt:new Date().toISOString()};
+ if(kind==='advance'&&(!(installmentAmount>0)||installmentAmount>amount||installmentAmount*(installments-1)>=amount+0.001)){toast('قيمة القسط لا تغطي مبلغ السلفة أو تتجاوز المبلغ بصورة غير منطقية');return;}
+ const snapshot=old?{...old}:null,record={...(old||{}),id:id||crypto.randomUUID(),employeeId,kind,amount,date,installments,installmentAmount,startMonth:kind==='advance'?(String(fd.get('startMonth')||date.slice(0,7))):'',reason:String(fd.get('reason')||'').trim(),notes:String(fd.get('notes')||'').trim(),status:'active',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
  record.audit=Array.isArray(old?.audit)?old.audit.slice():[];
  record.audit.push({action:old?'تعديل':'إنشاء',at:new Date().toISOString(),before:snapshot,after:{employeeId,kind,amount,date,installments,installmentAmount,startMonth:record.startMonth,reason:record.reason,notes:record.notes}});
  if(old)Object.assign(old,record);else data.staffAdjustments.push(record);
