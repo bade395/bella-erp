@@ -65,7 +65,7 @@ window.bellaOpenHrEntry=function(type){
 };
 window.bellaCloseHrEntry=function(){const m=document.getElementById('bellaHrEntryModal');if(m){m.classList.add('hidden');m.classList.remove('flex');}};
 function saveEntry(event){
- event.preventDefault();const employee=employeeById(window.activeStaffProfileId);if(!employee)return;
+ event.preventDefault();const employee=employeeById(activeStaffProfileId);if(!employee)return;
  const f=event.currentTarget,v=Object.fromEntries(new FormData(f).entries()),amount=Number(v.amount);
  if(!Number.isFinite(amount)||amount<=0){alert('أدخل مبلغًا صحيحًا أكبر من صفر.');return;}
  if(v.type==='advance'&&(!Number(v.installmentAmount)||Number(v.installmentAmount)<=0)){alert('أدخل قيمة القسط الشهري.');return;}
@@ -90,7 +90,7 @@ function renderFinance(employee){
  document.getElementById('staffFinanceTable').innerHTML='<table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>الجدولة</th><th>المتبقي</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" class="text-center muted py-7">لا توجد سلف أو خصومات مسجلة لهذا الموظف.</td></tr>')+'</tbody></table>';
 }
 window.bellaRecordAdvancePayment=function(id){
- const employee=employeeById(window.activeStaffProfileId),entry=getEntries(employee).find(x=>x.id===id);if(!entry)return;
+ const employee=employeeById(activeStaffProfileId),entry=getEntries(employee).find(x=>x.id===id);if(!entry)return;
  const remaining=Math.max(0,Number(entry.amount||0)-totalPaid(entry));const raw=prompt('المبلغ المسدد الآن. الرصيد المتبقي: '+money(remaining),String(Math.min(remaining,Number(entry.installmentAmount||remaining))));if(raw===null)return;
  const amount=Number(raw);if(!Number.isFinite(amount)||amount<=0||amount>remaining){alert('قيمة السداد غير صحيحة أو أكبر من الرصيد المتبقي.');return;}
  if(!Array.isArray(entry.payments))entry.payments=[];entry.payments.push({id:crypto.randomUUID(),amount:Math.round(amount*100)/100,date:new Date().toISOString().slice(0,10)});
@@ -98,14 +98,14 @@ window.bellaRecordAdvancePayment=function(id){
  persist();renderFinance(employee);if(typeof window.toast==='function')window.toast('تم تسجيل السداد وتحديث رصيد السلفة');
 };
 window.bellaCancelHrEntry=function(id){
- const employee=employeeById(window.activeStaffProfileId),entry=getEntries(employee).find(x=>x.id===id);if(!entry)return;
+ const employee=employeeById(activeStaffProfileId),entry=getEntries(employee).find(x=>x.id===id);if(!entry)return;
  if(!confirm('سيتم إلغاء الحركة وإيقاف أي استقطاع مستقبلي لها. هل تريد المتابعة؟'))return;
  entry.status='cancelled';persist();renderFinance(employee);if(typeof window.toast==='function')window.toast('تم إلغاء الحركة المالية');
 };
 const oldProfile=window.openStaffProfile;
 if(typeof oldProfile==='function')window.openStaffProfile=function(id){oldProfile(id);const e=employeeById(id);if(e)renderFinance(e);};
 const oldRender=window.render;
-if(typeof oldRender==='function')window.render=function(){oldRender();const e=employeeById(window.activeStaffProfileId);if(e&&document.getElementById('staffProfileModal')?.classList.contains('flex'))renderFinance(e);};
+if(typeof oldRender==='function')window.render=function(){oldRender();const e=employeeById(activeStaffProfileId);if(e&&document.getElementById('staffProfileModal')?.classList.contains('flex'))renderFinance(e);};
 const oldExtract=window.extractStaffIdentityFields;
 window.extractStaffIdentityFields=function(rawText,priorityText){
  const normalize=v=>String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
