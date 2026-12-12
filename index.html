@@ -229,7 +229,7 @@ async function loadCloud(){
   cloudVersion=Number(result.version)||0;
   if(result.empty){
     const local=loadLocal();
-    const hasLocal=local.transactions.length||local.staff.length||local.suppliers.length||(local.menuItems||[]).length||(local.purchases||[]).length||(local.inventoryItems||[]).length||(local.inventoryMovements||[]).length||(local.wasteRecords||[]).length||Object.keys(local.menuRecipes||{}).length||Object.keys(local.attendance||{}).length||Object.keys(local.managerPlan?.completed||{}).length||Boolean(local.managerPlan?.notes);
+    const hasLocal=local.transactions.length||local.staff.length||(local.staffAdjustments||[]).length||local.suppliers.length||(local.menuItems||[]).length||(local.purchases||[]).length||(local.inventoryItems||[]).length||(local.inventoryMovements||[]).length||(local.wasteRecords||[]).length||Object.keys(local.menuRecipes||{}).length||Object.keys(local.attendance||{}).length||Object.keys(local.managerPlan?.completed||{}).length||Boolean(local.managerPlan?.notes);
     data=hasLocal?local:{...seed};
     if(hasLocal){
       const migrated=await fetch('/api/data',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
