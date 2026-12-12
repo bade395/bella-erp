@@ -902,47 +902,44 @@ async function analyzeStaffIdentity(){
  if(!file){status.textContent='اختر صورة الهوية أو الإقامة أولاً.';return;}
  if(!file.type.startsWith('image/')){status.textContent='الملف المختار ليس صورة مدعومة.';return;}
  if(file.size>12*1024*1024){status.textContent='حجم الصورة أكبر من 12 ميجابايت. اختر صورة أصغر.';return;}
- button.disabled=true;button.textContent='جارٍ التحليل...';wrap.classList.remove('hidden');resultBox.classList.add('hidden');bar.style.width='0%';step.textContent='الخطوة 1 من 3: تجهيز الصورة';status.textContent='يتم تحسين وضوح الصورة ثم قراءة النص العربي والإنجليزي...';
+ button.disabled=true;button.textContent='جارٍ التحليل بـ Gemini...';wrap.classList.remove('hidden');resultBox.classList.add('hidden');bar.style.width='8%';step.textContent='الخطوة 1 من 3: تجهيز الصورة';status.textContent='جارٍ تجهيز صورة الهوية وإرسالها بأمان للتحليل...';
  try{
-  const Tesseract=await loadStaffOcrLibrary();
-  if(!staffOcrWorker)staffOcrWorker=await Tesseract.createWorker('ara+eng',1,{logger:m=>{if(m.status==='recognizing text'){const pct=Math.round((m.progress||0)*100);bar.style.width=pct+'%';step.textContent='الخطوة 3 من 3: قراءة النص وتحليله — '+pct+'%';status.textContent='جارٍ قراءة بيانات الهوية... '+pct+'%';}else if(m.status){step.textContent='جارٍ '+m.status+'...';}}});
-  step.textContent='الخطوة 2 من 3: تحسين الصورة';status.textContent='جارٍ تحسين الصورة لرفع دقة القراءة...';
-  const prepared=await prepareStaffIdentityImage(file);
-  step.textContent='الخطوة 3 من 3: قراءة النص';status.textContent='جارٍ قراءة النص العربي والإنجليزي...';
-  // قراءة الشريط العلوي أسفل شعار المملكة بشكل مستقل، ثم قراءة البطاقة كاملة.
-  const topCanvas=document.createElement('canvas');
-  topCanvas.width=prepared.width;
-  topCanvas.height=Math.max(1,Math.round(prepared.height*.52));
-  topCanvas.getContext('2d').drawImage(prepared,0,0,prepared.width,topCanvas.height,0,0,prepared.width,topCanvas.height);
-  const topResult=await staffOcrWorker.recognize(topCanvas);
-  const result=await staffOcrWorker.recognize(prepared);
-  // A sparse-text OCR pass improves recognition of separated labels and values on Arabic identity cards.
-  const bottomCanvas=document.createElement('canvas');
-  bottomCanvas.width=prepared.width;
-  bottomCanvas.height=Math.max(1,Math.round(prepared.height*.72));
-  bottomCanvas.getContext('2d').drawImage(prepared,0,Math.round(prepared.height*.28),prepared.width,bottomCanvas.height,0,0,prepared.width,bottomCanvas.height);
-  await staffOcrWorker.setParameters({tessedit_pageseg_mode:'11'});
-  const sparseResult=await staffOcrWorker.recognize(prepared);
-  const bottomResult=await staffOcrWorker.recognize(bottomCanvas);
-  await staffOcrWorker.setParameters({tessedit_pageseg_mode:'3'});
-  const raw=[result.data?.text||'',sparseResult.data?.text||'',bottomResult.data?.text||''].filter(Boolean).join('\n');
-  const topRaw=topResult.data?.text||'',fields=extractStaffIdentityFields(raw,topRaw);
-  const form=document.getElementById('staffForm');
-  const fillChoice=(id,values,placeholder)=>{const select=document.getElementById(id);select.innerHTML='';const first=document.createElement('option');first.value='';first.textContent=placeholder;select.appendChild(first);[...new Set(values)].forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=value;select.appendChild(option);});if(values.length){select.value=values[0];return values[0];}return '';};
-  const nameValue=fillChoice('identityOcrNameChoice',fields.nameCandidates,'اختار الاسم من النتائج');
-  const idValue=fillChoice('identityOcrIdChoice',fields.idCandidates,'لم يتم العثور على رقم واضح');
-  const nationalityValue=fillChoice('identityOcrNationalityChoice',fields.nationalityCandidates,'اختار الجنسية من النتائج');
-  const expiryValue=fillChoice('identityOcrExpiryChoice',fields.expiryCandidates,'اختار تاريخ الانتهاء من النتائج');
-  if(nameValue)applyStaffOcrName(nameValue);if(idValue)applyStaffOcrId(idValue);if(nationalityValue)applyStaffOcrNationality(nationalityValue);if(expiryValue)applyStaffOcrExpiry(expiryValue);
   pendingStaffIdentityImage=await compressStaffIdentityImage(file);
-  document.getElementById('identityOcrRaw').textContent=(topRaw+'\n'+raw).trim()||'لم يتم التعرف على نص في الصورة.';
-  document.getElementById('identityOcrIdPreview').textContent='رقم الهوية / الإقامة: '+(fields.nationalId||'لم يتم التعرف عليه');
-  document.getElementById('identityOcrExtraPreview').textContent='الجنسية: '+(fields.nationality||'غير محددة')+' — تاريخ الانتهاء: '+(fields.expiryDate||'غير محدد');
+  const base64=pendingStaffIdentityImage.split(',')[1]||'';
+  if(!base64)throw new Error('تعذر تجهيز الصورة للتحليل.');
+  bar.style.width='28%';step.textContent='الخطوة 2 من 3: تحليل البطاقة بالذكاء الاصطناعي';status.textContent='Gemini يفحص البطاقة ويربط كل قيمة بعنوانها ومكانها الصحيح...';
+  const response=await fetch('/api/analyze-identity',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base64,mimeType:'image/jpeg'})});
+  const fields=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(fields.error||'تعذر تحليل صورة الهوية.');
+  window.__bellaGeminiIdentityAnalysis=true;
+  const form=document.getElementById('staffForm');
+  const setChoice=(id,values,placeholder)=>{
+   const select=document.getElementById(id);if(!select)return '';
+   select.innerHTML='';const first=document.createElement('option');first.value='';first.textContent=placeholder;select.appendChild(first);
+   [...new Set((values||[]).map(v=>String(v||'').trim()).filter(Boolean))].forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=value;select.appendChild(option);});
+   if(select.options.length>1){select.selectedIndex=1;return select.value;}return '';
+  };
+  const name=setChoice('identityOcrNameChoice',fields.name?[fields.name]:[],'لم يتم التعرف على الاسم بوضوح');
+  const id=setChoice('identityOcrIdChoice',fields.nationalId?[fields.nationalId]:[],'لم يتم العثور على رقم واضح');
+  const nationality=setChoice('identityOcrNationalityChoice',fields.nationality?[fields.nationality]:[],'لم يتم التعرف على الجنسية');
+  const expiry=setChoice('identityOcrExpiryChoice',fields.expiryDate?[fields.expiryDate]:[],'لم يتم التعرف على تاريخ الانتهاء');
+  if(name)applyStaffOcrName(name);
+  if(id)applyStaffOcrId(id);
+  if(nationality)applyStaffOcrNationality(nationality);
+  if(expiry)applyStaffOcrExpiry(expiry);
+  const issueField=form?.querySelector('[name="issueDate"]');if(issueField)issueField.value=fields.issueDate||'';
+  document.getElementById('identityOcrRaw').textContent=fields.rawText||'لم يتم التعرف على نص واضح في الصورة.';
+  document.getElementById('identityOcrIdPreview').textContent='رقم الهوية / الإقامة: '+(id||'لم يتم التعرف عليه');
+  document.getElementById('identityOcrExtraPreview').textContent='الجنسية: '+(nationality||'غير محددة')+' — تاريخ الإصدار: '+(fields.issueDate||'غير محدد')+' — تاريخ الانتهاء: '+(expiry||'غير محدد');
   document.getElementById('identityImageSavedStatus').textContent='تم تجهيز صورة الهوية للحفظ مع ملف الموظف بعد الضغط على حفظ.';
-  resultBox.classList.remove('hidden');bar.style.width='100%';step.textContent='اكتمل التحليل';
-  status.textContent=fields.name||fields.nationalId||fields.nationality||fields.expiryDate?'تم التحليل. راجع البيانات المستخرجة وصحح أي خانة تحتاج إلى تعديل.':'لم يتم التعرف على البيانات بشكل كافٍ. راجع النص المقروء أدناه أو جرّب صورة أوضح.';
- }catch(error){status.textContent=error?.message||'تعذر تحليل الصورة. حاول مرة أخرى.';step.textContent='تعذر إكمال التحليل';}
- finally{button.disabled=false;button.textContent='✦ تحليل الصورة';input.value='';}
+  resultBox.classList.remove('hidden');bar.style.width='100%';step.textContent='اكتمل تحليل Gemini';
+  const found=Boolean(name||id||nationality||fields.issueDate||expiry);
+  status.textContent=found?'تم تحليل البطاقة بواسطة Gemini. راجع الحقول وصحح أي قيمة قبل حفظ الموظف.':'لم يتمكن Gemini من قراءة البيانات بوضوح. جرّب صورة أوضح أو أدخل البيانات يدويًا.';
+  if(fields.warnings?.length)document.getElementById('identityOcrRaw').textContent+='\n\nملاحظات التحليل:\n'+fields.warnings.join('\n');
+ }catch(error){
+  status.textContent=error?.message||'تعذر تحليل الصورة. حاول مرة أخرى.';
+  step.textContent='تعذر إكمال التحليل';window.__bellaGeminiIdentityAnalysis=false;pendingStaffIdentityImage='';
+ }finally{button.disabled=false;button.textContent='✦ تحليل الصورة';input.value='';}
 }
 function updateStaffPreviews(){const form=document.getElementById('staffForm');if(!form)return;const fd=new FormData(form),gross=['basicSalary','housingAllowance','transportAllowance','otherAllowance'].reduce((a,k)=>a+Number(fd.get(k)||0),0),period=String(fd.get('shiftPeriod')||'1'),breakMinutes=Number(fd.get('breakMinutes')||0),firstHours=Math.max(0,10-breakMinutes/60),secondNormal=Math.max(0,10-breakMinutes/60),secondLong=Math.max(0,12-breakMinutes/60);document.getElementById('salaryPreview').textContent='إجمالي الراتب الشهري: '+money(gross);document.getElementById('shiftHoursPreview').textContent=period==='2'?'الفترة الثانية: 10 ساعات في الأيام العادية و12 ساعة الخميس والجمعة والسبت — بعد الاستراحة: '+Math.max(0,secondNormal).toFixed(2)+' / '+Math.max(0,secondLong).toFixed(2)+' ساعة.':'الفترة الأولى: 10 ساعات يوميًا — بعد الاستراحة: '+firstHours.toFixed(2)+' ساعة.';}
 document.getElementById('staffForm').addEventListener('input',updateStaffPreviews);
