@@ -40,7 +40,7 @@ function datesFrom(values){
   const normalized=digits(value),matches=normalized.match(/\d{1,4}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{2,4}/g)||[];
   for(const match of matches){const date=validDateText(match);if(date)out.push(date);}
   const compact=normalized.match(/\b\d{8}\b/g)||[];
-  for(const match of compact){const date=validDateText(match.slice(0,4)+'/'+match.slice(4,6)+'/'+match.slice(6));if(date)out.push(date);}
+  for(const match of compact){const date=Number(match.slice(0,4))>=1300?validDateText(match.slice(0,4)+'/'+match.slice(4,6)+'/'+match.slice(6)):validDateText(match.slice(0,2)+'/'+match.slice(2,4)+'/'+match.slice(4));if(date)out.push(date);}
  }
  return [...new Set(out)];
 }
@@ -83,7 +83,7 @@ function ensureFields(){
  const form=document.getElementById('staffForm');if(!form)return;
  const expiry=form.querySelector('[name="expiryDate"]');
  if(expiry&&!form.querySelector('[name="issueDate"]')){const input=document.createElement('input');input.className=expiry.className;input.name='issueDate';input.placeholder='تاريخ إصدار الهوية / الإقامة';input.autocomplete='off';expiry.parentNode.insertBefore(input,expiry);}
- if(window.staffFieldLabels)window.staffFieldLabels.issueDate='تاريخ إصدار الهوية / الإقامة';
+ try{staffFieldLabels.issueDate='تاريخ إصدار الهوية / الإقامة';}catch(e){}
  const expiryChoice=document.getElementById('identityOcrExpiryChoice');
  if(expiryChoice&&!document.getElementById('identityOcrIssueChoice')){
   const label=document.createElement('label');label.className='block text-xs font-bold';label.textContent='اختار تاريخ الإصدار الصحيح';
