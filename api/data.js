@@ -1,7 +1,7 @@
 const { getPool } = require("../lib/db");
 const { verifySession } = require("../lib/auth");
 
-const emptyState = () => ({ transactions: [], staff: [], suppliers: [], menuItems: [], attendance: {}, managerPlan: { completed: {}, notes: "" }, purchases: [], inventoryItems: [], inventoryMovements: [], wasteRecords: [], menuRecipes: {} });
+const emptyState = () => ({ transactions: [], staff: [], staffAdjustments: [], suppliers: [], menuItems: [], attendance: {}, managerPlan: { completed: {}, notes: "" }, purchases: [], inventoryItems: [], inventoryMovements: [], wasteRecords: [], menuRecipes: {} });
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -27,6 +27,8 @@ module.exports = async function handler(req, res) {
       await client.query("BEGIN");
       const current = await client.query("SELECT payload FROM bella_app_state WHERE id = $1 FOR UPDATE", ["main"]);
       const existing = current.rows[0]?.payload || {};
+      // Older browser versions do not know about staffAdjustments; never let their full-state saves erase the new ledger.
+      if (!Array.isArray(payload.staffAdjustments)) payload.staffAdjustments = Array.isArray(existing.staffAdjustments) ? existing.staffAdjustments : [];
       const mergedAttendance = JSON.parse(JSON.stringify(payload.attendance || {}));
       for (const [day, employees] of Object.entries(existing.attendance || {})) {
         mergedAttendance[day] = mergedAttendance[day] || {};
