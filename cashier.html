@@ -44,6 +44,10 @@ async function submitInvoice(status,draftId=currentDraftId){const all=getLines()
 async function completeOpenInvoice(id){const invoice=openInvoices.find(x=>x.id===id);if(!invoice)return;if(!confirm('تأكيد إكمال الفاتورة وإرسالها إلى مبيعات النظام؟'))return;populateForm(invoice);await submitInvoice('completed',id)}
 $('saveOpen').addEventListener('click',()=>submitInvoice('open'));$('completeSale').addEventListener('click',()=>submitInvoice('completed'));
 
-$('saleDate').value=localToday();loadMenu();\n// Keep every cashier tablet in sync with the shared open-invoice register.\nsetInterval(()=>{if(!document.hidden)loadOpenInvoices()},3000);\ndocument.addEventListener('visibilitychange',()=>{if(!document.hidden)loadOpenInvoices()});\nwindow.addEventListener('focus',loadOpenInvoices);
+$('saleDate').value=localToday();loadMenu();
+// Keep every cashier tablet in sync with the shared open-invoice register.
+setInterval(()=>{if(!document.hidden)loadOpenInvoices()},3000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadOpenInvoices()});
+window.addEventListener('focus',loadOpenInvoices);
 </script><script src="/cashier-thermal.js?v=20261212-shared-cashier-print"></script>
 </body></html>
