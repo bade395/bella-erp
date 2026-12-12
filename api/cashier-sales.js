@@ -78,7 +78,7 @@ module.exports = async function handler(req, res) {
     const amount = Math.round(items.reduce((sum, item) => sum + item.total, 0) * 100) / 100;
     const id = crypto.randomUUID();
     const invoiceNo = "BR-" + Date.now() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
-    const createdAt = new Date().toISOString();
+    const createdAt = linkedDraft?.createdAt || new Date().toISOString();
     const sale = {
       id, type: "income", status: "مكتملة", date, createdAt, paymentMethod: String(body.paymentMethod),
       desc: String(body.desc || "فاتورة بيع عبر رابط الكاشير").trim().slice(0, 240),
