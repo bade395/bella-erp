@@ -92,11 +92,11 @@ module.exports = async function handler(req, res) {
       const draftId = body.draftId ? String(body.draftId) : id;
       const existing = await client.query("SELECT invoice_no FROM bella_cashier_open_invoices WHERE id = $1 FOR UPDATE", [draftId]);
       const draftInvoiceNo = existing.rows[0]?.invoice_no || invoiceNo;
-      const draft = { id: draftId, status: "open", invoiceNo: draftInvoiceNo, date, paymentMethod: String(body.paymentMethod), tableNumber: sale.tableNumber, desc: sale.desc, items, amount, updatedAt: new Date().toISOString() };
+      const priorPayload = existing.rows[0] ? (await client.query("SELECT payload FROM bella_cashier_open_invoices WHERE id = $1", [draftId])).rows[0]?.payload : null;\n      const createdAt = priorPayload?.createdAt || new Date().toISOString();\n      const draft = { id: draftId, status: "open", invoiceNo: draftInvoiceNo, date, createdAt, paymentMethod: String(body.paymentMethod), tableNumber: sale.tableNumber, desc: sale.desc, items, amount, updatedAt: new Date().toISOString() };
       await client.query("INSERT INTO bella_cashier_open_invoices (id, owner_key, invoice_no, payload, updated_at) VALUES ($1, $2, $3, $4::jsonb, now()) ON CONFLICT (id) DO UPDATE SET owner_key = EXCLUDED.owner_key, payload = EXCLUDED.payload, invoice_no = EXCLUDED.invoice_no, updated_at = now()", [draftId, ownerKey, draftInvoiceNo, JSON.stringify(draft)]);
       await client.query("COMMIT");
       limit.count += 1; attempts.set(ip, limit);
-      return res.status(201).json({ ok: true, id: draftId, invoiceNo: draftInvoiceNo, amount, status: "open" });
+      return res.status(201).json({ ok: true, id: draftId, invoiceNo: draftInvoiceNo, amount, status: "open", createdAt });
     }
 
     // Apply the same recipe-based stock consumption used by the main sales form.
@@ -160,7 +160,7 @@ module.exports = async function handler(req, res) {
     await client.query("COMMIT");
     limit.count += 1;
     attempts.set(ip, limit);
-    return res.status(201).json({ ok: true, invoiceNo, amount, itemCount: items.length });
+    return res.status(201).json({ ok: true, invoiceNo, amount, itemCount: items.length, createdAt });
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch {}
     console.error("Bella cashier sale API error:", error);
