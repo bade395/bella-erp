@@ -254,12 +254,17 @@ async function loadCloud(){
   pollTimer=setInterval(async()=>{
     if(!cloudReady||cloudDirty||saveTimer)return;
     try{
-      const latest=await fetch('/api/data',{cache:'no-store'});
+      const latest=await fetch('/api/version',{cache:'no-store'});
       if(!latest.ok)return;
-      const state=await latest.json();
-      if(Number(state.version)>cloudVersion){
-        data={...seed,...state.data};cloudVersion=Number(state.version)||cloudVersion;
-        localStorage.setItem(KEY,JSON.stringify(data));render();setCloudStatus('✓ تم تحديث البيانات من جهاز آخر');
+      const versionState=await latest.json();
+      if(Number(versionState.version)>cloudVersion){
+        const full=await fetch('/api/data',{cache:'no-store'});
+        if(!full.ok)return;
+        const state=await full.json();
+        if(Number(state.version)>cloudVersion){
+          data={...seed,...state.data};cloudVersion=Number(state.version)||cloudVersion;
+          localStorage.setItem(KEY,JSON.stringify(data));render();setCloudStatus('✓ تم تحديث البيانات من جهاز آخر');
+        }
       }
     }catch{}
   },10000);
