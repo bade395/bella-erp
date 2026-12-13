@@ -27,8 +27,19 @@ module.exports = async function handler(req, res) {
     if (req.headers["if-none-match"] === etag) return res.status(304).end();
     const payload = row.payload || {};
     const items = Array.isArray(payload.menuItems) ? payload.menuItems : [];
+    // QR menu intentionally excludes the five beverage groups requested for this standalone menu.
+    const excludedCategoryTerms = [
+      "المشروبات الغازية",
+      "موهيتو",
+      "كوكتيل",
+      "العصائر الطازجة",
+      "المشروبات الساخنة",
+      "القهوة الباردة",
+      "قهوة مثلجة"
+    ];
     const menuItems = items
       .filter(item => item && typeof item.name === "string" && item.name.trim())
+      .filter(item => !excludedCategoryTerms.some(term => String(item.category || "").includes(term)))
       .map(item => ({
         id: String(item.id || ""),
         name: item.name.trim(),
