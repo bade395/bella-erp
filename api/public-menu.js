@@ -11,9 +11,9 @@ module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-  res.setHeader("CDN-Cache-Control", "no-store");
-  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300");
+  res.setHeader("CDN-Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+  res.setHeader("Vary", "Origin");
 
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
@@ -21,7 +21,11 @@ module.exports = async function handler(req, res) {
   try {
     const db = getPool();
     const result = await db.query("SELECT payload, version, updated_at FROM bella_app_state WHERE id = $1", ["main"]);
-    const payload = result.rows[0]?.payload || {};
+    const row = result.rows[0] || {};
+    const etag = `"bella-menu-${Number(row.version || 0)}-${row.updated_at ? new Date(row.updated_at).getTime() : 0}"`;
+    res.setHeader("ETag", etag);
+    if (req.headers["if-none-match"] === etag) return res.status(304).end();
+    const payload = row.payload || {};
     const items = Array.isArray(payload.menuItems) ? payload.menuItems : [];
     const menuItems = items
       .filter(item => item && typeof item.name === "string" && item.name.trim())
