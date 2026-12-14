@@ -23,7 +23,7 @@ module.exports = async function handler(req, res) {
       return json(res, 200, { tables: result.rows });
     }
     if (req.method === "GET" && req.query?.action === "table") {\n      const token = String(req.query?.token || "");\n      if (token.length < 30 || token.length > 100) return json(res, 400, { error: "رمز الطاولة غير صحيح." });\n      const table = await db.query("SELECT table_number FROM bella_dining_tables WHERE token_hash = $1 AND active = true", [hash(token)]);\n      return table.rowCount ? json(res, 200, { tableNumber: table.rows[0].table_number }) : json(res, 403, { error: "رمز الطاولة غير صالح أو موقوف." });\n    }\n    if (req.method === "GET" && req.query?.action === "orders") {
-      if (String(req.query?.ownerKey || "") !== OWNER_KEY) return json(res, 401, { error: "غير مصرح." });
+      if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الموظف." });
       const result = await db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'source' = 'qr-table' AND payload->>'status' = 'open' ORDER BY updated_at ASC");
       return json(res, 200, { orders: result.rows.map(r => r.payload) });
     }
@@ -76,7 +76,7 @@ module.exports = async function handler(req, res) {
         return json(res, 201, { ok: true, invoiceNo, tableNumber: payload.tableNumber, amount });
       }
       if (body.action === "kitchen-status") {
-        if (String(body.ownerKey || "") !== OWNER_KEY) return json(res, 401, { error: "غير مصرح." });
+        if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الموظف." });
         const statuses = new Set(["new", "preparing", "ready", "served"]);
         if (!statuses.has(String(body.status))) return json(res, 400, { error: "حالة الطلب غير صحيحة." });
         const result = await db.query("UPDATE bella_cashier_open_invoices SET payload = jsonb_set(payload, '{kitchenStatus}', to_jsonb($2::text), true) || jsonb_build_object('updatedAt', now()), updated_at = now() WHERE id = $1 AND payload->>'source' = 'qr-table' AND payload->>'status' = 'open' RETURNING payload", [String(body.id), String(body.status)]);
