@@ -390,7 +390,7 @@ function addMenuItem(event){
 }
 function downloadMenuExcelTemplate(){
  if(typeof XLSX==='undefined'){toast('تعذر تحميل مكتبة Excel؛ حدّث الصفحة وحاول مرة أخرى');return;}
- const rows=[['اسم المنتج','التصنيف','السعر (ر.س)'],['مثال: لاتيه','المشروبات الساخنة',23]];
+ const rows=[['اسم المنتج','التصنيف','السعر (ر.س)']];
  const sheet=XLSX.utils.aoa_to_sheet(rows);
  sheet['!cols']=[{wch:28},{wch:28},{wch:18}];
  const book=XLSX.utils.book_new();
