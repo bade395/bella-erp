@@ -14,4 +14,18 @@ function render(){const q=norm(search.value),b=active==='foods'?[]:grouped(items
 async function load(){try{const r=await fetch('/api/cashier-menu',{cache:'no-store'}),j=await r.json();if(!r.ok)throw Error(j.error||'تعذر تحميل المنيو');items=Array.isArray(j.items)?j.items:[];render()}catch(e){count.textContent='تعذر تحميل القائمة';host.innerHTML='<div class="empty">'+esc(e.message)+'<br><button class="pill" onclick="load()">إعادة المحاولة</button></div>'}}
 host.addEventListener('click',e=>{const b=e.target.closest('[data-category-target]');if(!b)return;document.getElementById(b.dataset.categoryTarget)?.scrollIntoView({behavior:'smooth',block:'start'});});
 search.addEventListener('input',render);document.querySelectorAll('.pill').forEach(b=>b.addEventListener('click',()=>{active=b.dataset.target;document.querySelectorAll('.pill').forEach(x=>x.classList.toggle('active',x===b));render();if(active!=='all')document.getElementById(active)?.scrollIntoView({behavior:'smooth'})}));load();
+(function renderMenuQR(){
+  const holder=document.getElementById('menu-qr');
+  const status=document.getElementById('qr-status');
+  if(!holder)return;
+  const menuUrl=window.location.origin+window.location.pathname;
+  const image=document.createElement('img');
+  image.alt='امسح الرمز لفتح منيو Bella Rose';
+  image.width=136; image.height=136;
+  image.loading='eager'; image.decoding='async';
+  image.src='https://api.qrserver.com/v1/create-qr-code/?size=240x240&format=png&margin=8&data='+encodeURIComponent(menuUrl);
+  image.onerror=()=>{if(status)status.hidden=false;};
+  image.onload=()=>{if(status)status.hidden=true;};
+  holder.replaceChildren(image);
+})();
 </script></body></html>
