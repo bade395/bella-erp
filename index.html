@@ -147,9 +147,15 @@
    <button id="menuSectionBellaRose" class="btn primary" type="button" role="tab" aria-selected="true" onclick="setMenuSection('bellaRose')">بيلا روز · القسم الأساسي</button>
    <button id="menuSectionFoods" class="btn soft" type="button" role="tab" aria-selected="false" onclick="setMenuSection('foods')">الماكولات</button>
   </div>
-  <div class="flex flex-wrap justify-between items-center gap-3"><div><h2 id="menuSectionHeading" class="font-black text-lg">أصناف بيلا روز</h2><p class="muted text-xs mt-1">احتفظنا بمعرّفات الأصناف الحالية حتى تظل الوصفات والفواتير مرتبطة بها.</p></div><input id="menuManagementSearch" class="field sm:!w-80" placeholder="ابحث باسم الصنف أو التصنيف..." oninput="renderMenuManagement()"></div>
+  <div class="flex flex-wrap justify-between items-center gap-3"><div><h2 id="menuSectionHeading" class="font-black text-lg">أصناف بيلا روز</h2><p class="muted text-xs mt-1">حدد صنفًا أو أكثر لنقلها بين القسمين أو حذفها. النقل يحافظ على ارتباطات الوصفات.</p></div><input id="menuManagementSearch" class="field sm:!w-80" placeholder="ابحث باسم الصنف أو التصنيف..." oninput="renderMenuManagement()"></div>
+  <div class="flex flex-wrap items-center gap-2 rounded-xl bg-rose-50 p-3">
+   <label class="flex items-center gap-2 text-sm font-bold"><input id="menuSelectAll" type="checkbox" onchange="toggleAllMenuItems(this.checked)"> تحديد كل الأصناف الظاهرة</label>
+   <span id="menuSelectedCount" class="text-xs muted">لم يتم تحديد أصناف</span>
+   <button type="button" class="btn soft" onclick="moveSelectedMenuItems()">نقل للقسم الآخر</button>
+   <button type="button" class="btn !bg-red-600 !text-white" onclick="deleteSelectedMenuItems()">حذف المحدد</button>
+  </div>
   <div id="menuManagementTable" class="tablewrap"></div>
-  <div class="flex flex-wrap justify-between items-center gap-3 border-t pt-4"><span class="text-xs muted">التعديلات لا تُطبق إلا بعد الضغط على حفظ الأسعار.</span><button class="btn primary" onclick="saveMenuPrices()">حفظ الأسعار الجديدة</button></div>
+  <div class="flex flex-wrap justify-between items-center gap-3 border-t pt-4"><span class="text-xs muted">تعديلات الأسعار لا تُطبق إلا بعد الضغط على حفظ الأسعار.</span><button class="btn primary" onclick="saveMenuPrices()">حفظ الأسعار الجديدة</button></div>
  </div>
 </section>
 <section id="shiftHandover" class="page hiddenpage space-y-5">
@@ -384,6 +390,9 @@ function setMenuSection(section){
  const heading=document.getElementById('menuSectionHeading');if(heading)heading.textContent=activeMenuSection==='foods'?'أصناف الماكولات':'أصناف بيلا روز';
  renderMenuManagement();
 }
+function getSelectedMenuItemIds(){return [...document.querySelectorAll('[data-menu-select-id]:checked')].map(x=>String(x.dataset.menuSelectId));}
+function updateMenuSelectionCount(){const n=getSelectedMenuItemIds().length,el=document.getElementById('menuSelectedCount');if(el)el.textContent=n?'تم تحديد '+n+' صنف':'لم يتم تحديد أصناف';}
+function toggleAllMenuItems(checked){document.querySelectorAll('[data-menu-select-id]').forEach(x=>x.checked=checked);updateMenuSelectionCount();}
 function renderMenuManagement(){
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
  const sectionItems=items.filter(x=>getMenuSection(x)===activeMenuSection);
@@ -391,7 +400,26 @@ function renderMenuManagement(){
  const filtered=sectionItems.filter(x=>!query||normalizeSalesSearch(x.name).includes(query)||normalizeSalesSearch(x.category).includes(query));
  const count=document.getElementById('menuManagementCount');if(count)count.textContent=sectionItems.length;
  const host=document.getElementById('menuManagementTable');if(!host)return;
- host.innerHTML=table(['الصنف','التصنيف','السعر الحالي (ر.س)','السعر الجديد (ر.س)'],filtered.map(x=>'<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category||'—')+'</td><td>'+money(x.price)+'</td><td><input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(x.id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'"></td></tr>'));
+ host.innerHTML=table(['تحديد','الصنف','التصنيف','السعر الحالي (ر.س)','السعر الجديد (ر.س)'],filtered.map(x=>'<tr><td><input type="checkbox" data-menu-select-id="'+esc(x.id)+'" aria-label="تحديد '+esc(x.name)+'" onchange="updateMenuSelectionCount()"></td><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category||'—')+'</td><td>'+money(x.price)+'</td><td><input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(x.id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'"></td></tr>'));
+ const all=document.getElementById('menuSelectAll');if(all)all.checked=false;
+ updateMenuSelectionCount();
+}
+function moveSelectedMenuItems(){
+ const ids=getSelectedMenuItemIds();if(!ids.length){toast('حدد صنفًا واحدًا على الأقل أولاً');return;}
+ const target=activeMenuSection==='foods'?'bellaRose':'foods',selected=new Set(ids);
+ const moving=data.menuItems.filter(x=>selected.has(String(x.id)));
+ const duplicates=moving.filter(x=>data.menuItems.some(y=>!selected.has(String(y.id))&&getMenuSection(y)===target&&normalizeSalesSearch(y.name)===normalizeSalesSearch(x.name)&&normalizeSalesSearch(y.category)===normalizeSalesSearch(x.category)));
+ if(duplicates.length){toast('تعذر النقل: يوجد '+duplicates.length+' صنف مكرر في القسم المستهدف.');return;}
+ moving.forEach(x=>{x.menuSection=target;});
+ save();renderMenuManagement();renderSalesMenuOptions();
+ toast('تم نقل '+moving.length+' صنف إلى '+(target==='foods'?'الماكولات':'بيلا روز'));
+}
+function deleteSelectedMenuItems(){
+ const ids=getSelectedMenuItemIds();if(!ids.length){toast('حدد صنفًا واحدًا على الأقل أولاً');return;}
+ if(!confirm('تأكيد حذف '+ids.length+' صنف من المنيو؟ لا يمكن التراجع عن الحذف.'))return;
+ const selected=new Set(ids);data.menuItems=data.menuItems.filter(x=>!selected.has(String(x.id)));
+ save();renderMenuManagement();renderSalesMenuOptions();
+ toast('تم حذف '+ids.length+' صنف');
 }
 function addMenuItem(event){
  event.preventDefault();
