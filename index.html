@@ -122,7 +122,8 @@
  <div class="panel p-5 flex flex-wrap justify-between items-center gap-3"><div><h1 class="font-black text-2xl">إدارة المنيو والأسعار</h1><p class="muted text-sm mt-1">عدّل السعر الأساسي للصنف؛ سيُستخدم في الفواتير الجديدة وعند تعديل فاتورة محفوظة، دون تغيير الفواتير القديمة تلقائياً.</p></div><div class="soft rounded-xl px-4 py-2 text-sm font-bold">عدد الأصناف: <span id="menuManagementCount">0</span></div></div>
  <div class="panel p-5 space-y-4">
   <div class="flex items-center justify-between gap-3 flex-wrap"><div><h2 class="font-black text-lg">＋ إضافة منتج جديد</h2><p class="muted text-xs mt-1">أضف الصنف إلى المنيو ليظهر ضمن اختيارات الفواتير الجديدة.</p></div></div>
-  <form id="newMenuItemForm" onsubmit="addMenuItem(event)" class="grid md:grid-cols-4 gap-3 items-end">
+  <form id="newMenuItemForm" onsubmit="addMenuItem(event)" class="grid md:grid-cols-5 gap-3 items-end">
+   <label class="text-sm font-bold">القسم<select class="field mt-1" name="menuSection"><option value="bellaRose">بيلا روز</option><option value="foods">الماكولات</option></select></label>
    <label class="text-sm font-bold">اسم المنتج<input class="field mt-1" name="name" required maxlength="120" placeholder="مثال: لاتيه"></label>
    <label class="text-sm font-bold">التصنيف<input class="field mt-1" name="category" required maxlength="80" placeholder="مثال: القهوة الساخنة"></label>
    <label class="text-sm font-bold">السعر (ر.س)<input class="field mt-1" name="price" type="number" min="0" step="0.01" required placeholder="0.00"></label>
@@ -140,7 +141,16 @@
   </div>
   <p id="menuExcelStatus" class="text-sm muted" aria-live="polite">الاستيراد يضيف الأصناف الجديدة فقط، ولا يغيّر الأصناف أو الأسعار الموجودة.</p>
  </div>
- <div class="panel p-5 space-y-4"><div class="flex flex-wrap justify-between items-center gap-3"><div><h2 class="font-black text-lg">قائمة الأصناف</h2><p class="muted text-xs mt-1">احتفظنا بمعرّفات الأصناف الحالية حتى تظل الوصفات مرتبطة بها.</p></div><input id="menuManagementSearch" class="field sm:!w-80" placeholder="ابحث باسم الصنف أو التصنيف..." oninput="renderMenuManagement()"></div><div id="menuManagementTable" class="tablewrap"></div><div class="flex flex-wrap justify-between items-center gap-3 border-t pt-4"><span class="text-xs muted">التعديلات لا تُطبق إلا بعد الضغط على حفظ الأسعار.</span><button class="btn primary" onclick="saveMenuPrices()">حفظ الأسعار الجديدة</button></div></div>
+ <div class="panel p-5 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-black text-lg">أقسام المنيو</h2><p class="muted text-xs mt-1">بيلا روز هو القسم الأساسي، ويمكنك إدارة أصناف المأكولات بشكل مستقل.</p></div></div>
+  <div class="flex flex-wrap gap-2" role="tablist" aria-label="أقسام المنيو">
+   <button id="menuSectionBellaRose" class="btn primary" type="button" role="tab" aria-selected="true" onclick="setMenuSection('bellaRose')">بيلا روز · القسم الأساسي</button>
+   <button id="menuSectionFoods" class="btn soft" type="button" role="tab" aria-selected="false" onclick="setMenuSection('foods')">الماكولات</button>
+  </div>
+  <div class="flex flex-wrap justify-between items-center gap-3"><div><h2 id="menuSectionHeading" class="font-black text-lg">أصناف بيلا روز</h2><p class="muted text-xs mt-1">احتفظنا بمعرّفات الأصناف الحالية حتى تظل الوصفات والفواتير مرتبطة بها.</p></div><input id="menuManagementSearch" class="field sm:!w-80" placeholder="ابحث باسم الصنف أو التصنيف..." oninput="renderMenuManagement()"></div>
+  <div id="menuManagementTable" class="tablewrap"></div>
+  <div class="flex flex-wrap justify-between items-center gap-3 border-t pt-4"><span class="text-xs muted">التعديلات لا تُطبق إلا بعد الضغط على حفظ الأسعار.</span><button class="btn primary" onclick="saveMenuPrices()">حفظ الأسعار الجديدة</button></div>
+ </div>
 </section>
 <section id="shiftHandover" class="page hiddenpage space-y-5">
 <div class="panel p-5 flex flex-wrap justify-between items-center gap-3"><div><h1 class="font-black text-2xl">تسليم الشفت والإغلاق</h1><p class="muted text-sm mt-1">توثيق النقدية والطلبات المفتوحة والنواقص والملاحظات، ومراجعة قائمة إغلاق الموقع</p></div><button class="btn soft" onclick="printShiftHandover()">طباعة سجل التسليم</button></div>
@@ -364,11 +374,22 @@ function salesMenuOptions(selected=''){
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
  return '<option value="">اختر صنفاً من المنيو</option>'+items.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===selected?'selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
+let activeMenuSection='bellaRose';
+function getMenuSection(item){return item&&item.menuSection==='foods'?'foods':'bellaRose';}
+function setMenuSection(section){
+ activeMenuSection=section==='foods'?'foods':'bellaRose';
+ const bella=document.getElementById('menuSectionBellaRose'),foods=document.getElementById('menuSectionFoods');
+ if(bella){bella.className=activeMenuSection==='bellaRose'?'btn primary':'btn soft';bella.setAttribute('aria-selected',String(activeMenuSection==='bellaRose'));}
+ if(foods){foods.className=activeMenuSection==='foods'?'btn primary':'btn soft';foods.setAttribute('aria-selected',String(activeMenuSection==='foods'));}
+ const heading=document.getElementById('menuSectionHeading');if(heading)heading.textContent=activeMenuSection==='foods'?'أصناف الماكولات':'أصناف بيلا روز';
+ renderMenuManagement();
+}
 function renderMenuManagement(){
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
+ const sectionItems=items.filter(x=>getMenuSection(x)===activeMenuSection);
  const query=normalizeSalesSearch(document.getElementById('menuManagementSearch')?.value||'');
- const filtered=items.filter(x=>!query||normalizeSalesSearch(x.name).includes(query)||normalizeSalesSearch(x.category).includes(query));
- const count=document.getElementById('menuManagementCount');if(count)count.textContent=items.length;
+ const filtered=sectionItems.filter(x=>!query||normalizeSalesSearch(x.name).includes(query)||normalizeSalesSearch(x.category).includes(query));
+ const count=document.getElementById('menuManagementCount');if(count)count.textContent=sectionItems.length;
  const host=document.getElementById('menuManagementTable');if(!host)return;
  host.innerHTML=table(['الصنف','التصنيف','السعر الحالي (ر.س)','السعر الجديد (ر.س)'],filtered.map(x=>'<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category||'—')+'</td><td>'+money(x.price)+'</td><td><input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(x.id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'"></td></tr>'));
 }
@@ -376,21 +397,21 @@ function addMenuItem(event){
  event.preventDefault();
  const form=event.currentTarget;
  const values=Object.fromEntries(new FormData(form).entries());
- const name=String(values.name||'').trim(),category=String(values.category||'').trim(),price=Number(values.price);
+ const name=String(values.name||'').trim(),category=String(values.category||'').trim(),price=Number(values.price),menuSection=values.menuSection==='foods'?'foods':'bellaRose';
  if(!name||!category||!Number.isFinite(price)||price<0){toast('أدخل اسم المنتج والتصنيف وسعراً صحيحاً غير سالب');return;}
  if(!Array.isArray(data.menuItems))data.menuItems=[];
- const duplicate=data.menuItems.some(x=>normalizeSalesSearch(x.name)===normalizeSalesSearch(name)&&normalizeSalesSearch(x.category)===normalizeSalesSearch(category));
- if(duplicate){toast('هذا المنتج موجود بالفعل في نفس التصنيف');return;}
- data.menuItems.push({id:crypto.randomUUID(),name,category,price});
+ const duplicate=data.menuItems.some(x=>getMenuSection(x)===menuSection&&normalizeSalesSearch(x.name)===normalizeSalesSearch(name)&&normalizeSalesSearch(x.category)===normalizeSalesSearch(category));
+ if(duplicate){toast('هذا المنتج موجود بالفعل في نفس القسم والتصنيف');return;}
+ data.menuItems.push({id:crypto.randomUUID(),name,category,price,menuSection});
  save();
  form.reset();
  renderMenuManagement();
  renderSalesMenuOptions();
- toast('تمت إضافة المنتج إلى المنيو بنجاح');
+ toast('تمت إضافة المنتج إلى القسم المحدد بنجاح');
 }
 function downloadMenuExcelTemplate(){
  if(typeof XLSX==='undefined'){toast('تعذر تحميل مكتبة Excel؛ حدّث الصفحة وحاول مرة أخرى');return;}
- const rows=[['اسم المنتج','التصنيف','السعر (ر.س)']];
+ const rows=[['القسم','اسم المنتج','التصنيف','السعر (ر.س)']];
  const sheet=XLSX.utils.aoa_to_sheet(rows);
  sheet['!cols']=[{wch:28},{wch:28},{wch:18}];
  const book=XLSX.utils.book_new();
@@ -412,10 +433,11 @@ async function importMenuExcel(event){
   if(rows.length<2)throw new Error('الملف لا يحتوي على أصناف بعد صف العناوين.');
   const headers=rows[0].map(v=>String(v??'').trim());
   const nameIndex=headers.indexOf('اسم المنتج'),categoryIndex=headers.indexOf('التصنيف');
+  const sectionIndex=headers.indexOf('القسم');
   const priceIndex=headers.findIndex(v=>['السعر (ر.س)','السعر','السعر (SAR)','Price'].includes(v));
   if(nameIndex<0||categoryIndex<0||priceIndex<0)throw new Error('تأكد من استخدام النموذج وأن الأعمدة هي: اسم المنتج، التصنيف، السعر (ر.س).');
   if(!Array.isArray(data.menuItems))data.menuItems=[];
-  const seen=new Set(data.menuItems.map(x=>normalizeSalesSearch(x.name)+'|'+normalizeSalesSearch(x.category)));
+  const seen=new Set(data.menuItems.map(x=>getMenuSection(x)+'|'+normalizeSalesSearch(x.name)+'|'+normalizeSalesSearch(x.category)));
   const additions=[];let skipped=0,invalid=0;
   for(let i=1;i<rows.length;i++){
    const row=rows[i]||[];
@@ -423,9 +445,11 @@ async function importMenuExcel(event){
    const rawPrice=row[priceIndex],price=typeof rawPrice==='number'?rawPrice:Number(String(rawPrice??'').replace(/,/g,'').trim());
    if(!name&&!category&&(rawPrice===''||rawPrice==null))continue;
    if(!name||!category||!Number.isFinite(price)||price<0){invalid++;continue;}
-   const key=normalizeSalesSearch(name)+'|'+normalizeSalesSearch(category);
+   const rawSection=sectionIndex>=0?String(row[sectionIndex]??'').trim():'';
+   const menuSection=['الماكولات','المأكولات','foods','food'].includes(normalizeSalesSearch(rawSection))?'foods':'bellaRose';
+   const key=menuSection+'|'+normalizeSalesSearch(name)+'|'+normalizeSalesSearch(category);
    if(seen.has(key)){skipped++;continue;}
-   seen.add(key);additions.push({id:crypto.randomUUID(),name,category,price});
+   seen.add(key);additions.push({id:crypto.randomUUID(),name,category,price,menuSection});
   }
   if(!additions.length){report('لم تتم إضافة أصناف. مكرر: '+skipped+'، بيانات غير مكتملة أو غير صحيحة: '+invalid+'.');return;}
   data.menuItems.push(...additions);
