@@ -22,7 +22,7 @@ module.exports = async function handler(req, res) {
       const result = await db.query("SELECT id, table_number AS \"tableNumber\", active, created_at AS \"createdAt\" FROM bella_dining_tables ORDER BY table_number");
       return json(res, 200, { tables: result.rows });
     }
-    if (req.method === "GET" && req.query?.action === "orders") {
+    if (req.method === "GET" && req.query?.action === "table") {\n      const token = String(req.query?.token || "");\n      if (token.length < 30 || token.length > 100) return json(res, 400, { error: "رمز الطاولة غير صحيح." });\n      const table = await db.query("SELECT table_number FROM bella_dining_tables WHERE token_hash = $1 AND active = true", [hash(token)]);\n      return table.rowCount ? json(res, 200, { tableNumber: table.rows[0].table_number }) : json(res, 403, { error: "رمز الطاولة غير صالح أو موقوف." });\n    }\n    if (req.method === "GET" && req.query?.action === "orders") {
       if (String(req.query?.ownerKey || "") !== OWNER_KEY) return json(res, 401, { error: "غير مصرح." });
       const result = await db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'source' = 'qr-table' AND payload->>'status' = 'open' ORDER BY updated_at ASC");
       return json(res, 200, { orders: result.rows.map(r => r.payload) });
