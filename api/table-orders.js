@@ -1,0 +1,92 @@
+const crypto = require("crypto");
+const { getPool } = require("../lib/db");
+const { verifySession } = require("../lib/auth");
+const OWNER_KEY = "b311a5e0-4c8d-4f0d-9e52-0a1b3c4d5e6f";
+const hash = value => crypto.createHash("sha256").update(String(value)).digest("hex");
+const bodyOf = req => typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
+const json = (res, code, data) => res.status(code).json(data);
+async function ensureTables(db) {
+  await db.query("CREATE TABLE IF NOT EXISTS bella_dining_tables (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), table_number TEXT NOT NULL UNIQUE, token_hash TEXT NOT NULL UNIQUE, active BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+  await db.query("CREATE INDEX IF NOT EXISTS bella_dining_tables_active_idx ON bella_dining_tables(active)");
+  await db.query("CREATE INDEX IF NOT EXISTS bella_cashier_qr_orders_idx ON bella_cashier_open_invoices ((payload->>'source'), updated_at DESC)");
+}
+module.exports = async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  try {
+    const db = getPool();
+    await ensureTables(db);
+    if (req.method === "GET" && req.query?.action === "tables") {
+      if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة." });
+      const result = await db.query("SELECT id, table_number AS \"tableNumber\", active, created_at AS \"createdAt\" FROM bella_dining_tables ORDER BY table_number");
+      return json(res, 200, { tables: result.rows });
+    }
+    if (req.method === "GET" && req.query?.action === "orders") {
+      if (String(req.query?.ownerKey || "") !== OWNER_KEY) return json(res, 401, { error: "غير مصرح." });
+      const result = await db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'source' = 'qr-table' AND payload->>'status' = 'open' ORDER BY updated_at ASC");
+      return json(res, 200, { orders: result.rows.map(r => r.payload) });
+    }
+    if (req.method === "POST") {
+      const body = bodyOf(req);
+      if (!body || typeof body !== "object") return json(res, 400, { error: "البيانات غير صحيحة." });
+      if (body.action === "create-table" || body.action === "toggle-table" || body.action === "rotate-token") {
+        if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة." });
+        if (body.action === "create-table") {
+          const number = String(body.tableNumber || "").trim().slice(0, 24);
+          if (!number) return json(res, 400, { error: "اكتب رقم الطاولة." });
+          const token = crypto.randomBytes(32).toString("base64url");
+          const result = await db.query("INSERT INTO bella_dining_tables (table_number, token_hash) VALUES ($1, $2) ON CONFLICT (table_number) DO NOTHING RETURNING id, table_number AS \"tableNumber\", active", [number, hash(token)]);
+          if (!result.rowCount) return json(res, 409, { error: "رقم الطاولة موجود بالفعل." });
+          return json(res, 201, { table: result.rows[0], token });
+        }
+        const id = String(body.id || "");
+        if (!/^[0-9a-f-]{36}$/i.test(id)) return json(res, 400, { error: "معرّف الطاولة غير صحيح." });
+        if (body.action === "toggle-table") {
+          const result = await db.query("UPDATE bella_dining_tables SET active = NOT active, updated_at = now() WHERE id = $1 RETURNING id, table_number AS \"tableNumber\", active", [id]);
+          return result.rowCount ? json(res, 200, { table: result.rows[0] }) : json(res, 404, { error: "الطاولة غير موجودة." });
+        }
+        const token = crypto.randomBytes(32).toString("base64url");
+        const result = await db.query("UPDATE bella_dining_tables SET token_hash = $2, updated_at = now() WHERE id = $1 RETURNING id, table_number AS \"tableNumber\", active", [id, hash(token)]);
+        return result.rowCount ? json(res, 200, { table: result.rows[0], token }) : json(res, 404, { error: "الطاولة غير موجودة." });
+      }
+      if (body.action === "submit-order") {
+        const token = String(body.token || "");
+        if (token.length < 30 || token.length > 100) return json(res, 400, { error: "رمز الطاولة غير صحيح." });
+        const tableResult = await db.query("SELECT id, table_number FROM bella_dining_tables WHERE token_hash = $1 AND active = true", [hash(token)]);
+        if (!tableResult.rowCount) return json(res, 403, { error: "رمز الطاولة غير صالح أو موقوف. اطلب المساعدة من الموظف." });
+        if (!Array.isArray(body.items) || !body.items.length || body.items.length > 30) return json(res, 400, { error: "أضف صنفًا واحدًا على الأقل." });
+        const state = await db.query("SELECT payload FROM bella_app_state WHERE id = $1", ["main"]);
+        const menu = Array.isArray(state.rows[0]?.payload?.menuItems) ? state.rows[0].payload.menuItems : [];
+        const items = [];
+        for (const line of body.items) {
+          const item = menu.find(x => x && String(x.id) === String(line.id));
+          const quantity = Number(line.quantity);
+          if (!item || !Number.isFinite(quantity) || quantity <= 0 || quantity > 50) return json(res, 400, { error: "يوجد صنف أو كمية غير صالحة. حدّث المنيو وحاول مجددًا." });
+          const unitPrice = Number(item.price);
+          if (!Number.isFinite(unitPrice) || unitPrice < 0) return json(res, 400, { error: "سعر أحد الأصناف غير صالح." });
+          items.push({ menuItemId: String(item.id), itemName: String(item.name).slice(0,120), category: String(item.category || "").slice(0,80), quantity, unitPrice, total: Math.round(quantity * unitPrice * 100) / 100 });
+        }
+        const amount = Math.round(items.reduce((sum, x) => sum + x.total, 0) * 100) / 100;
+        const id = crypto.randomUUID();
+        const invoiceNo = "QR-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
+        const createdAt = new Date().toISOString();
+        const payload = { id, status: "open", source: "qr-table", kitchenStatus: "new", invoiceNo, date: createdAt.slice(0,10), createdAt, updatedAt: createdAt, paymentMethod: "بانتظار الكاشير", tableNumber: tableResult.rows[0].table_number, tableId: tableResult.rows[0].id, desc: String(body.note || "طلب QR من العميل").trim().slice(0,240), items, amount };
+        await db.query("INSERT INTO bella_cashier_open_invoices (id, owner_key, invoice_no, payload, updated_at) VALUES ($1, $2, $3, $4::jsonb, now())", [id, OWNER_KEY, invoiceNo, JSON.stringify(payload)]);
+        return json(res, 201, { ok: true, invoiceNo, tableNumber: payload.tableNumber, amount });
+      }
+      if (body.action === "kitchen-status") {
+        if (String(body.ownerKey || "") !== OWNER_KEY) return json(res, 401, { error: "غير مصرح." });
+        const statuses = new Set(["new", "preparing", "ready", "served"]);
+        if (!statuses.has(String(body.status))) return json(res, 400, { error: "حالة الطلب غير صحيحة." });
+        const result = await db.query("UPDATE bella_cashier_open_invoices SET payload = jsonb_set(payload, '{kitchenStatus}', to_jsonb($2::text), true) || jsonb_build_object('updatedAt', now()), updated_at = now() WHERE id = $1 AND payload->>'source' = 'qr-table' AND payload->>'status' = 'open' RETURNING payload", [String(body.id), String(body.status)]);
+        return result.rowCount ? json(res, 200, { ok: true, order: result.rows[0].payload }) : json(res, 404, { error: "الطلب غير موجود أو تم إغلاقه." });
+      }
+      return json(res, 400, { error: "الإجراء غير معروف." });
+    }
+    return json(res, 405, { error: "Method not allowed" });
+  } catch (error) {
+    console.error("Bella QR table orders API error:", error);
+    return json(res, 500, { error: "تعذر تنفيذ الطلب حاليًا. حاول مرة أخرى." });
+  }
+};
