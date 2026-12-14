@@ -15,7 +15,7 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({
       items: items
         .filter(item => item && item.id && item.name && Number.isFinite(Number(item.price)) && Number(item.price) >= 0)
-        .map(item => ({ id: String(item.id), name: String(item.name), category: String(item.category || ""), price: Number(item.price) }))
+        .map(item => ({ id: String(item.id), name: String(item.name), category: String(item.category || ""), price: Number(item.price), menuSection: item.menuSection === "foods" ? "foods" : "bellaRose" }))
     });
   } catch (error) {
     console.error("Bella cashier menu API error:", error);
