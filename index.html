@@ -446,7 +446,8 @@ async function importMenuExcel(event){
    if(!name&&!category&&(rawPrice===''||rawPrice==null))continue;
    if(!name||!category||!Number.isFinite(price)||price<0){invalid++;continue;}
    const rawSection=sectionIndex>=0?String(row[sectionIndex]??'').trim():'';
-   const menuSection=['الماكولات','المأكولات','foods','food'].includes(normalizeSalesSearch(rawSection))?'foods':'bellaRose';
+   const normalizedSection=normalizeSalesSearch(rawSection);
+   const menuSection=rawSection?(['الماكولات','المأكولات','foods','food'].includes(normalizedSection)?'foods':'bellaRose'):activeMenuSection;
    const key=menuSection+'|'+normalizeSalesSearch(name)+'|'+normalizeSalesSearch(category);
    if(seen.has(key)){skipped++;continue;}
    seen.add(key);additions.push({id:crypto.randomUUID(),name,category,price,menuSection});
