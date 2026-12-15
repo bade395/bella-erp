@@ -7,6 +7,7 @@ const bodyOf = req => typeof req.body === "string" ? (() => { try { return JSON.
 const json = (res, code, data) => res.status(code).json(data);
 async function ensureTables(db) {
   await db.query("CREATE TABLE IF NOT EXISTS bella_dining_tables (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), table_number TEXT NOT NULL UNIQUE, token_hash TEXT NOT NULL UNIQUE, active BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+  await db.query("ALTER TABLE bella_dining_tables ADD COLUMN IF NOT EXISTS token_value TEXT");
   await db.query("CREATE INDEX IF NOT EXISTS bella_dining_tables_active_idx ON bella_dining_tables(active)");
   await db.query("CREATE TABLE IF NOT EXISTS bella_kitchen_access (id INTEGER PRIMARY KEY CHECK (id = 1), token_hash TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
   await db.query("CREATE INDEX IF NOT EXISTS bella_cashier_qr_orders_idx ON bella_cashier_open_invoices ((payload->>'source'), updated_at DESC)");
@@ -44,8 +45,8 @@ module.exports = async function handler(req, res) {
         allowed = link.rowCount > 0;
       }
       if (!allowed) return json(res, 401, { error: "الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا من الإدارة." });
-      const result = await db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'source' = 'qr-table' AND payload->>'status' = 'open' ORDER BY updated_at ASC");
-      return json(res, 200, { orders: result.rows.map(r => r.payload) });
+      const result = await db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'status' = 'open' ORDER BY updated_at ASC");
+      return json(res, 200, { orders: result.rows.map(r => ({ ...r.payload, kitchenStatus: r.payload.kitchenStatus || 'new' })) });
     }
     if (req.method === "POST") {
       const body = bodyOf(req);
@@ -73,7 +74,7 @@ module.exports = async function handler(req, res) {
           return result.rowCount ? json(res, 200, { table: result.rows[0] }) : json(res, 404, { error: "الطاولة غير موجودة." });
         }
         const token = crypto.randomBytes(32).toString("base64url");
-        const result = await db.query("UPDATE bella_dining_tables SET token_hash = $2, updated_at = now() WHERE id = $1 RETURNING id, table_number AS \"tableNumber\", active", [id, hash(token)]);
+        const result = await db.query("UPDATE bella_dining_tables SET token_hash = $2, token_value = $3, updated_at = now() WHERE id = $1 RETURNING id, table_number AS \"tableNumber\", active", [id, hash(token), token]);
         return result.rowCount ? json(res, 200, { table: result.rows[0], token }) : json(res, 404, { error: "الطاولة غير موجودة." });
       }
       if (body.action === "submit-order") {
@@ -111,7 +112,7 @@ module.exports = async function handler(req, res) {
         if (!allowed) return json(res, 401, { error: "الرابط غير صالح أو انتهت صلاحيته." });
         if (!["preparing", "prepared"].includes(String(body.status))) return json(res, 400, { error: "حالة التحضير غير صحيحة." });
 
-        const result = await db.query("UPDATE bella_cashier_open_invoices SET payload = jsonb_set(payload, '{kitchenStatus}', to_jsonb($2::text), true) || jsonb_build_object('updatedAt', now()), updated_at = now() WHERE id = $1 AND payload->>'source' = 'qr-table' AND payload->>'status' = 'open' RETURNING payload", [String(body.id), String(body.status)]);
+        const result = await db.query("UPDATE bella_cashier_open_invoices SET payload = jsonb_set(payload, '{kitchenStatus}', to_jsonb($2::text), true) || jsonb_build_object('updatedAt', now()), updated_at = now() WHERE id = $1 AND payload->>'status' = 'open' RETURNING payload", [String(body.id), String(body.status)]);
         return result.rowCount ? json(res, 200, { ok: true, order: result.rows[0].payload }) : json(res, 404, { error: "الطلب غير موجود أو تم إغلاقه." });
       }
       return json(res, 400, { error: "الإجراء غير معروف." });
