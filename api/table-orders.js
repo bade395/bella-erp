@@ -8,6 +8,7 @@ const json = (res, code, data) => res.status(code).json(data);
 async function ensureTables(db) {
   await db.query("CREATE TABLE IF NOT EXISTS bella_dining_tables (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), table_number TEXT NOT NULL UNIQUE, token_hash TEXT NOT NULL UNIQUE, active BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
   await db.query("CREATE INDEX IF NOT EXISTS bella_dining_tables_active_idx ON bella_dining_tables(active)");
+  await db.query("CREATE TABLE IF NOT EXISTS bella_kitchen_access (id INTEGER PRIMARY KEY CHECK (id = 1), token_hash TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
   await db.query("CREATE INDEX IF NOT EXISTS bella_cashier_qr_orders_idx ON bella_cashier_open_invoices ((payload->>'source'), updated_at DESC)");
 }
 module.exports = async function handler(req, res) {
@@ -29,13 +30,25 @@ module.exports = async function handler(req, res) {
       return table.rowCount ? json(res, 200, { tableNumber: table.rows[0].table_number }) : json(res, 403, { error: "رمز الطاولة غير صالح أو موقوف." });
     }
     if (req.method === "GET" && req.query?.action === "orders") {
-      if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الموظف." });
+      const access = String(req.query?.access || "");
+      let allowed = verifySession(req);
+      if (!allowed && access.length >= 30 && access.length <= 100) {
+        const link = await db.query("SELECT 1 FROM bella_kitchen_access WHERE id = 1 AND token_hash = $1", [hash(access)]);
+        allowed = link.rowCount > 0;
+      }
+      if (!allowed) return json(res, 401, { error: "الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا من الإدارة." });
       const result = await db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'source' = 'qr-table' AND payload->>'status' = 'open' ORDER BY updated_at ASC");
       return json(res, 200, { orders: result.rows.map(r => r.payload) });
     }
     if (req.method === "POST") {
       const body = bodyOf(req);
       if (!body || typeof body !== "object") return json(res, 400, { error: "البيانات غير صحيحة." });
+      if (body.action === "create-kitchen-link") {
+        if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة لإنشاء رابط الباريستا." });
+        const token = crypto.randomBytes(32).toString("base64url");
+        await db.query("INSERT INTO bella_kitchen_access (id, token_hash) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET token_hash = EXCLUDED.token_hash, updated_at = now()", [hash(token)]);
+        return json(res, 200, { ok: true, url: "/kitchen.html?access=" + token });
+      }
       if (body.action === "create-table" || body.action === "toggle-table" || body.action === "rotate-token") {
         if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة." });
         if (body.action === "create-table") {
@@ -82,9 +95,15 @@ module.exports = async function handler(req, res) {
         return json(res, 201, { ok: true, invoiceNo, tableNumber: payload.tableNumber, amount });
       }
       if (body.action === "kitchen-status") {
-        if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الموظف." });
-        const statuses = new Set(["new", "preparing", "ready", "served"]);
-        if (!statuses.has(String(body.status))) return json(res, 400, { error: "حالة الطلب غير صحيحة." });
+        const access = String(body.access || "");
+        let allowed = verifySession(req);
+        if (!allowed && access.length >= 30 && access.length <= 100) {
+          const link = await db.query("SELECT 1 FROM bella_kitchen_access WHERE id = 1 AND token_hash = $1", [hash(access)]);
+          allowed = link.rowCount > 0;
+        }
+        if (!allowed) return json(res, 401, { error: "الرابط غير صالح أو انتهت صلاحيته." });
+        if (!["preparing", "prepared"].includes(String(body.status))) return json(res, 400, { error: "حالة التحضير غير صحيحة." });
+
         const result = await db.query("UPDATE bella_cashier_open_invoices SET payload = jsonb_set(payload, '{kitchenStatus}', to_jsonb($2::text), true) || jsonb_build_object('updatedAt', now()), updated_at = now() WHERE id = $1 AND payload->>'source' = 'qr-table' AND payload->>'status' = 'open' RETURNING payload", [String(body.id), String(body.status)]);
         return result.rowCount ? json(res, 200, { ok: true, order: result.rows[0].payload }) : json(res, 404, { error: "الطلب غير موجود أو تم إغلاقه." });
       }
