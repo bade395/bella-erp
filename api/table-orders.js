@@ -20,7 +20,14 @@ module.exports = async function handler(req, res) {
     await ensureTables(db);
     if (req.method === "GET" && req.query?.action === "tables") {
       if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة." });
-      const result = await db.query("SELECT id, table_number AS \"tableNumber\", active, created_at AS \"createdAt\" FROM bella_dining_tables ORDER BY table_number");
+      const result = await db.query("SELECT id, table_number AS \"tableNumber\", active, token_value AS token, created_at AS \"createdAt\" FROM bella_dining_tables ORDER BY table_number");
+      for (const row of result.rows) {
+        if (!row.token) {
+          const token = crypto.randomBytes(32).toString("base64url");
+          await db.query("UPDATE bella_dining_tables SET token_hash = $2, token_value = $3, updated_at = now() WHERE id = $1", [row.id, hash(token), token]);
+          row.token = token;
+        }
+      }
       return json(res, 200, { tables: result.rows });
     }
     if (req.method === "GET" && req.query?.action === "table") {
@@ -55,7 +62,7 @@ module.exports = async function handler(req, res) {
           const number = String(body.tableNumber || "").trim().slice(0, 24);
           if (!number) return json(res, 400, { error: "اكتب رقم الطاولة." });
           const token = crypto.randomBytes(32).toString("base64url");
-          const result = await db.query("INSERT INTO bella_dining_tables (table_number, token_hash) VALUES ($1, $2) ON CONFLICT (table_number) DO NOTHING RETURNING id, table_number AS \"tableNumber\", active", [number, hash(token)]);
+          const result = await db.query("INSERT INTO bella_dining_tables (table_number, token_hash, token_value) VALUES ($1, $2, $3) ON CONFLICT (table_number) DO NOTHING RETURNING id, table_number AS \"tableNumber\", active", [number, hash(token), token]);
           if (!result.rowCount) return json(res, 409, { error: "رقم الطاولة موجود بالفعل." });
           return json(res, 201, { table: result.rows[0], token });
         }
