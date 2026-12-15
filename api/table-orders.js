@@ -20,7 +20,7 @@ module.exports = async function handler(req, res) {
     const db = getPool();
     await ensureTables(db);
     if (req.method === "GET" && req.query?.action === "tables") {
-      if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة." });
+      if (!verifySession(req) && String(req.query?.cashierKey || "") !== OWNER_KEY) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة." });
       const result = await db.query("SELECT id, table_number AS \"tableNumber\", active, token_value AS token, created_at AS \"createdAt\" FROM bella_dining_tables ORDER BY CASE WHEN table_number ~ '^[0-9]+$' THEN 0 ELSE 1 END, CASE WHEN table_number ~ '^[0-9]+$' THEN table_number::integer ELSE NULL END, CASE WHEN table_number LIKE 'خارجي %' THEN substring(table_number from '[0-9]+$')::integer ELSE NULL END, table_number");
       for (const row of result.rows) {
         if (!row.token) {
