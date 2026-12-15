@@ -45,8 +45,12 @@ module.exports = async function handler(req, res) {
         allowed = link.rowCount > 0;
       }
       if (!allowed) return json(res, 401, { error: "الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا من الإدارة." });
-      const result = await db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'status' = 'open' ORDER BY updated_at ASC");
-      return json(res, 200, { orders: result.rows.map(r => ({ ...r.payload, kitchenStatus: r.payload.kitchenStatus || 'new' })) });
+      const result = await db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'status' = 'open' AND COALESCE(payload->>'kitchenStatus', 'new') <> 'prepared' ORDER BY updated_at ASC");
+      const history = await db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'kitchenStatus' = 'prepared' AND payload ? 'kitchenPreparedAt' AND ((payload->>'kitchenPreparedAt')::timestamptz AT TIME ZONE 'Asia/Riyadh')::date = (now() AT TIME ZONE 'Asia/Riyadh')::date ORDER BY (payload->>'kitchenPreparedAt')::timestamptz DESC");
+      return json(res, 200, {
+        orders: result.rows.map(r => ({ ...r.payload, kitchenStatus: r.payload.kitchenStatus || 'new' })),
+        history: history.rows.map(r => r.payload)
+      });
     }
     if (req.method === "POST") {
       const body = bodyOf(req);
@@ -112,7 +116,9 @@ module.exports = async function handler(req, res) {
         if (!allowed) return json(res, 401, { error: "الرابط غير صالح أو انتهت صلاحيته." });
         if (!["preparing", "prepared"].includes(String(body.status))) return json(res, 400, { error: "حالة التحضير غير صحيحة." });
 
-        const result = await db.query("UPDATE bella_cashier_open_invoices SET payload = jsonb_set(payload, '{kitchenStatus}', to_jsonb($2::text), true) || jsonb_build_object('updatedAt', now()), updated_at = now() WHERE id = $1 AND payload->>'status' = 'open' RETURNING payload", [String(body.id), String(body.status)]);
+        const result = body.status === "prepared"
+          ? await db.query("UPDATE bella_cashier_open_invoices SET payload = jsonb_set(payload, '{kitchenStatus}', to_jsonb('prepared'::text), true) || jsonb_build_object('kitchenPreparedAt', now(), 'updatedAt', now()), updated_at = now() WHERE id = $1 AND payload->>'status' = 'open' RETURNING payload", [String(body.id)])
+          : await db.query("UPDATE bella_cashier_open_invoices SET payload = jsonb_set(payload, '{kitchenStatus}', to_jsonb('preparing'::text), true) || jsonb_build_object('updatedAt', now()), updated_at = now() WHERE id = $1 AND payload->>'status' = 'open' RETURNING payload", [String(body.id)]);
         return result.rowCount ? json(res, 200, { ok: true, order: result.rows[0].payload }) : json(res, 404, { error: "الطلب غير موجود أو تم إغلاقه." });
       }
       return json(res, 400, { error: "الإجراء غير معروف." });
