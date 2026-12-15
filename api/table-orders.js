@@ -61,6 +61,18 @@ module.exports = async function handler(req, res) {
         await db.query("INSERT INTO bella_kitchen_access (id, token_hash) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET token_hash = EXCLUDED.token_hash, updated_at = now()", [hash(token)]);
         return json(res, 200, { ok: true, url: "/kitchen.html?access=" + token });
       }
+      if (body.action === "create-table-range") {
+        if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة." });
+        const created = [];
+        const skipped = [];
+        for (let number = 3; number <= 42; number++) {
+          const token = crypto.randomBytes(32).toString("base64url");
+          const result = await db.query('INSERT INTO bella_dining_tables (table_number, token_hash, token_value) VALUES ($1, $2, $3) ON CONFLICT (table_number) DO NOTHING RETURNING id, table_number AS "tableNumber", active', [String(number), hash(token), token]);
+          if (result.rowCount) created.push(result.rows[0]);
+          else skipped.push(String(number));
+        }
+        return json(res, 200, { ok: true, created, skipped, totalCreated: created.length, totalSkipped: skipped.length });
+      }
       if (body.action === "create-table" || body.action === "toggle-table" || body.action === "rotate-token") {
         if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة." });
         if (body.action === "create-table") {
