@@ -47,11 +47,12 @@ module.exports = async function handler(req, res) {
       if (!allowed) return json(res, 401, { error: "الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا من الإدارة." });
       const result = await db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'status' = 'open' AND COALESCE(payload->>'kitchenStatus', 'new') <> 'prepared' ORDER BY updated_at ASC");
       const requestedDate = String(req.query?.date || "");
-      const historyDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(requestedDate) ? requestedDate : null;
+      const historyDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : null;
       const history = await db.query("SELECT payload, COALESCE(payload->>'kitchenPreparedAt', updated_at::text) AS kitchen_prepared_at FROM bella_cashier_open_invoices WHERE payload->>'kitchenStatus' = 'prepared' AND ((COALESCE(payload->>'kitchenPreparedAt', updated_at::text))::timestamptz AT TIME ZONE 'Asia/Riyadh')::date = COALESCE($1::date, (now() AT TIME ZONE 'Asia/Riyadh')::date) ORDER BY (COALESCE(payload->>'kitchenPreparedAt', updated_at::text))::timestamptz DESC", [historyDate]);
       return json(res, 200, {
         orders: result.rows.map(r => ({ ...r.payload, kitchenStatus: r.payload.kitchenStatus || 'new' })),
-        historyDate: historyDate || null,\n        history: history.rows.map(r => ({ ...r.payload, kitchenPreparedAt: r.payload.kitchenPreparedAt || r.kitchen_prepared_at }))
+        historyDate: historyDate || null,
+        history: history.rows.map(r => ({ ...r.payload, kitchenPreparedAt: r.payload.kitchenPreparedAt || r.kitchen_prepared_at }))
       });
     }
     if (req.method === "POST") {
