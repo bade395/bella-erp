@@ -896,7 +896,10 @@ function copyCashierLink(){
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(()=>toast('تم نسخ رابط الكاشير: '+url)).catch(()=>window.prompt('انسخ رابط الكاشير وأرسله للكاشير:',url));}
  else window.prompt('انسخ رابط الكاشير وأرسله للكاشير:',url);
 }
-function nav(page){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hiddenpage',x.id!==page));document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.page===page));if(page==='recipes'){ensureOpsData();ensureRecipeData();renderRecipes();}if(page==='menuManagement')renderMenuManagement();if(page==='shiftHandover')renderShiftHandovers();if(page==='development')renderImprovementActions();if(page==='suppliers')renderSuppliers();if(page==='purchases')renderPurchases();}
+function nav(page,updateHistory=true){const target=document.getElementById(page);if(!target||!target.classList.contains('page'))page='dashboard';if(updateHistory&&location.hash!=='#'+page)history.pushState({bellaPage:page},'', '#'+page);document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hiddenpage',x.id!==page));document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.page===page));if(page==='recipes'){ensureOpsData();ensureRecipeData();renderRecipes();}if(page==='menuManagement')renderMenuManagement();if(page==='shiftHandover')renderShiftHandovers();if(page==='development')renderImprovementActions();if(page==='suppliers')renderSuppliers();if(page==='purchases')renderPurchases();}
+function restoreActivePage(){const page=(location.hash||'').slice(1);nav(page||'dashboard',false);}
+window.addEventListener('popstate',restoreActivePage);
+window.addEventListener('hashchange',restoreActivePage);
 function table(headers,rows){return '<table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+headers.length+'" class="text-center muted py-10">لا توجد بيانات مسجلة حتى الآن</td></tr>')+'</tbody></table>'}
 function salesMenuOptions(selected=''){
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
@@ -1986,6 +1989,8 @@ function printManagerPlanReport(){
  w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>خطة عمل مدير Bella Roses</title><style>body{font-family:Tahoma,Arial;color:#351923;padding:24px;line-height:1.8}h1,h2{color:#81243e}h1{border-bottom:3px solid #d7b64c;padding-bottom:12px}.panel{border:1px solid #eadde2;border-radius:12px;padding:16px;margin:12px 0;break-inside:avoid}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.muted{color:#77666d;font-size:12px}li{margin:5px 0}.note{white-space:pre-wrap;border:1px solid #eadde2;padding:14px;border-radius:10px;min-height:70px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #eadde2;padding:8px;text-align:right}th{background:#f8e9eb}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style><h1>BELLA ROSES — خطة عمل مدير الكافيه</h1>'+section.innerHTML+'</html>');
  w.document.close();w.focus();setTimeout(()=>w.print(),300);
 }
+
+restoreActivePage();
 
 initCloud();
 
