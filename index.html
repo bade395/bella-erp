@@ -439,6 +439,36 @@
 .dark .main .bg-gradient-to-r,.dark .main .bg-gradient-to-br{color:#f7edf1}
 .dark .main canvas{background:transparent!important}
 
+
+/* DARK MODE: absolutely no white/light surfaces in the application workspace */
+.dark :is(.bg-white,.bg-gray-50,.bg-gray-100,.bg-slate-50,.bg-slate-100,.bg-stone-50,.bg-stone-100,.bg-neutral-50,.bg-neutral-100,.bg-zinc-50,.bg-zinc-100,.bg-rose-50,.bg-pink-50,.bg-white\\/80,.bg-white\\/90,.bg-white\\/95){
+ background-color:#2b2027!important;background-image:none!important;color:#f1e7ec!important
+}
+.dark :is([class*="bg-white/"],[class*="bg-gray-50/"],[class*="bg-slate-50/"],[class*="bg-stone-50/"],[class*="bg-neutral-50/"],[class*="bg-zinc-50/"]){
+ background-color:#2b2027!important;background-image:none!important;color:#f1e7ec!important
+}
+.dark [style*="background" i]:is([style*="#fff" i],[style*="#fef" i],[style*="#faf" i],[style*="#f9f" i],[style*="#f8f" i],[style*="#f7f" i],[style*="#f6f" i],[style*="#f5f" i],[style*="white" i],[style*="255, 255, 255" i],[style*="255,255,255" i]){
+ background:#2b2027!important;background-color:#2b2027!important;background-image:none!important;color:#f1e7ec!important;border-color:#59414b!important
+}
+.dark :is(.panel,.card,.modal,.modal-content,.dropdown-menu,.chartbox,.stat,.tablewrap,table,thead,tbody,tr,td,th,details,summary,[role="dialog"],[role="menu"],[role="listbox"],.form-control,.field){
+ color:#f1e7ec
+}
+.dark :is(input,select,textarea,option,optgroup){
+ background-color:#30252c!important;color:#f7edf1!important;border-color:#59404a!important;color-scheme:dark
+}
+.dark :is(input,select,textarea)::placeholder{color:#a9919b!important}
+.dark :is(.bg-white,.bg-gray-50,.bg-gray-100,.bg-slate-50,.bg-slate-100,.bg-stone-50,.bg-stone-100,.bg-neutral-50,.bg-neutral-100,.bg-zinc-50,.bg-zinc-100) :is(*){
+ border-color:#59414b
+}
+.dark :is(.bg-white,.bg-gray-50,.bg-gray-100,.bg-slate-50,.bg-slate-100,.bg-stone-50,.bg-stone-100,.bg-neutral-50,.bg-neutral-100,.bg-zinc-50,.bg-zinc-100) :is(.text-gray-400,.text-gray-500,.text-gray-600,.text-gray-700,.text-slate-400,.text-slate-500,.text-slate-600,.text-slate-700){
+ color:#c4b0b9!important
+}
+.dark :is(.bg-emerald-50,.bg-green-50){background:#18372d!important;color:#b5efd1!important}
+.dark :is(.bg-red-50,.bg-rose-50){background:#40232d!important;color:#ffc2ce!important}
+.dark :is(.bg-yellow-50,.bg-amber-50){background:#40351f!important;color:#f5df9e!important}
+.dark :is(.text-white){color:#fff!important}
+.dark ::selection{background:#8b3451!important;color:#fff!important}
+
 /* Final dark-mode coverage: inline white surfaces, neutral palettes and native controls */
 .dark .main [style*="background: white" i],
 .dark .main [style*="background-color: white" i],
