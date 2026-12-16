@@ -323,6 +323,23 @@
  #payroll #payrollTable,#staffAdjustments .tablewrap{border-radius:13px}
 }
 
+
+/* Enforce dark surfaces across static and dynamically rendered ERP screens */
+html.dark body,
+html.dark .shell,
+html.dark .main,
+html.dark .page { background-color:#171116!important; }
+html.dark :is(.bg-white,.bg-gray-50,.bg-gray-100,.bg-gray-200,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-stone-50,.bg-stone-100,.bg-stone-200,.bg-neutral-50,.bg-neutral-100,.bg-neutral-200,.bg-zinc-50,.bg-zinc-100,.bg-zinc-200,.bg-rose-50,.bg-pink-50,.bg-white\/80,.bg-white\/90,.bg-white\/95) {
+ background-color:#2b2027!important;background-image:none!important;color:#f1e7ec!important;
+}
+html.dark [class*="bg-white/"],html.dark [class*="bg-gray-50/"],html.dark [class*="bg-slate-50/"],html.dark [class*="bg-stone-50/"],html.dark [class*="bg-neutral-50/"],html.dark [class*="bg-zinc-50/"] {
+ background-color:#2b2027!important;background-image:none!important;color:#f1e7ec!important;
+}
+html.dark :is(input,select,textarea,option,optgroup) {
+ background-color:#30252c!important;color:#f7edf1!important;border-color:#59404a!important;color-scheme:dark;
+}
+html.dark :is(table,thead,tbody,tr,td,th) { border-color:#59414b!important; }
+html.dark ::placeholder { color:#a9919b!important; }
 </style>
 <style id="bella-dark-theme">
 /* Bella Rose — complete dark workspace */
@@ -1880,6 +1897,54 @@ function printManagerPlanReport(){
 }
 
 initCloud();
+
+/* Runtime guard: convert any newly-rendered near-white neutral surface in dark mode. */
+(function(){
+ const root=document.documentElement;
+ const darkSurface='#2b2027';
+ function isLightNeutral(value){
+  const m=String(value||'').match(/rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+  if(!m)return false;
+  const r=+m[1],g=+m[2],b=+m[3],max=Math.max(r,g,b),min=Math.min(r,g,b);
+  return min>=226 && max-min<=34;
+ }
+ function normalizeDarkSurfaces(scope){
+  if(!root.classList.contains('dark'))return;
+  const nodes=[];
+  if(scope&&scope.nodeType===1)nodes.push(scope);
+  if(scope&&scope.querySelectorAll)nodes.push(...scope.querySelectorAll('*'));
+  for(const el of nodes){
+   if(!el||!el.style||/^(IMG|VIDEO|CANVAS|SVG|PATH|IFRAME)$/i.test(el.tagName))continue;
+   const cs=getComputedStyle(el);
+   const lightBg=isLightNeutral(cs.backgroundColor);
+   const lightGradient=/linear-gradient|radial-gradient/i.test(cs.backgroundImage)&&/(white|#fff(?:fff)?|#f[5-9a-f][0-9a-f]{0,4}|255\\s*,\\s*255\\s*,\\s*255)/i.test(cs.backgroundImage);
+   if(lightBg||lightGradient){
+    if(el.style.getPropertyValue('background-color')!==darkSurface||el.style.getPropertyPriority('background-color')!=='important'){
+     el.style.setProperty('background-color',darkSurface,'important');
+     el.style.setProperty('background-image','none','important');
+     el.style.setProperty('color','#f1e7ec','important');
+    }
+   }
+  }
+ }
+ let queued=false;
+ function schedule(scope){
+  if(queued)return;queued=true;
+  requestAnimationFrame(()=>{queued=false;normalizeDarkSurfaces(scope||document.body);});
+ }
+ const observer=new MutationObserver(records=>{
+  if(!root.classList.contains('dark'))return;
+  for(const rec of records){
+   if(rec.type==='childList')rec.addedNodes.forEach(n=>{if(n.nodeType===1)schedule(n);});
+   else if(rec.target&&rec.target.nodeType===1)schedule(rec.target);
+  }
+ });
+ observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style']});
+ document.getElementById('themeBtn')?.addEventListener('click',()=>schedule(document.body));
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>schedule(document.body),{once:true});
+ else schedule(document.body);
+})();
+
 </script><script src="/hr-adjustments.js"></script>
 <script src="/identity-ocr-enhancements.js"></script>
 </body></html>
