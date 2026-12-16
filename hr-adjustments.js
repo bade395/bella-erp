@@ -47,7 +47,7 @@ function ensurePanel(){
  let page=document.getElementById('staffAdjustments');
  if(!page){
   page=document.createElement('section');page.id='staffAdjustments';page.className='page hiddenpage';
-  page.innerHTML='<div class="panel p-5 mb-4"><h3 class="font-black text-lg">إدارة السلف والخصومات</h3><p class="muted text-sm">قسم مستقل لإدارة السلف والخصومات وسجل العمليات، مع ربط تلقائي بمسير الرواتب.</p></div>';
+  page.innerHTML='<div class="panel p-5 mb-4"><div class="flex flex-wrap justify-between items-center gap-3"><div class="flex items-center gap-3"><span class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-800 grid place-items-center text-xl">↔</span><div><h3 class="font-black text-xl">إدارة السلف والخصومات</h3><p class="muted text-sm mt-1">سجل مالي مستقل للموظفين مرتبط بمسير الرواتب</p></div></div><button type="button" class="btn primary" id="addStaffAdjustmentBtn">＋ تسجيل سلفة أو خصم</button></div></div>';
   const staffPage=document.getElementById('staff');
   if(staffPage?.parentElement)staffPage.insertAdjacentElement('afterend',page);
   else document.querySelector('main.main')?.appendChild(page);
@@ -63,10 +63,10 @@ function ensurePanel(){
  let panel=document.getElementById('staffAdjustmentsPanel');
  if(!panel){
   panel=document.createElement('section');panel.id='staffAdjustmentsPanel';panel.className='panel p-5 mt-4 space-y-4';panel.innerHTML=
-  '<div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-lg">سجل السلف والخصومات</h3><p class="muted text-sm">سجل مستقل مرتبط بمسير الرواتب دون تعديل الراتب الأساسي أو بيانات الموظف.</p></div><button type="button" class="btn primary" id="addStaffAdjustmentBtn">＋ تسجيل سلفة أو خصم</button></div>'+
+  '<div class="flex flex-wrap items-center justify-between gap-3 border-b border-rose-100 pb-3"><div><h3 class="font-black text-lg">ملخص السلف والخصومات</h3><p class="muted text-sm mt-1">متابعة الأرصدة والخصومات المسجلة لكل موظف</p></div></div>'+
   '<div id="staffAdjustmentSummary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>'+
-  '<div><h4 class="font-black text-sm mb-2">ملخص السلف والخصومات لكل موظف</h4><div class="tablewrap" id="staffAdjustmentEmployeeSummary"></div></div>'+
-  '<div><h4 class="font-black text-sm mb-2">سجل العمليات</h4><div class="tablewrap" id="staffAdjustmentTable"></div></div>'+
+  '<div class="panel p-4"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h4 class="font-black text-base">ملخص السلف والخصومات لكل موظف</h4><p class="muted text-xs mt-1">إجمالي السلف والأقساط المسددة والمتبقي والخصومات</p></div></div><div class="tablewrap" id="staffAdjustmentEmployeeSummary"></div></div>'+
+  '<div class="panel p-4"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h4 class="font-black text-base">سجل العمليات</h4><p class="muted text-xs mt-1">تفاصيل السلف والخصومات وحالة كل عملية</p></div></div><div class="tablewrap" id="staffAdjustmentTable"></div></div>'+
   '<div class="text-xs muted">يُحتسب قسط واحد فقط لكل سلفة في الشهر المحدد، والخصم المباشر يُحتسب مرة واحدة في شهر تاريخه. لا ينشئ فتح المسير أو تحديثه قيود خصم جديدة.</div>';
   page.appendChild(panel);
   document.getElementById('addStaffAdjustmentBtn').addEventListener('click',()=>openAdjustmentForm());
