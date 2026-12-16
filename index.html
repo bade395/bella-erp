@@ -1903,7 +1903,7 @@ initCloud();
  const root=document.documentElement;
  const darkSurface='#2b2027';
  function isLightNeutral(value){
-  const m=String(value||'').match(/rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+  const m=String(value||'').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
   if(!m)return false;
   const r=+m[1],g=+m[2],b=+m[3],max=Math.max(r,g,b),min=Math.min(r,g,b);
   return min>=226 && max-min<=34;
@@ -1917,7 +1917,7 @@ initCloud();
    if(!el||!el.style||/^(IMG|VIDEO|CANVAS|SVG|PATH|IFRAME)$/i.test(el.tagName))continue;
    const cs=getComputedStyle(el);
    const lightBg=isLightNeutral(cs.backgroundColor);
-   const lightGradient=/linear-gradient|radial-gradient/i.test(cs.backgroundImage)&&/(white|#fff(?:fff)?|#f[5-9a-f][0-9a-f]{0,4}|255\\s*,\\s*255\\s*,\\s*255)/i.test(cs.backgroundImage);
+   const lightGradient=/linear-gradient|radial-gradient/i.test(cs.backgroundImage)&&/(white|#fff(?:fff)?|#f[5-9a-f][0-9a-f]{0,4}|255\s*,\s*255\s*,\s*255)/i.test(cs.backgroundImage);
    if(lightBg||lightGradient){
     if(el.style.getPropertyValue('background-color')!==darkSurface||el.style.getPropertyPriority('background-color')!=='important'){
      el.style.setProperty('background-color',darkSurface,'important');
