@@ -394,9 +394,9 @@ function save(){
   },350);
 }
 async function loadCloud(){
-  setCloudStatus('جارٍ تحميل بيانات Neon...');
-  const response=await cloudFetch('/api/data',{cache:'no-store'},20000);
-  if(!response.ok)throw new Error('تعذر الاتصال بقاعدة البيانات');
+  setCloudStatus('جارٍ اختبار اتصال Neon وتحميل البيانات...');
+  const response=await cloudFetch('/api/data',{cache:'no-store',credentials:'same-origin'},25000);
+  if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error(detail.error||('تعذر تحميل البيانات من Neon (HTTP '+response.status+')'));}
   const result=await response.json();
   cloudVersion=Number(result.version)||0;
   if(result.empty){
@@ -426,11 +426,11 @@ async function loadCloud(){
   pollTimer=setInterval(async()=>{
     if(!cloudReady||cloudDirty||saveTimer)return;
     try{
-      const latest=await fetch('/api/version',{cache:'no-store'});
+      const latest=await cloudFetch('/api/version',{cache:'no-store',credentials:'same-origin'},10000);
       if(!latest.ok)return;
       const versionState=await latest.json();
       if(Number(versionState.version)>cloudVersion){
-        const full=await fetch('/api/data',{cache:'no-store'});
+        const full=await cloudFetch('/api/data',{cache:'no-store',credentials:'same-origin'},15000);
         if(!full.ok)return;
         const state=await full.json();
         if(Number(state.version)>cloudVersion){
@@ -441,36 +441,6 @@ async function loadCloud(){
     }catch{}
   },10000);
 }
-async function initCloud(){
-  try{
-    const response=await fetch('/api/auth',{cache:'no-store'});
-    const status=await response.json();
-    if(status.authenticated)await loadCloud();
-    else document.getElementById('loginGate').classList.remove('hidden');
-  }catch(error){
-    document.getElementById('loginError').textContent='تعذر الاتصال بالخادم. تأكد من اكتمال النشر وإعدادات قاعدة البيانات.';
-    document.getElementById('loginGate').classList.remove('hidden');
-  }
-}
-document.getElementById('loginForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const button=document.getElementById('loginSubmit');
-  const password=document.getElementById('loginPassword').value;
-  button.disabled=true;button.textContent='جارٍ التحقق...';
-  try{
-    const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
-    const result=await response.json();
-    if(!response.ok)throw new Error(result.error||'تعذر تسجيل الدخول');
-    document.getElementById('loginError').textContent='';
-    await loadCloud();
-  }catch(error){document.getElementById('loginError').textContent=error.message}
-  finally{button.disabled=false;button.textContent='تسجيل الدخول'}
-});
-document.getElementById('logoutBtn').addEventListener('click',async()=>{
-  await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});
-  cloudReady=false;clearInterval(pollTimer);document.getElementById('loginPassword').value='';
-  document.getElementById('loginGate').classList.remove('hidden');
-});
 function money(n){return new Intl.NumberFormat('ar-SA',{style:'currency',currency:'SAR',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
@@ -1388,6 +1358,7 @@ document.getElementById('loginForm').addEventListener('submit',async e=>{
     loginGate.classList.add('hidden');loginGate.classList.remove('flex','is-success');
     loginPassword.value='';
   }catch(error){
+    setCloudStatus(error.name==='AbortError'?'انتهت مهلة الاتصال بـ Neon':'فشل تحميل بيانات Neon',false);
     document.getElementById('loginError').textContent=error.message||'حدث خطأ أثناء تسجيل الدخول.';
     loginSubmit.classList.remove('is-success');
     loginGate.classList.remove('is-success');
