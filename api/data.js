@@ -13,7 +13,7 @@ module.exports = async function handler(req, res) {
       const depositId = String(req.query?.depositId || "").trim();
       if (!depositId) return res.status(400).json({ error: "Missing depositId" });
       const result = await db.query(
-        "UPDATE bella_app_state SET payload = jsonb_set(payload, '{capitalDeposits}', COALESCE((SELECT jsonb_agg(entry) FROM jsonb_array_elements(COALESCE(payload->'capitalDeposits', '[]'::jsonb)) AS entry WHERE entry->>'id' <> $1), '[]'::jsonb), true), version = version + 1, updated_at = now() WHERE id = $2 AND EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(payload->'capitalDeposits', '[]'::jsonb)) AS entry WHERE entry->>'id' = $1) RETURNING version, updated_at",
+        "UPDATE bella_app_state SET payload = jsonb_set(payload, '{capitalDeposits}', COALESCE((SELECT jsonb_agg(entry) FROM jsonb_array_elements(COALESCE(payload->'capitalDeposits', '[]'::jsonb)) AS items(entry) WHERE entry->>'id' <> $1), '[]'::jsonb), true), version = version + 1, updated_at = now() WHERE id = $2 AND EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(payload->'capitalDeposits', '[]'::jsonb)) AS items(entry) WHERE entry->>'id' = $1) RETURNING version, updated_at",
         [depositId, "main"]
       );
       if (!result.rowCount) return res.status(404).json({ error: "Deposit not found" });
