@@ -1401,43 +1401,27 @@ function resetFinanceFilters(){const t=new Date().toISOString().slice(0,10);docu
 function editCapitalDeposit(id){ensureOpsData();const item=data.capitalDeposits.find(x=>String(x.id)===String(id));if(!item)return;const form=document.getElementById("capitalDepositForm");form.elements.id.value=item.id;form.elements.date.value=item.date||opsToday();form.elements.amount.value=Number(item.amount||0);form.elements.notes.value=item.notes||"";form.querySelector("button[type=submit]").textContent="حفظ التعديلات";form.scrollIntoView({behavior:"smooth",block:"center"});}
 async function deleteCapitalDeposit(id){
  ensureOpsData();
- const item=data.capitalDeposits.find(x=>String(x.id)===String(id));
+ const key=String(id);
+ const item=data.capitalDeposits.find(x=>String(x.id)===key);
  if(!item)return;
  if(!confirm("حذف إيداع رأس المال هذا؟ سيتم تحديث الرصيد بعد الحذف."))return;
- const previous=data.capitalDeposits.slice();
- data.capitalDeposits=data.capitalDeposits.filter(x=>String(x.id)!==String(id));
- localStorage.setItem(KEY,JSON.stringify(data));
- renderFinance();render();
- if(!cloudReady){toast("تم الحذف من هذا الجهاز؛ لم يتم تأكيد الحفظ السحابي لأن الاتصال غير جاهز");return;}
- clearTimeout(saveTimer);saveTimer=null;cloudDirty=true;
- setCloudStatus("جارٍ حفظ حذف الإيداع سحابيًا...");
- const snapshot=JSON.stringify(data);
- let persisted=false;
- saveChain=saveChain.then(async()=>{
-  const response=await cloudFetch("/api/data",{method:"PUT",headers:{"Content-Type":"application/json"},body:snapshot},25000);
-  if(!response.ok)throw new Error("Cloud delete save failed");
-  const result=await response.json();
+ if(!cloudReady){toast("لا يمكن حذف الإيداع الآن: الاتصال السحابي غير جاهز. لم يتم تغيير أي بيانات.");return;}
+ setCloudStatus("جارٍ حذف الإيداع مباشرة من قاعدة البيانات...");
+ try{
+  const response=await cloudFetch("/api/data?depositId="+encodeURIComponent(key),{method:"DELETE",cache:"no-store",credentials:"same-origin"},25000);
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||"تعذر حذف الإيداع");
+  data.capitalDeposits=(data.capitalDeposits||[]).filter(x=>String(x.id)!==key);
+  localStorage.setItem(KEY,JSON.stringify(data));
   cloudVersion=Number(result.version)||cloudVersion;
-  persisted=true;
- }).catch(()=>{});
- await saveChain;
- if(persisted){
-  try{
-   const verify=await cloudFetch("/api/data",{cache:"no-store",credentials:"same-origin"},20000);
-   if(!verify.ok)throw new Error("Verification failed");
-   const result=await verify.json();
-   const stillExists=(result.data?.capitalDeposits||[]).some(x=>String(x.id)===String(id));
-   if(!stillExists){
-    cloudDirty=false;setCloudStatus("✓ تم حذف الإيداع وحفظ الحذف سحابيًا");
-    toast("تم حذف الإيداع نهائيًا وتحديث رصيد رأس المال");return;
-   }
-  }catch{}
+  cloudDirty=false;
+  renderFinance();render();
+  setCloudStatus("✓ تم حذف الإيداع من قاعدة البيانات");
+  toast("تم حذف الإيداع وتحديث رصيد رأس المال");
+ }catch(error){
+  setCloudStatus("تعذر حذف الإيداع من قاعدة البيانات",false);
+  toast("فشل الحذف: "+(error.message||"خطأ في الاتصال")+". لم يتم حذف السجل.");
  }
- data.capitalDeposits=previous;
- localStorage.setItem(KEY,JSON.stringify(data));
- renderFinance();render();
- cloudDirty=false;setCloudStatus("تعذر تأكيد حذف الإيداع سحابيًا",false);
- toast("لم يثبت الحذف في قاعدة البيانات؛ أعد المحاولة بعد التأكد من الاتصال");
 }
 document.getElementById("capitalDepositForm").addEventListener("submit",e=>{e.preventDefault();ensureOpsData();const form=e.currentTarget,fd=new FormData(form),id=String(fd.get("id")||""),amount=Number(fd.get("amount")),date=String(fd.get("date")||"");if(!(amount>0)||!Number.isFinite(amount)||!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast("أدخل تاريخًا ومبلغًا صحيحًا للإيداع");return;}const values={date,amount,paymentMethod:"نقدي",notes:String(fd.get("notes")||"").trim()};const existing=id?data.capitalDeposits.find(x=>String(x.id)===id):null;if(existing){Object.assign(existing,values,{updatedAt:new Date().toISOString()});toast("تم تحديث إيداع صاحب رأس المال");}else{data.capitalDeposits.push({id:crypto.randomUUID(),...values,createdAt:new Date().toISOString()});toast("تم تسجيل إيداع صاحب رأس المال وتحديث رصيده");}save();form.reset();form.elements.id.value="";form.elements.date.value=opsToday();form.querySelector("button[type=submit]").textContent="＋ تسجيل الإيداع";renderFinance();});
 
