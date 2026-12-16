@@ -1935,8 +1935,8 @@ initCloud();
  const observer=new MutationObserver(records=>{
   if(!root.classList.contains('dark'))return;
   for(const rec of records){
-   if(rec.type==='childList')rec.addedNodes.forEach(n=>{if(n.nodeType===1)schedule(n);});
-   else if(rec.target&&rec.target.nodeType===1)schedule(rec.target);
+   if(rec.type==='childList')schedule(document.body);
+   else if(rec.target&&rec.target.nodeType===1)schedule(document.body);
   }
  });
  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style']});
