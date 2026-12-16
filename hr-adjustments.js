@@ -154,6 +154,11 @@ function renderAdjustmentPanel(){
  const employeeRows=data.staff.map(employee=>{const records=data.staffAdjustments.filter(x=>String(x.employeeId)===String(employee.id)&&x.kind==='advance'),principal=records.reduce((a,x)=>a+Number(x.amount||0),0),paid=records.reduce((a,x)=>a+loanProgress(x).paid,0),left=records.reduce((a,x)=>a+loanProgress(x).remaining,0),allDiscounts=data.staffAdjustments.filter(x=>String(x.employeeId)===String(employee.id)&&x.kind==='deduction').reduce((a,x)=>a+Number(x.amount||0),0),monthItems=adjustmentForEmployee(employee.id,period).items,discounts=monthItems.filter(x=>x.kind==='deduction').reduce((a,x)=>a+x.amount,0);return '<tr><td>'+safe(employee.name)+'</td><td>'+moneyText(principal)+'</td><td>'+moneyText(paid)+'</td><td>'+moneyText(left)+'</td><td>'+moneyText(allDiscounts)+'</td><td>'+moneyText(discounts)+'</td><td>'+moneyText(monthItems.reduce((a,x)=>a+x.amount,0))+'</td><td><button class="btn soft text-xs" type="button" onclick="printStaffAdjustmentReport(&quot;'+safe(employee.id)+'&quot;)">🖨 بيان السلف والجزاءات</button></td></tr>';});
  document.getElementById('staffAdjustmentEmployeeSummary').innerHTML=table(['الموظف','إجمالي السلف','الأقساط المحتسبة حتى الآن','المتبقي من السلف','إجمالي الخصومات المسجلة','الخصومات المباشرة للشهر','إجمالي خصم الشهر','التقرير'],employeeRows);
 }
+window.getStaffAdjustmentReportData=function(employeeId,period){
+ ensureStore();const records=data.staffAdjustments.filter(x=>String(x.employeeId)===String(employeeId)),calculated=adjustmentForEmployee(employeeId,period),progress={};
+ records.forEach(x=>{if(x.kind==='advance')progress[String(x.id)]=loanProgress(x);});
+ return{records,items:calculated.items,total:calculated.total,progress};
+};
 window.printStaffAdjustmentReport=function(employeeId){
  const employee=data.staff.find(x=>String(x.id)===String(employeeId));if(!employee){toast('تعذر العثور على الموظف');return;}
  const records=data.staffAdjustments.filter(x=>String(x.employeeId)===String(employeeId)).slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))),period=document.getElementById('payrollMonth')?.value||monthNow(),items=adjustmentForEmployee(employeeId,period);
