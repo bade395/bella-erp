@@ -691,6 +691,7 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
  <div class="flex flex-wrap justify-between items-center gap-2 mt-3"><span id="financeFilterCaption" class="text-xs muted">كل الحركات المالية</span><button class="btn soft text-xs" type="button" onclick="resetFinanceFilters()">إعادة ضبط التصفية</button></div>
 </div>
 <div id="financeSummary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+<div id="financeAccountBalances" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
  <div class="panel p-4"><div class="flex items-center justify-between gap-2"><h4 class="font-black">ملخص طرق الدفع</h4><span class="text-xs muted">حسب التصفية الحالية</span></div><div id="financeMethods" class="mt-3 space-y-2"></div></div>
  <div class="panel p-4"><div class="flex items-center justify-between gap-2"><h4 class="font-black">ملخص نوع الحركة</h4><span class="text-xs muted">صافي التدفق</span></div><div id="financeTypes" class="mt-3 space-y-3"></div></div>
@@ -1337,6 +1338,19 @@ function renderFinance(){
  const sum=(list)=>list.reduce((a,x)=>a+Number(x.amount||0),0);
  const sales=rows.filter(x=>x._financeType==='income'),purchases=rows.filter(x=>x._financeType==='purchase'),expenses=rows.filter(x=>x._financeType==='expense');
  const salesTotal=sum(sales),purchaseTotal=sum(purchases),expenseTotal=sum(expenses),net=salesTotal-purchaseTotal-expenseTotal;
+ // حساب مستقل لكل وسيلة دفع، مع تجاهل فلاتر نوع الحركة/وسيلة الدفع والاكتفاء بالفترة المحددة.
+ const accountRows=all.filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to);
+ const accountHtml=(methodName,title,icon)=>{
+  const list=accountRows.filter(x=>x._financeMethod===methodName);
+  const incoming=sum(list.filter(x=>x._financeType==='income'));
+  const bought=sum(list.filter(x=>x._financeType==='purchase'));
+  const spent=sum(list.filter(x=>x._financeType==='expense'));
+  const balance=incoming-bought-spent;
+  const line=(label,value,color)=>'<div class="flex items-center justify-between gap-3 py-2 border-b border-black/5 dark:border-white/10"><span class="text-sm muted">'+label+'</span><b class="font-black '+color+'">'+money(value)+'</b></div>';
+  return '<div class="panel p-5"><div class="flex items-center justify-between gap-3 mb-3"><div><div class="text-xs muted font-bold">حساب '+title+'</div><h4 class="text-lg font-black mt-1">'+icon+' '+title+'</h4></div><span class="text-xs muted">'+list.length+' حركة</span></div>'+line('مبيعات واردة',incoming,'text-emerald-600')+line('مشتريات',bought,'text-amber-600')+line('مصروفات تشغيلية',spent,'text-rose-600')+'<div class="finance-net"><span>المتبقي في حساب '+title+'</span><b>'+money(balance)+'</b></div></div>';
+ };
+ const accountHost=document.getElementById('financeAccountBalances');
+ if(accountHost)accountHost.innerHTML=accountHtml('نقدي','النقدي','💵')+accountHtml('مدى','مدى','💳');
  const cards=[['إجمالي المبيعات',salesTotal,'↗','green'],['إجمالي المشتريات',purchaseTotal,'▤','gold'],['المصروفات التشغيلية',expenseTotal,'▣','red'],['صافي التدفق المالي',net,'◈',net>=0?'green':'red']];
  document.getElementById('financeSummary').innerHTML=cards.map(c=>'<div class="panel p-4 finance-kpi '+c[3]+'"><div class="flex justify-between items-center gap-2"><span class="text-xs muted font-bold">'+c[0]+'</span><span class="finance-kpi-icon">'+c[2]+'</span></div><div class="text-xl sm:text-2xl font-black mt-3">'+money(c[1])+'</div></div>').join('');
  const methods=['نقدي','مدى','تحويل بنكي','بطاقة ائتمانية','تطبيق توصيل','غير محدد'];
