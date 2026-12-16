@@ -1427,7 +1427,6 @@ async function deleteCapitalDeposit(id,button){
   data.capitalDeposits=(data.capitalDeposits||[]).filter(x=>String(x.id)!==key);
   localStorage.setItem(KEY,JSON.stringify(data));
   cloudVersion=Number(result.version)||cloudVersion;
-  cloudDirty=false;
   renderFinance();
   render();
   setCloudStatus("✓ تم حذف الإيداع من قاعدة البيانات");
