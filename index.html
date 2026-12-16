@@ -238,115 +238,88 @@
 #staff .staff-state.inactive{background:#f2eef0;color:#81737a}
 
 
-/* Premium finance workspace — payroll and staff advances */
-#payroll,#staffAdjustments{display:flex;flex-direction:column;gap:16px}
+/* Dedicated finance UI: these rules are intentionally limited to the two requested pages */
+#payroll,#staffAdjustments{display:flex;flex-direction:column;gap:18px}
 #payroll>.panel:first-child,#staffAdjustments>.panel:first-child{
- position:relative;overflow:hidden;border:1px solid #ead9df;border-radius:22px;
- background:linear-gradient(115deg,#fff 0%,#fdf7f9 62%,#f8edf1 100%);
- box-shadow:0 10px 28px #5422380b;padding:22px 24px
+ position:relative;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+ overflow:hidden;padding:25px 28px!important;border:1px solid #5b2639!important;border-radius:22px!important;
+ background:linear-gradient(115deg,#35101f 0%,#67243d 62%,#8a3b56 100%)!important;
+ box-shadow:0 12px 30px #42142620!important;color:#fff
 }
 #payroll>.panel:first-child:before,#staffAdjustments>.panel:first-child:before{
- content:"";position:absolute;inset:0 auto 0 0;width:5px;
- background:linear-gradient(180deg,#d8b45b,#8a3451);border-radius:0 8px 8px 0
+ content:"";position:absolute;inset:0 0 0 auto;width:5px;background:linear-gradient(180deg,#f1d58b,#c39a48)
 }
 #payroll>.panel:first-child h3,#staffAdjustments>.panel:first-child h3{
- color:#572036;font-size:22px;letter-spacing:-.5px;font-weight:950
+ color:#fff!important;font-size:23px!important;font-weight:950;letter-spacing:-.4px
 }
-#payroll>.panel:first-child p,#staffAdjustments>.panel:first-child p{color:#907d84;line-height:1.8}
+#payroll>.panel:first-child p,#staffAdjustments>.panel:first-child p{color:#f0dce3!important;line-height:1.9}
 #payroll>.panel:first-child .w-11,#staffAdjustments>.panel:first-child .w-11{
- width:48px;height:48px;border-radius:16px;background:#f4e6ec;color:#762b47;
- box-shadow:inset 0 0 0 1px #ead4dd
+ width:54px;height:54px;border-radius:17px;background:#ffffff18!important;color:#f3d58a!important;
+ box-shadow:inset 0 0 0 1px #ffffff30;font-size:23px
 }
-#payroll .field,#staffAdjustments .field{min-height:43px;border-radius:12px;border-color:#e7d8de;background:#fff}
-#payroll .btn,#staffAdjustments .btn{border-radius:11px;font-weight:850;transition:transform .16s,box-shadow .16s}
-#payroll .btn:hover,#staffAdjustments .btn:hover{transform:translateY(-1px);box-shadow:0 5px 12px #54223812}
-#payrollSummary{gap:12px}
+#payroll>.panel:first-child .field,#staffAdjustments>.panel:first-child .field{
+ min-width:145px;background:#fff!important;color:#4b1c30!important;border:1px solid #e8d5dc
+}
+#payroll>.panel:first-child .btn,#staffAdjustments>.panel:first-child .btn{
+ border:1px solid #e3c777;background:#e0c16d;color:#35101f;font-weight:900
+}
+#payrollSummary{display:grid;gap:14px;margin-bottom:0!important}
 #payrollSummary>*{
- position:relative;overflow:hidden;min-height:104px;padding:17px 18px!important;
+ position:relative;overflow:hidden;min-height:116px;padding:20px!important;
  border:1px solid #eadde2!important;border-radius:18px!important;
- background:linear-gradient(145deg,#fff,#fcf6f8)!important;
- box-shadow:0 6px 18px #54223809!important
+ background:linear-gradient(145deg,#fff 0%,#fbf3f6 100%)!important;
+ box-shadow:0 7px 20px #5422380c!important
 }
-#payrollSummary>*:before{
- content:"";position:absolute;inset:0 0 auto;height:3px;
- background:linear-gradient(90deg,#d8b45b,#8b3653)
+#payrollSummary>*:before,#staffAdjustments #staffAdjustmentSummary>.panel:before{
+ content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#d8b45b,#8b3653)
 }
-#payrollSummary>*:first-child:before{background:#8b3653}
-#payrollSummary>*:nth-child(2):before{background:#c69b42}
-#payrollSummary>*:nth-child(3):before{background:#4c9870}
-#payrollSummary>* b,#payrollSummary>* strong{color:#572036;font-size:21px;font-weight:950}
-#payroll>#payrollSummary+ .panel,#payroll>#payrollSummary~.panel{
- border:1px solid #eee2e6;border-radius:18px;box-shadow:0 5px 18px #54223808;background:#fff
+#payrollSummary>* b,#payrollSummary>* strong{display:block;color:#572036;font-size:23px;font-weight:950;margin-top:8px}
+#payroll> .panel:not(:first-child),#staffAdjustments #staffAdjustmentsPanel>.panel{
+ border:1px solid #eadfe4!important;border-radius:19px!important;background:#fff!important;
+ box-shadow:0 7px 22px #4214260a!important
 }
-#payroll .tablewrap,#staffAdjustments .tablewrap{
- border:1px solid #eadfe3;border-radius:16px;background:#fff;overflow:auto
-}
-#payroll table,#staffAdjustments table{
- width:100%;border-collapse:separate;border-spacing:0;min-width:760px
-}
+#payroll> .panel:not(:first-child){padding:20px!important}
+#payroll> .panel:not(:first-child)>div:first-child{padding-bottom:13px;border-bottom:1px solid #f0e5e9}
+#payroll .field,#staffAdjustments .field{min-height:44px;border-radius:12px;border-color:#e5d5dc;background:#fff}
+#payroll .btn,#staffAdjustments .btn{border-radius:12px;font-weight:850;transition:transform .18s,box-shadow .18s}
+#payroll .btn:hover,#staffAdjustments .btn:hover{transform:translateY(-2px);box-shadow:0 6px 14px #54223818}
+#payroll .tablewrap,#staffAdjustments .tablewrap{border:1px solid #eadfe4;border-radius:16px;background:#fff;overflow:auto}
+#payroll table,#staffAdjustments table{width:100%;border-collapse:separate;border-spacing:0;min-width:760px}
 #payroll thead th,#staffAdjustments thead th{
- position:sticky;top:0;z-index:2;padding:14px 13px;
- background:#f7eef2;color:#71334b;font-size:11px;font-weight:950;
- border-bottom:1px solid #ead9e0;white-space:nowrap
+ position:sticky;top:0;z-index:2;padding:15px 14px;background:#f6edf1;color:#71334b;
+ font-size:11px;font-weight:950;border-bottom:1px solid #ead9e0;white-space:nowrap
 }
-#payroll tbody td,#staffAdjustments tbody td{
- padding:13px;border-bottom:1px solid #f1e9ec;color:#493640;
- font-size:12px;vertical-align:middle
-}
+#payroll tbody td,#staffAdjustments tbody td{padding:13px 14px;border-bottom:1px solid #f1e9ec;color:#493640;font-size:12px;vertical-align:middle}
 #payroll tbody tr:nth-child(even),#staffAdjustments tbody tr:nth-child(even){background:#fdfafb}
 #payroll tbody tr:hover,#staffAdjustments tbody tr:hover{background:#fbf1f5}
-#payroll #payrollTable{padding:0}
+#payroll #payrollTable{padding:0!important}
 #payroll #payrollTable table{min-width:900px}
-#payroll #payrollTable .btn,#staffAdjustments .btn{white-space:nowrap}
-#payroll #payrollSelectionCount{color:#8a6a78;font-weight:750}
+#payroll #payrollSelectionCount{color:#8a6a78;font-weight:800}
 #staffAdjustments #staffAdjustmentsPanel{
- padding:18px!important;border:0!important;border-radius:0!important;
- background:transparent!important;box-shadow:none!important
+ padding:18px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important
 }
-#staffAdjustments #staffAdjustmentsPanel>div:first-child{
- padding:4px 2px 14px;border-bottom:1px solid #eee2e6
-}
-#staffAdjustments #staffAdjustmentSummary{gap:12px}
+#staffAdjustments #staffAdjustmentsPanel>div:first-child{padding:4px 2px 16px;border-bottom:1px solid #eee2e6}
+#staffAdjustments #staffAdjustmentSummary{display:grid;gap:13px}
 #staffAdjustments #staffAdjustmentSummary>.panel{
- position:relative;overflow:hidden;min-height:100px;padding:17px!important;
+ position:relative;overflow:hidden;min-height:108px;padding:19px!important;
  border:1px solid #eadde2!important;border-radius:17px!important;
- background:linear-gradient(145deg,#fff,#fcf6f8)!important;
- box-shadow:0 5px 17px #54223809!important
+ background:linear-gradient(145deg,#fff,#fbf4f7)!important;box-shadow:0 6px 18px #5422380b!important
 }
-#staffAdjustments #staffAdjustmentSummary>.panel:before{
- content:"";position:absolute;inset:0 0 auto;height:3px;
- background:linear-gradient(90deg,#d8b45b,#8b3653)
-}
-#staffAdjustments #staffAdjustmentSummary>.panel:nth-child(2):before{background:#c69b42}
-#staffAdjustments #staffAdjustmentSummary>.panel:nth-child(3):before{background:#4c9870}
-#staffAdjustments #staffAdjustmentSummary>.panel:nth-child(4):before{background:#9871a7}
-#staffAdjustments #staffAdjustmentSummary>.panel>div:last-child{
- color:#572036;font-size:21px;font-weight:950;margin-top:9px
-}
-#staffAdjustments #staffAdjustmentPanel h3,#staffAdjustments #staffAdjustmentsPanel h4{
- color:#572036;letter-spacing:-.2px
-}
-#staffAdjustments #staffAdjustmentsPanel>.panel{
- padding:17px!important;border:1px solid #eee2e6!important;
- border-radius:18px!important;background:#fff!important;
- box-shadow:0 5px 18px #54223808!important
-}
-#staffAdjustments #staffAdjustmentsPanel>.panel>div:first-child{
- padding-bottom:12px;border-bottom:1px solid #f0e6e9
-}
+#staffAdjustments #staffAdjustmentSummary>.panel>div:last-child{color:#572036;font-size:22px;font-weight:950;margin-top:10px}
+#staffAdjustments #staffAdjustmentsPanel h4{color:#572036;font-weight:900}
+#staffAdjustments #staffAdjustmentsPanel>.panel{padding:19px!important}
 #staffAdjustments #staffAdjustmentEmployeeSummary table{min-width:850px}
 #staffAdjustments #staffAdjustmentTable table{min-width:1000px}
 #staffAdjustments #staffAdjustmentTable td:last-child{white-space:nowrap}
 #staffAdjustments #staffAdjustmentTable .btn{padding:7px 10px!important;font-size:10px}
-#staffAdjustments #staffAdjustmentEmployeeSummary .btn{border:1px solid #ead9e0;background:#fbf5f7;color:#70243d}
 #staffAdjustments .muted{color:#907d84}
 @media(max-width:680px){
- #payroll,#staffAdjustments{gap:12px}
- #payroll>.panel:first-child,#staffAdjustments>.panel:first-child{padding:18px 16px;border-radius:17px}
- #payroll>.panel:first-child h3,#staffAdjustments>.panel:first-child h3{font-size:18px}
- #payrollSummary>* ,#staffAdjustments #staffAdjustmentSummary>.panel{min-height:88px;padding:13px!important}
+ #payroll,#staffAdjustments{gap:13px}
+ #payroll>.panel:first-child,#staffAdjustments>.panel:first-child{padding:19px 16px!important;border-radius:17px!important}
+ #payroll>.panel:first-child h3,#staffAdjustments>.panel:first-child h3{font-size:19px!important}
+ #payrollSummary>* ,#staffAdjustments #staffAdjustmentSummary>.panel{min-height:90px;padding:14px!important}
  #staffAdjustments #staffAdjustmentsPanel{padding:8px 0!important}
- #staffAdjustments #staffAdjustmentsPanel>.panel{padding:12px!important}
+ #staffAdjustments #staffAdjustmentsPanel>.panel{padding:13px!important}
  #payroll #payrollTable,#staffAdjustments .tablewrap{border-radius:13px}
 }
 
