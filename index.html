@@ -693,7 +693,7 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
 <div id="financeSummary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
 <div id="financeAccountBalances" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
 <div class="panel p-4 space-y-3"><div><h4 class="font-black text-lg">إيداع / تمويل من صاحب رأس المال</h4><p class="text-xs muted mt-1">سجّل كل مبلغ يودعه صاحب رأس المال، وسيُضاف إلى رصيده مع فصل مصدره عن إيراد المبيعات.</p></div><form id="capitalDepositForm" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 items-end"><label class="text-xs font-bold">تاريخ الإيداع<input class="field mt-1" name="date" type="date" required></label><label class="text-xs font-bold">مبلغ الإيداع (ر.س)<input class="field mt-1" name="amount" type="number" min="0.01" step="0.01" required></label><div class="text-xs font-bold">طريقة الإيداع<div class="field mt-1 flex items-center">نقدي — يُسجل دائمًا على حساب النقدي</div><input type="hidden" name="paymentMethod" value="نقدي"></div><label class="text-xs font-bold">البيان<input class="field mt-1" name="notes" maxlength="180" placeholder="رقم التحويل أو ملاحظة"></label><button class="btn primary" type="submit">＋ تسجيل الإيداع</button></form><div id="capitalDepositTable" class="tablewrap"></div></div>
-<div id="financeFundingBalances" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
+<div><div class="flex items-center justify-between gap-3 mb-3"><h4 class="font-black text-lg">حساب المصروفات والسلف حسب مصدر التمويل</h4><span class="text-xs muted">المشتريات معروضة بشكل مستقل</span></div><div id="financeOutflowBalances" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div></div><div><h4 class="font-black text-lg mb-3">صافي النقدية حسب مصدر التمويل</h4><div id="financeFundingBalances" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div></div>
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
  <div class="panel p-4"><div class="flex items-center justify-between gap-2"><h4 class="font-black">ملخص طرق الدفع</h4><span class="text-xs muted">حسب التصفية الحالية</span></div><div id="financeMethods" class="mt-3 space-y-2"></div></div>
  <div class="panel p-4"><div class="flex items-center justify-between gap-2"><h4 class="font-black">ملخص نوع الحركة</h4><span class="text-xs muted">صافي التدفق</span></div><div id="financeTypes" class="mt-3 space-y-3"></div></div>
@@ -1344,7 +1344,7 @@ function renderFinance(){
  const sum=list=>list.reduce((a,x)=>a+Number(x.amount||0),0);
  const sales=rows.filter(x=>x._financeType==='income'),purchases=rows.filter(x=>x._financeType==='purchase'),expenses=rows.filter(x=>x._financeType==='expense'),capital=rows.filter(x=>x._financeType==='capital');
  const salesTotal=sum(sales),purchaseTotal=sum(purchases),expenseTotal=sum(expenses),net=salesTotal-purchaseTotal-expenseTotal;
- // أرصدة الحسابات ومصادر التمويل تراكمية حتى تاريخ النهاية، بينما الملخص والسجل يظلان حسب فترة التصفية.
+ // الأرصدة ومصروفات كل مصدر تمويل تراكمية حتى تاريخ النهاية، بينما الملخص والسجل حسب فترة التصفية.
  const accountRows=all.filter(x=>String(x.date||'')<=to);
  const accountHtml=(methodName,title,icon)=>{
   const list=accountRows.filter(x=>x._financeMethod===methodName),incoming=sum(list.filter(x=>x._financeType==='income')),capitalIn=sum(list.filter(x=>x._financeType==='capital')),bought=sum(list.filter(x=>x._financeType==='purchase')),spent=sum(list.filter(x=>x._financeType==='expense')),balance=incoming+capitalIn-bought-spent;
@@ -1360,6 +1360,18 @@ function renderFinance(){
  if(fundingHost){
   const card=(title,income,out,balance,color,icon)=>'<div class="panel p-5"><div class="flex items-center justify-between"><div><div class="text-xs muted font-bold">مصدر التمويل</div><h4 class="text-lg font-black mt-1">'+icon+' '+title+'</h4></div><span class="text-xs font-bold '+color+'">الرصيد حتى '+to+'</span></div><div class="grid grid-cols-2 gap-3 mt-4"><div><div class="text-xs muted">إجمالي الداخل</div><b class="text-lg font-black text-emerald-600">'+money(income)+'</b></div><div><div class="text-xs muted">إجمالي المصروف</div><b class="text-lg font-black text-rose-600">'+money(out)+'</b></div></div><div class="finance-net mt-3"><span>المتبقي</span><b>'+money(balance)+'</b></div></div>';
   fundingHost.innerHTML=card('إيراد المبيعات',salesIn,salesOut,salesIn-salesOut,'text-emerald-600','🧾')+card('صاحب رأس المال',capitalIn,capitalOut,capitalIn-capitalOut,'text-sky-600','🏦');
+ }
+ const outflowHost=document.getElementById('financeOutflowBalances');
+ if(outflowHost){
+  const outflowCard=source=>{
+   const sourceRows=accountRows.filter(x=>x.fundingSource===source&&x._financeType!=='income'&&x._financeType!=='capital');
+   const purchasesOut=sum(sourceRows.filter(x=>x._financeType==='purchase'));
+   const expensesAndAdvances=sum(sourceRows.filter(x=>x._financeType==='expense'));
+   const totalOut=purchasesOut+expensesAndAdvances;
+   const line=(label,value,color)=>'<div class="flex items-center justify-between gap-3 py-2 border-b border-black/5 dark:border-white/10"><span class="text-sm muted">'+label+'</span><b class="font-black '+color+'">'+money(value)+'</b></div>';
+   return '<div class="panel p-5"><div class="flex items-center justify-between gap-3 mb-3"><div><div class="text-xs muted font-bold">مصدر التمويل</div><h4 class="text-lg font-black mt-1">'+(source==='إيراد المبيعات'?'🧾 إيرادات المبيعات':'🏦 صاحب رأس المال')+'</h4></div><span class="text-xs muted">'+sourceRows.length+' حركة</span></div>'+line('المصروفات والسلف',expensesAndAdvances,'text-rose-600')+line('المشتريات',purchasesOut,'text-amber-600')+'<div class="finance-net"><span>إجمالي الخارج</span><b>'+money(totalOut)+'</b></div></div>';
+  };
+  outflowHost.innerHTML=outflowCard('إيراد المبيعات')+outflowCard('صاحب رأس المال');
  }
  const depositHost=document.getElementById('capitalDepositTable');
  if(depositHost){
