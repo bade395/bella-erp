@@ -1399,7 +1399,46 @@ function renderFinance(){
 }
 function resetFinanceFilters(){const t=new Date().toISOString().slice(0,10);document.getElementById('financeFrom').value=t.slice(0,8)+'01';document.getElementById('financeTo').value=t;document.getElementById('financeType').value='all';document.getElementById('financeMethod').value='all';renderFinance();}
 function editCapitalDeposit(id){ensureOpsData();const item=data.capitalDeposits.find(x=>String(x.id)===String(id));if(!item)return;const form=document.getElementById("capitalDepositForm");form.elements.id.value=item.id;form.elements.date.value=item.date||opsToday();form.elements.amount.value=Number(item.amount||0);form.elements.notes.value=item.notes||"";form.querySelector("button[type=submit]").textContent="حفظ التعديلات";form.scrollIntoView({behavior:"smooth",block:"center"});}
-function deleteCapitalDeposit(id){ensureOpsData();const item=data.capitalDeposits.find(x=>String(x.id)===String(id));if(!item)return;if(!confirm("حذف إيداع رأس المال هذا؟ سيتم تحديث الرصيد بعد الحذف."))return;data.capitalDeposits=data.capitalDeposits.filter(x=>String(x.id)!==String(id));save();renderFinance();toast("تم حذف الإيداع وتحديث رصيد رأس المال");}
+async function deleteCapitalDeposit(id){
+ ensureOpsData();
+ const item=data.capitalDeposits.find(x=>String(x.id)===String(id));
+ if(!item)return;
+ if(!confirm("حذف إيداع رأس المال هذا؟ سيتم تحديث الرصيد بعد الحذف."))return;
+ const previous=data.capitalDeposits.slice();
+ data.capitalDeposits=data.capitalDeposits.filter(x=>String(x.id)!==String(id));
+ localStorage.setItem(KEY,JSON.stringify(data));
+ renderFinance();render();
+ if(!cloudReady){toast("تم الحذف من هذا الجهاز؛ لم يتم تأكيد الحفظ السحابي لأن الاتصال غير جاهز");return;}
+ clearTimeout(saveTimer);saveTimer=null;cloudDirty=true;
+ setCloudStatus("جارٍ حفظ حذف الإيداع سحابيًا...");
+ const snapshot=JSON.stringify(data);
+ let persisted=false;
+ saveChain=saveChain.then(async()=>{
+  const response=await cloudFetch("/api/data",{method:"PUT",headers:{"Content-Type":"application/json"},body:snapshot},25000);
+  if(!response.ok)throw new Error("Cloud delete save failed");
+  const result=await response.json();
+  cloudVersion=Number(result.version)||cloudVersion;
+  persisted=true;
+ }).catch(()=>{});
+ await saveChain;
+ if(persisted){
+  try{
+   const verify=await cloudFetch("/api/data",{cache:"no-store",credentials:"same-origin"},20000);
+   if(!verify.ok)throw new Error("Verification failed");
+   const result=await verify.json();
+   const stillExists=(result.data?.capitalDeposits||[]).some(x=>String(x.id)===String(id));
+   if(!stillExists){
+    cloudDirty=false;setCloudStatus("✓ تم حذف الإيداع وحفظ الحذف سحابيًا");
+    toast("تم حذف الإيداع نهائيًا وتحديث رصيد رأس المال");return;
+   }
+  }catch{}
+ }
+ data.capitalDeposits=previous;
+ localStorage.setItem(KEY,JSON.stringify(data));
+ renderFinance();render();
+ cloudDirty=false;setCloudStatus("تعذر تأكيد حذف الإيداع سحابيًا",false);
+ toast("لم يثبت الحذف في قاعدة البيانات؛ أعد المحاولة بعد التأكد من الاتصال");
+}
 document.getElementById("capitalDepositForm").addEventListener("submit",e=>{e.preventDefault();ensureOpsData();const form=e.currentTarget,fd=new FormData(form),id=String(fd.get("id")||""),amount=Number(fd.get("amount")),date=String(fd.get("date")||"");if(!(amount>0)||!Number.isFinite(amount)||!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast("أدخل تاريخًا ومبلغًا صحيحًا للإيداع");return;}const values={date,amount,paymentMethod:"نقدي",notes:String(fd.get("notes")||"").trim()};const existing=id?data.capitalDeposits.find(x=>String(x.id)===id):null;if(existing){Object.assign(existing,values,{updatedAt:new Date().toISOString()});toast("تم تحديث إيداع صاحب رأس المال");}else{data.capitalDeposits.push({id:crypto.randomUUID(),...values,createdAt:new Date().toISOString()});toast("تم تسجيل إيداع صاحب رأس المال وتحديث رصيده");}save();form.reset();form.elements.id.value="";form.elements.date.value=opsToday();form.querySelector("button[type=submit]").textContent="＋ تسجيل الإيداع";renderFinance();});
 
 function printFinanceReport(){
@@ -1537,7 +1576,7 @@ function editSupplier(id){const x=data.suppliers.find(v=>v.id===id);if(!x)return
 document.getElementById('purchaseForm').addEventListener('submit',e=>{
  e.preventDefault();ensureOpsData();const x=Object.fromEntries(new FormData(e.target));const supplier=data.suppliers.find(v=>v.id===x.supplierId);
  if(!supplier){toast('أضف المورد أولاً ثم أنشئ طلب الشراء');return;}
- const existing=data.purchases.find(v=>v.id===x.id);x.fundingSource=x.fundingSource||'غير محدد';x.quantity=Number(x.quantity);x.unitCost=Number(x.unitCost);x.discount=Number(x.discount||0);x.taxRate=15;x.subtotal=x.quantity*x.unitCost;if(x.discount<0||x.discount>x.subtotal){toast('قيمة الخصم يجب أن تكون بين صفر وإجمالي المنتجات');return;}x.netSubtotal=x.subtotal-x.discount;x.vatAmount=x.netSubtotal*.15;x.total=x.netSubtotal+x.vatAmount;if(existing){const received=Number(existing.receivedQty||0);if(received>0&&(x.itemName!==existing.itemName||x.supplierId!==existing.supplierId||x.unit!==existing.unit||Number(x.unitCost)!==Number(existing.unitCost)||Number(x.discount||0)!==Number(existing.discount||0))){toast('بعد الاستلام يمكن تعديل بيانات الموعد والملاحظات والكمية المطلوبة فقط؛ لا يمكن تغيير المورد أو الصنف أو الوحدة أو السعر');return;}if(x.quantity<received){toast('الكمية المطلوبة لا يمكن أن تقل عن الكمية المستلمة بالفعل');return;}Object.assign(existing,x,{id:existing.id,orderNo:existing.orderNo,receivedQty:received,status:existing.status||'طلب شراء'});(data.transactions||[]).filter(t=>String(t.purchaseId||'')===String(existing.id)).forEach(t=>{t.fundingSource=existing.fundingSource||'غير محدد';});}else{x.id=crypto.randomUUID();x.orderNo='PO-'+Date.now().toString().slice(-8);x.receivedQty=0;x.status='طلب شراء';data.purchases.push(x);}save();e.target.reset();e.target.elements.id.value='';e.target.elements.date.value=opsToday();document.getElementById('purchaseModal').querySelector('h3').textContent='طلب شراء جديد';updatePurchaseTotals();closeModal('purchaseModal');renderPurchases();toast(existing?'تم تحديث طلب الشراء':'تم إنشاء طلب الشراء');
+ const existing=data.purchases.find(v=>String(v.id)===String(x.id));x.fundingSource=String(x.fundingSource||'غير محدد').trim();x.quantity=Number(x.quantity);x.unitCost=Number(x.unitCost);x.discount=Number(x.discount||0);x.taxRate=15;x.subtotal=x.quantity*x.unitCost;if(x.discount<0||x.discount>x.subtotal){toast('قيمة الخصم يجب أن تكون بين صفر وإجمالي المنتجات');return;}x.netSubtotal=x.subtotal-x.discount;x.vatAmount=x.netSubtotal*.15;x.total=x.netSubtotal+x.vatAmount;if(existing){const received=Number(existing.receivedQty||0);if(received>0&&(x.itemName!==existing.itemName||x.supplierId!==existing.supplierId||x.unit!==existing.unit||Number(x.unitCost)!==Number(existing.unitCost)||Number(x.discount||0)!==Number(existing.discount||0))){toast('بعد الاستلام يمكن تعديل بيانات الموعد والملاحظات والكمية المطلوبة فقط؛ لا يمكن تغيير المورد أو الصنف أو الوحدة أو السعر');return;}if(x.quantity<received){toast('الكمية المطلوبة لا يمكن أن تقل عن الكمية المستلمة بالفعل');return;}Object.assign(existing,x,{id:existing.id,orderNo:existing.orderNo,receivedQty:received,status:existing.status||'طلب شراء'});if(!Array.isArray(data.transactions))data.transactions=[];data.transactions.forEach(t=>{if(String(t.purchaseId||'')===String(existing.id))t.fundingSource=existing.fundingSource;});}else{x.id=crypto.randomUUID();x.orderNo='PO-'+Date.now().toString().slice(-8);x.receivedQty=0;x.status='طلب شراء';data.purchases.push(x);}save();e.target.reset();e.target.elements.id.value='';e.target.elements.date.value=opsToday();document.getElementById('purchaseModal').querySelector('h3').textContent='طلب شراء جديد';updatePurchaseTotals();closeModal('purchaseModal');renderPurchases();toast(existing?'تم تحديث طلب الشراء':'تم إنشاء طلب الشراء');
 });
 document.getElementById('recipeForm').addEventListener('submit',e=>{
  e.preventDefault();ensureOpsData();ensureRecipeData();const menuItemId=e.target.elements.menuItemId.value;
