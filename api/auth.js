@@ -1,4 +1,5 @@
 const { safeEqual, createSession, verifySession, sessionCookie } = require("../lib/auth");
+const { getPool } = require("../lib/db");
 
 const attempts = new Map();
 module.exports = async function handler(req, res) {
@@ -6,7 +7,14 @@ module.exports = async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   if (req.method === "GET") {
     const configured = Boolean(process.env.BELLA_ADMIN_PASSWORD && process.env.BELLA_SESSION_SECRET && process.env.DATABASE_URL);
-    return res.status(200).json({ authenticated: configured && verifySession(req), configured });
+    if (!configured) return res.status(200).json({ authenticated: false, configured: false, databaseConnected: false });
+    try {
+      await getPool().query("SELECT 1");
+      return res.status(200).json({ authenticated: verifySession(req), configured: true, databaseConnected: true });
+    } catch (error) {
+      console.error("Bella Neon connection check failed:", error);
+      return res.status(503).json({ authenticated: false, configured: true, databaseConnected: false, error: "تعذر الاتصال بقاعدة Neon. راجع اتصال قاعدة البيانات وإعداد DATABASE_URL." });
+    }
   }
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
