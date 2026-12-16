@@ -1131,14 +1131,22 @@ function printEmployeePayroll(id){
  let modal=document.getElementById('employeePayrollMonthModal');
  if(!modal){
   modal=document.createElement('div');modal.id='employeePayrollMonthModal';modal.className='fixed inset-0 z-[90] hidden items-center justify-center bg-black/50 p-4';
-  modal.innerHTML='<div class="panel w-full max-w-md p-5 space-y-4"><div><h3 class="text-lg font-black">اختيار شهر مسير الموظف</h3><p class="muted text-sm mt-1" id="employeePayrollMonthEmployee"></p></div><label class="block text-sm font-bold">شهر المسير<input id="employeePayrollMonthValue" class="field mt-2" type="month" required></label><div class="flex gap-2 justify-end"><button type="button" class="btn soft" id="employeePayrollMonthCancel">إلغاء</button><button type="button" class="btn primary" id="employeePayrollMonthPrint">عرض وطباعة المسير</button></div></div>';
+  modal.innerHTML='<div class="panel w-full max-w-md p-5 space-y-4"><div><h3 class="text-lg font-black">اختيار شهر مسير الموظف</h3><p class="muted text-sm mt-1" id="employeePayrollMonthEmployee"></p></div><label class="block text-sm font-bold">شهر المسير<select id="employeePayrollMonthValue" class="field mt-2" required></select></label><div class="flex gap-2 justify-end"><button type="button" class="btn soft" id="employeePayrollMonthCancel">إلغاء</button><button type="button" class="btn primary" id="employeePayrollMonthPrint">عرض وطباعة المسير</button></div></div>';
   document.body.appendChild(modal);
  }
- const input=modal.querySelector('#employeePayrollMonthValue');input.value=defaultMonth;
+ const input=modal.querySelector('#employeePayrollMonthValue');
+ const monthSet=new Set(),now=new Date(),currentKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+ const dates=Object.keys(data.attendance||{}).filter(k=>/^\\d{4}-\\d{2}-\\d{2}$/.test(k)).sort();
+ const earliest=[x.startDate||x.hireDate,dates[0],defaultMonth].filter(Boolean).sort()[0]||currentKey;
+ const firstDate=new Date(Number(earliest.slice(0,4)),Number(earliest.slice(5,7))-1,1);
+ for(let d=new Date(firstDate);d<=new Date(now.getFullYear(),now.getMonth(),1);d.setMonth(d.getMonth()+1))monthSet.add(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));
+ dates.forEach(k=>monthSet.add(k.slice(0,7)));monthSet.add(defaultMonth);monthSet.add(currentKey);
+ input.innerHTML=[...monthSet].sort().reverse().map(m=>{const [y,mo]=m.split('-').map(Number);const label=new Date(y,mo-1,1).toLocaleDateString('ar-SA',{month:'long',year:'numeric'});return '<option value="'+m+'">'+esc(label)+'</option>';}).join('');
+ input.value=monthSet.has(defaultMonth)?defaultMonth:currentKey;
  modal.querySelector('#employeePayrollMonthEmployee').textContent='الموظف: '+x.name+' — اختر الشهر المطلوب بشكل مستقل عن باقي الموظفين.';
  modal.classList.remove('hidden');modal.classList.add('flex');
  modal.querySelector('#employeePayrollMonthCancel').onclick=()=>{modal.classList.add('hidden');modal.classList.remove('flex');};
- modal.querySelector('#employeePayrollMonthPrint').onclick=()=>{const month=input.value;if(!/^\\d{4}-\\d{2}$/.test(month)){toast('اختر شهر المسير أولاً');return;}modal.classList.add('hidden');modal.classList.remove('flex');printDetailedEmployeePayroll(x,month);};
+ modal.querySelector('#employeePayrollMonthPrint').onclick=()=>{const month=input.value;if(!month){toast('اختر شهر المسير أولاً');return;}modal.classList.add('hidden');modal.classList.remove('flex');printDetailedEmployeePayroll(x,month);};
 }
 function printDetailedEmployeePayroll(x,month){
  const p=monthParts(month),r=payrollForEmployee(x,month),startValue=x.startDate||x.hireDate||month+'-01',todayKey=new Date().toISOString().slice(0,10),adjustmentData=typeof getStaffAdjustmentReportData==='function'?getStaffAdjustmentReportData(x.id,month):{records:[],items:[],total:0},adjustments=adjustmentData.records,periodItems=adjustmentData.items,periodExtra=adjustmentData.total,baseFixed=Number(x.fixedDeduction||0),dailyRows=[];
