@@ -692,7 +692,7 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
 </div>
 <div id="financeSummary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
 <div id="financeAccountBalances" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
-<div class="panel p-4 space-y-3"><div><h4 class="font-black text-lg">إيداع / تمويل من صاحب رأس المال</h4><p class="text-xs muted mt-1">سجّل كل مبلغ يودعه صاحب رأس المال، وسيُضاف إلى رصيده مع فصل مصدره عن إيراد المبيعات.</p></div><form id="capitalDepositForm" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 items-end"><label class="text-xs font-bold">تاريخ الإيداع<input class="field mt-1" name="date" type="date" required></label><label class="text-xs font-bold">مبلغ الإيداع (ر.س)<input class="field mt-1" name="amount" type="number" min="0.01" step="0.01" required></label><label class="text-xs font-bold">طريقة الإيداع<select class="field mt-1" name="paymentMethod"><option value="نقدي">نقدي</option><option value="مدى">مدى</option><option value="تحويل بنكي">تحويل بنكي</option><option value="بطاقة ائتمانية">بطاقة ائتمانية</option></select></label><label class="text-xs font-bold">البيان<input class="field mt-1" name="notes" maxlength="180" placeholder="رقم التحويل أو ملاحظة"></label><button class="btn primary" type="submit">＋ تسجيل الإيداع</button></form><div id="capitalDepositTable" class="tablewrap"></div></div>
+<div class="panel p-4 space-y-3"><div><h4 class="font-black text-lg">إيداع / تمويل من صاحب رأس المال</h4><p class="text-xs muted mt-1">سجّل كل مبلغ يودعه صاحب رأس المال، وسيُضاف إلى رصيده مع فصل مصدره عن إيراد المبيعات.</p></div><form id="capitalDepositForm" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 items-end"><label class="text-xs font-bold">تاريخ الإيداع<input class="field mt-1" name="date" type="date" required></label><label class="text-xs font-bold">مبلغ الإيداع (ر.س)<input class="field mt-1" name="amount" type="number" min="0.01" step="0.01" required></label><div class="text-xs font-bold">طريقة الإيداع<div class="field mt-1 flex items-center">نقدي — يُسجل دائمًا على حساب النقدي</div><input type="hidden" name="paymentMethod" value="نقدي"></div><label class="text-xs font-bold">البيان<input class="field mt-1" name="notes" maxlength="180" placeholder="رقم التحويل أو ملاحظة"></label><button class="btn primary" type="submit">＋ تسجيل الإيداع</button></form><div id="capitalDepositTable" class="tablewrap"></div></div>
 <div id="financeFundingBalances" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
  <div class="panel p-4"><div class="flex items-center justify-between gap-2"><h4 class="font-black">ملخص طرق الدفع</h4><span class="text-xs muted">حسب التصفية الحالية</span></div><div id="financeMethods" class="mt-3 space-y-2"></div></div>
@@ -1329,7 +1329,7 @@ function financeClass(tx){
  if(tx.type==='capital_deposit')return'capital';
  return tx.purchaseId||tx.category==='مشتريات مخزون'?'purchase':'expense';
 }
-function financeMethod(tx){return String(tx.paymentMethod||'غير محدد').trim()||'غير محدد';}
+function financeMethod(tx){if(tx.fundingSource==='صاحب رأس المال'||tx.type==='capital_deposit')return'نقدي';return String(tx.paymentMethod||'غير محدد').trim()||'غير محدد';}
 function renderFinance(){
  ensureOpsData();
  const today=new Date().toISOString().slice(0,10),monthStart=today.slice(0,8)+'01';
@@ -1337,7 +1337,7 @@ function renderFinance(){
  if(!fromEl.value)fromEl.value=monthStart;if(!toEl.value)toEl.value=today;
  const from=fromEl.value||'0000-00-00',to=toEl.value||'9999-99-99';
  const type=document.getElementById('financeType').value||'all',method=document.getElementById('financeMethod').value||'all';
- const deposits=(data.capitalDeposits||[]).map(x=>({...x,type:'capital_deposit',category:'تمويل رأس مال',desc:x.notes||'إيداع من صاحب رأس المال',fundingSource:'صاحب رأس المال'}));
+ const deposits=(data.capitalDeposits||[]).map(x=>({...x,type:'capital_deposit',category:'تمويل رأس مال',desc:x.notes||'إيداع من صاحب رأس المال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي'}));
  const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance').map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',desc:'صرف سلفة للموظف '+((data.staff||[]).find(e=>String(e.id)===String(x.employeeId))?.name||'موظف'),fundingSource:x.fundingSource||'غير محدد',paymentMethod:'غير محدد',_staffAdvance:true}));
  const all=(data.transactions||[]).filter(x=>['income','expense'].includes(x.type)).concat(deposits,advances).map(x=>({...x,fundingSource:x.type==='income'?'إيراد المبيعات':(x.fundingSource||'غير محدد'),_financeType:financeClass(x),_financeMethod:financeMethod(x)}));
  const rows=all.filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to&&(type==='all'||x._financeType===type)&&(method==='all'||x._financeMethod===method)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
@@ -1382,7 +1382,7 @@ function renderFinance(){
 }
 function resetFinanceFilters(){const t=new Date().toISOString().slice(0,10);document.getElementById('financeFrom').value=t.slice(0,8)+'01';document.getElementById('financeTo').value=t;document.getElementById('financeType').value='all';document.getElementById('financeMethod').value='all';renderFinance();}
 function deleteCapitalDeposit(id){ensureOpsData();const index=data.capitalDeposits.findIndex(x=>String(x.id)===String(id));if(index<0)return;if(!confirm('حذف إيداع رأس المال هذا؟ سيتم تحديث الرصيد بعد الحذف.'))return;data.capitalDeposits.splice(index,1);save();renderFinance();toast('تم حذف الإيداع وتحديث رصيد رأس المال');}
-document.getElementById('capitalDepositForm').addEventListener('submit',e=>{e.preventDefault();ensureOpsData();const fd=new FormData(e.currentTarget),amount=Number(fd.get('amount')),date=String(fd.get('date')||'');if(!(amount>0)||!Number.isFinite(amount)||!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast('أدخل تاريخًا ومبلغًا صحيحين للإيداع');return;}data.capitalDeposits.push({id:crypto.randomUUID(),date,amount,paymentMethod:String(fd.get('paymentMethod')||'نقدي'),notes:String(fd.get('notes')||'').trim(),createdAt:new Date().toISOString()});save();e.currentTarget.reset();e.currentTarget.elements.date.value=opsToday();renderFinance();toast('تم تسجيل إيداع صاحب رأس المال وتحديث رصيده');});
+document.getElementById('capitalDepositForm').addEventListener('submit',e=>{e.preventDefault();ensureOpsData();const fd=new FormData(e.currentTarget),amount=Number(fd.get('amount')),date=String(fd.get('date')||'');if(!(amount>0)||!Number.isFinite(amount)||!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast('أدخل تاريخًا ومبلغًا صحيحين للإيداع');return;}data.capitalDeposits.push({id:crypto.randomUUID(),date,amount,paymentMethod:'نقدي',notes:String(fd.get('notes')||'').trim(),createdAt:new Date().toISOString()});save();e.currentTarget.reset();e.currentTarget.elements.date.value=opsToday();renderFinance();toast('تم تسجيل إيداع صاحب رأس المال وتحديث رصيده');});
 document.getElementById('capitalDepositForm').elements.date.value=opsToday();
 function printFinanceReport(){
  renderFinance();
