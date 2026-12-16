@@ -12,12 +12,36 @@ module.exports = async function handler(req, res) {
     if (req.method === "DELETE") {
       const depositId = String(req.query?.depositId || "").trim();
       if (!depositId) return res.status(400).json({ error: "Missing depositId" });
-      const result = await db.query(
-        "UPDATE bella_app_state SET payload = jsonb_set(payload, '{capitalDeposits}', COALESCE((SELECT jsonb_agg(entry) FROM jsonb_array_elements(COALESCE(payload->'capitalDeposits', '[]'::jsonb)) AS items(entry) WHERE entry->>'id' <> $1), '[]'::jsonb), true), version = version + 1, updated_at = now() WHERE id = $2 AND EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(payload->'capitalDeposits', '[]'::jsonb)) AS items(entry) WHERE entry->>'id' = $1) RETURNING version, updated_at",
-        [depositId, "main"]
-      );
-      if (!result.rowCount) return res.status(404).json({ error: "Deposit not found" });
-      return res.status(200).json({ ok: true, deletedId: depositId, version: Number(result.rows[0].version) });
+      // Lock the single application-state row, filter deposits in JavaScript, then commit atomically.
+      // This avoids fragile JSONB array SQL and prevents concurrent writes from partially applying a deletion.
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        const current = await client.query("SELECT payload FROM bella_app_state WHERE id = $1 FOR UPDATE", ["main"]);
+        if (!current.rowCount) {
+          await client.query("ROLLBACK");
+          return res.status(404).json({ error: "Deposit not found" });
+        }
+        const payload = current.rows[0].payload || {};
+        const deposits = Array.isArray(payload.capitalDeposits) ? payload.capitalDeposits : [];
+        const remaining = deposits.filter(entry => String(entry?.id ?? "") !== depositId);
+        if (remaining.length === deposits.length) {
+          await client.query("ROLLBACK");
+          return res.status(404).json({ error: "Deposit not found" });
+        }
+        const nextPayload = { ...payload, capitalDeposits: remaining };
+        const updated = await client.query(
+          "UPDATE bella_app_state SET payload = $1::jsonb, version = version + 1, updated_at = now() WHERE id = $2 RETURNING version",
+          [JSON.stringify(nextPayload), "main"]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json({ ok: true, deletedId: depositId, version: Number(updated.rows[0].version) });
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
     }
     if (req.method === "GET") {
       const result = await db.query("SELECT payload, version, updated_at FROM bella_app_state WHERE id = $1", ["main"]);
