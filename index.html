@@ -239,7 +239,7 @@
 
 
 /* Dedicated finance UI: these rules are intentionally limited to the two requested pages */
-#payroll,#staffAdjustments{display:flex;flex-direction:column;gap:18px}
+.page#payroll:not(.hiddenpage),.page#staffAdjustments:not(.hiddenpage){display:flex;flex-direction:column;gap:18px}
 #payroll>.panel:first-child,#staffAdjustments>.panel:first-child{
  position:relative;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
  overflow:hidden;padding:25px 28px!important;border:1px solid #5b2639!important;border-radius:22px!important;
