@@ -1406,18 +1406,26 @@ async function deleteCapitalDeposit(id){
  if(!item)return;
  if(!confirm("حذف إيداع رأس المال هذا؟ سيتم تحديث الرصيد بعد الحذف."))return;
  if(!cloudReady){toast("لا يمكن حذف الإيداع الآن: الاتصال السحابي غير جاهز. لم يتم تغيير أي بيانات.");return;}
- setCloudStatus("جارٍ حذف الإيداع مباشرة من قاعدة البيانات...");
+ setCloudStatus("جارٍ تجهيز الحذف ومزامنة آخر التعديلات...");
  try{
-  const response=await cloudFetch("/api/data?depositId="+encodeURIComponent(key),{method:"DELETE",cache:"no-store",credentials:"same-origin"},25000);
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(result.error||"تعذر حذف الإيداع");
-  data.capitalDeposits=(data.capitalDeposits||[]).filter(x=>String(x.id)!==key);
-  localStorage.setItem(KEY,JSON.stringify(data));
-  cloudVersion=Number(result.version)||cloudVersion;
-  cloudDirty=false;
-  renderFinance();render();
-  setCloudStatus("✓ تم حذف الإيداع من قاعدة البيانات");
-  toast("تم حذف الإيداع وتحديث رصيد رأس المال");
+  // Prevent a queued autosave containing this deposit from running after DELETE and restoring it.
+  clearTimeout(saveTimer);
+  saveTimer=null;
+  await saveChain;
+  const deletion=saveChain.then(async()=>{
+   const response=await cloudFetch("/api/data?depositId="+encodeURIComponent(key),{method:"DELETE",cache:"no-store",credentials:"same-origin"},25000);
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||"تعذر حذف الإيداع");
+   data.capitalDeposits=(data.capitalDeposits||[]).filter(x=>String(x.id)!==key);
+   localStorage.setItem(KEY,JSON.stringify(data));
+   cloudVersion=Number(result.version)||cloudVersion;
+   cloudDirty=false;
+   renderFinance();render();
+   setCloudStatus("✓ تم حذف الإيداع من قاعدة البيانات");
+   toast("تم حذف الإيداع وتحديث رصيد رأس المال");
+  });
+  saveChain=deletion.catch(error=>{throw error;});
+  await deletion;
  }catch(error){
   setCloudStatus("تعذر حذف الإيداع من قاعدة البيانات",false);
   toast("فشل الحذف: "+(error.message||"خطأ في الاتصال")+". لم يتم حذف السجل.");
