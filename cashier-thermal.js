@@ -6,7 +6,7 @@
   const $ = id => document.getElementById(id);
   const logoUrl = 'https://www.bella-roses.com/assets/bella-roses-logo-transparent.png';
   const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const money = value => new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0) + ' ⃁';
+  const money = value => new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0) + ' <span class="bella-riyal-symbol"><img src="https://www.sama.gov.sa/ar-sa/Currency/Documents/Saudi_Riyal_Symbol-2.svg" alt="⃁" style="width:1em;height:1em;object-fit:contain;vertical-align:-.14em"></span>';
   function localDateTime(value) {
     const d = value ? new Date(value) : new Date();
     if (Number.isNaN(d.getTime())) return '—';
