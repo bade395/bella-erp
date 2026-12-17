@@ -22,12 +22,14 @@ module.exports = async function handler(req, res) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00Z"))) {
     return res.status(400).json({ error: "تاريخ البيع غير صحيح." });
   }
-  if (!allowedPayments.has(String(body.paymentMethod || ""))) return res.status(400).json({ error: "طريقة الدفع غير صحيحة." });
+  const status = String(body.status || "completed");
+  const paymentMethod = String(body.paymentMethod || "");
+  if (!allowedPayments.has(paymentMethod) && !(status === "open" && paymentMethod === "بانتظار الكاشير")) {
+    return res.status(400).json({ error: "اختر طريقة دفع صحيحة قبل إكمال الفاتورة." });
+  }
   if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 30) {
     return res.status(400).json({ error: "أضف صنفاً واحداً على الأقل، وبحد أقصى 30 صنفاً." });
   }
-
-  const status = String(body.status || "completed");
   const ownerKey = String(body.ownerKey || "");
   if (!["open", "completed"].includes(status)) return res.status(400).json({ error: "حالة الفاتورة غير صحيحة." });
   if ((status === "open" || body.draftId) && !/^[0-9a-f-]{36}$/i.test(ownerKey)) return res.status(400).json({ error: "تعذر التحقق من سجل الكاشير." });
