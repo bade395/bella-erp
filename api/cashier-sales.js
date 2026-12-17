@@ -44,15 +44,20 @@ module.exports = async function handler(req, res) {
     const payload = state.rows[0].payload || {};
     const menu = Array.isArray(payload.menuItems) ? payload.menuItems : [];
     let linkedDraft = null;
-    if (status === "completed" && body.draftId) {
-      const linkedResult = await client.query("SELECT payload FROM bella_cashier_open_invoices WHERE id = $1 FOR UPDATE", [String(body.draftId)]);
+    if (body.draftId) {
+      const linkedResult = await client.query(
+        "SELECT payload FROM bella_cashier_open_invoices WHERE id = $1 AND owner_key = $2 AND payload->>'status' = 'open' FOR UPDATE",
+        [String(body.draftId), ownerKey]
+      );
       linkedDraft = linkedResult.rows[0]?.payload || null;
-      if (!linkedDraft) { await client.query("ROLLBACK"); return res.status(404).json({ error: "الفاتورة المفتوحة غير موجودة في سجل هذا الكاشير." }); }
-      body.items = linkedDraft.items;
-      body.date = linkedDraft.date;
-      body.paymentMethod = linkedDraft.paymentMethod;
-      body.tableNumber = linkedDraft.tableNumber;
-      body.desc = linkedDraft.desc;
+      if (!linkedDraft) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: "الطلب المفتوح غير موجود أو لم يعد متاحًا للتعديل." });
+      }
+      // Keep the original table and description, but use the items and payment method
+      // currently submitted by the cashier. Never replace cashier additions with stale QR items.
+      body.tableNumber = linkedDraft.tableNumber || body.tableNumber;
+      body.desc = body.desc || linkedDraft.desc;
     }
     const items = [];
     for (const submitted of body.items) {
@@ -88,17 +93,31 @@ module.exports = async function handler(req, res) {
       category: items.length === 1 ? items[0].itemName : "فاتورة متعددة الأصناف",
       itemName: items.length === 1 ? items[0].itemName : "عدة أصناف",
       menuCategory: items.length === 1 ? items[0].category : "متعدد",
-      items, amount, invoiceNo, stockConsumption: {}
+      items, amount, invoiceNo, stockConsumption: {},
+      ...(linkedDraft?.source ? { source: linkedDraft.source } : {}),
+      ...(linkedDraft?.tableId ? { tableId: linkedDraft.tableId } : {})
     };
 
     if (status === "open") {
       const draftId = body.draftId ? String(body.draftId) : id;
-      const existing = await client.query("SELECT invoice_no FROM bella_cashier_open_invoices WHERE id = $1 FOR UPDATE", [draftId]);
-      const draftInvoiceNo = existing.rows[0]?.invoice_no || invoiceNo;
-      const priorPayload = existing.rows[0] ? (await client.query("SELECT payload FROM bella_cashier_open_invoices WHERE id = $1", [draftId])).rows[0]?.payload : null;
+      const existing = body.draftId
+        ? await client.query("SELECT invoice_no, payload FROM bella_cashier_open_invoices WHERE id = $1 AND owner_key = $2 AND payload->>'status' = 'open' FOR UPDATE", [draftId, ownerKey])
+        : { rows: [] };
+      if (body.draftId && !existing.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: "الطلب المفتوح غير موجود أو لم يعد متاحًا للحفظ." });
+      }
+      const priorPayload = existing.rows[0]?.payload || linkedDraft || null;
+      const draftInvoiceNo = existing.rows[0]?.invoice_no || priorPayload?.invoiceNo || invoiceNo;
       const createdAt = priorPayload?.createdAt || new Date().toISOString();
-      const draft = { id: draftId, status: "open", invoiceNo: draftInvoiceNo, date, createdAt, paymentMethod: String(body.paymentMethod), tableNumber: sale.tableNumber, desc: sale.desc, items, amount, updatedAt: new Date().toISOString() };
-      await client.query("INSERT INTO bella_cashier_open_invoices (id, owner_key, invoice_no, payload, updated_at) VALUES ($1, $2, $3, $4::jsonb, now()) ON CONFLICT (id) DO UPDATE SET owner_key = EXCLUDED.owner_key, payload = EXCLUDED.payload, invoice_no = EXCLUDED.invoice_no, updated_at = now()", [draftId, ownerKey, draftInvoiceNo, JSON.stringify(draft)]);
+      const draft = {
+        ...(priorPayload || {}),
+        id: draftId, status: "open", invoiceNo: draftInvoiceNo, date, createdAt,
+        paymentMethod: String(body.paymentMethod), tableNumber: sale.tableNumber,
+        desc: sale.desc, items, amount, updatedAt: new Date().toISOString(),
+        ...(priorPayload?.source === "qr-table" ? { kitchenStatus: "new" } : {})
+      };
+      await client.query("INSERT INTO bella_cashier_open_invoices (id, owner_key, invoice_no, payload, updated_at) VALUES ($1, $2, $3, $4::jsonb, now()) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, invoice_no = EXCLUDED.invoice_no, updated_at = now()", [draftId, ownerKey, draftInvoiceNo, JSON.stringify(draft)]);
       await client.query("COMMIT");
       limit.count += 1; attempts.set(ip, limit);
       return res.status(201).json({ ok: true, id: draftId, invoiceNo: draftInvoiceNo, amount, status: "open", createdAt });
@@ -156,7 +175,7 @@ module.exports = async function handler(req, res) {
       }
       sale.stockConsumption[menuId] = true;
     }
-    if (body.draftId) await client.query("DELETE FROM bella_cashier_open_invoices WHERE id = $1", [String(body.draftId)]);
+    if (body.draftId) await client.query("DELETE FROM bella_cashier_open_invoices WHERE id = $1 AND owner_key = $2", [String(body.draftId), ownerKey]);
     const updatedPayload = { ...payload, transactions: [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale], inventoryItems, inventoryMovements };
     await client.query(
       "UPDATE bella_app_state SET payload = $1::jsonb, version = version + 1, updated_at = now() WHERE id = $2",
