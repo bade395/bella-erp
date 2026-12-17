@@ -1384,7 +1384,7 @@ function renderFinance(){
  const depositHost=document.getElementById('capitalDepositTable');
  if(depositHost){
   const list=(data.capitalDeposits||[]).filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
-  depositHost.innerHTML=list.length?table(['التاريخ','المبلغ','طريقة الإيداع','البيان','إجراء'],list.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td class="font-black">'+money(x.amount)+'</td><td>'+esc(x.paymentMethod||'غير محدد')+'</td><td>'+esc(x.notes||'—')+'</td><td><div class="flex gap-2"><button class="btn soft text-xs" type="button" onclick="editCapitalDeposit(\''+esc(x.id)+'\')">تعديل</button><button class="text-red-600 text-xs font-bold" type="button" onclick="deleteCapitalDeposit(&quot;'+esc(x.id)+'&quot;)">حذف</button></div></td></tr>')):'<div class="muted text-sm py-3">لا توجد إيداعات لصاحب رأس المال خلال الفترة المحددة.</div>';
+  depositHost.innerHTML=list.length?table(['التاريخ','المبلغ','طريقة الإيداع','البيان','إجراء'],list.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td class="font-black">'+money(x.amount)+'</td><td>'+esc(x.paymentMethod||'غير محدد')+'</td><td>'+esc(x.notes||'—')+'</td><td><div class="flex gap-2"><button class="btn soft text-xs" type="button" onclick="editCapitalDeposit(\''+esc(x.id)+'\')">تعديل</button><button class="text-red-600 text-xs font-bold" type="button" onclick="deleteCapitalDeposit(\''+esc(x.id)+'\')">حذف</button></div></td></tr>')):'<div class="muted text-sm py-3">لا توجد إيداعات لصاحب رأس المال خلال الفترة المحددة.</div>';
  }
  const cards=[['إجمالي المبيعات',salesTotal,'↗','green'],['إجمالي المشتريات',purchaseTotal,'▤','gold'],['المصروفات والسلف',expenseTotal,'▣','red'],['صافي التدفق التشغيلي',net,'◈',net>=0?'green':'red']];
  document.getElementById('financeSummary').innerHTML=cards.map(c=>'<div class="panel p-4 finance-kpi '+c[3]+'"><div class="flex justify-between items-center gap-2"><span class="text-xs muted font-bold">'+c[0]+'</span><span class="finance-kpi-icon">'+c[2]+'</span></div><div class="text-xl sm:text-2xl font-black mt-3">'+money(c[1])+'</div></div>').join('');
@@ -1403,12 +1403,10 @@ function renderFinance(){
 function resetFinanceFilters(){const t=new Date().toISOString().slice(0,10);document.getElementById('financeFrom').value=t.slice(0,8)+'01';document.getElementById('financeTo').value=t;document.getElementById('financeType').value='all';document.getElementById('financeMethod').value='all';renderFinance();}
 function editCapitalDeposit(id){ensureOpsData();const item=data.capitalDeposits.find(x=>String(x.id)===String(id));if(!item)return;const form=document.getElementById("capitalDepositForm");form.elements.id.value=item.id;form.elements.date.value=item.date||opsToday();form.elements.amount.value=Number(item.amount||0);form.elements.notes.value=item.notes||"";form.querySelector("button[type=submit]").textContent="حفظ التعديلات";form.scrollIntoView({behavior:"smooth",block:"center"});}
 function deleteCapitalDeposit(id){
- ensureOpsData();
- const key=String(id);
- const item=(data.capitalDeposits||[]).find(x=>String(x.id)===key);
- if(!item){toast('الإيداع غير موجود');return;}
+ const item=data.capitalDeposits.find(x=>String(x.id)===String(id));
+ if(!item)return;
  if(!confirm('هل تريد حذف إيداع صاحب رأس المال؟'))return;
- data.capitalDeposits=data.capitalDeposits.filter(x=>String(x.id)!==key);
+ data.capitalDeposits=data.capitalDeposits.filter(x=>String(x.id)!==String(id));
  save();
  renderFinance();
  toast('تم حذف إيداع صاحب رأس المال');
