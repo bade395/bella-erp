@@ -5,7 +5,7 @@
 const host=document.getElementById('content'),search=document.getElementById('search'),count=document.getElementById('count');let items=[],active='all';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=v=>String(v||'').toLocaleLowerCase('ar').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه');
-const money=v=>new Intl.NumberFormat('ar-SA',{style:'currency',currency:'SAR',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v)||0);
+const money=v=>new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v)||0)+' ⃁';
 function grouped(list,q){const map=new Map();list.forEach(x=>{const k=String(x.category||'أصناف عامة').trim()||'أصناف عامة';if(!map.has(k))map.set(k,[]);map.get(k).push(x)});return [...map.entries()].sort((a,b)=>a[0].localeCompare(b[0],'ar')).map(([name,rows])=>({name,rows:rows.filter(x=>!q||norm(x.name).includes(q)||norm(name).includes(q)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'))})).filter(g=>g.rows.length)}
 function catIcon(name){const n=norm(name);if(/قهوه|كابتشينو|لاتيه|اسبريسو|امريكانو|coffee|espresso/.test(n))return '☕';if(/شاي|tea/.test(n))return '🍵';if(/عصير|موهيتو|كوكتيل|مشروب|juice|drink/.test(n))return '🥤';if(/حلوي|كيك|حلا|dessert|cake/.test(n))return '🍰';if(/برجر|برغر|burger/.test(n))return '🍔';if(/بيتزا|pizza/.test(n))return '🍕';if(/ساندوتش|ساندويتش|سندوتش|sandwich/.test(n))return '🥪';if(/سلطه|سلطة|salad/.test(n))return '🥗';if(/باستا|مكرونه|مكرونة|pasta/.test(n))return '🍝';if(/دجاج|فراخ|chicken/.test(n))return '🍗';if(/لحم|لحوم|steak|meat/.test(n))return '🥩';if(/سمك|بحر|seafood|fish/.test(n))return '🐟';if(/فطور|افطار|breakfast/.test(n))return '🍳';if(/مخبوز|معجن|bakery/.test(n))return '🥐';return '🌹'}
 function category(g,id){return '<section class="category" id="'+id+'"><div class="cat-head"><h3>'+esc(g.name)+'</h3><small>'+g.rows.length+' أصناف</small></div><div class="items">'+g.rows.map(x=>'<div class="item"><span class="item-name">'+esc(x.name)+'</span><b class="price">'+money(x.price)+'</b></div>').join('')+'</div></section>'}
@@ -27,5 +27,46 @@ search.addEventListener('input',render);document.querySelectorAll('.pill').forEa
   image.onerror=()=>{if(status)status.hidden=false;};
   image.onload=()=>{if(status)status.hidden=true;};
   holder.replaceChildren(image);
+})();
+</script><script>
+(()=> {
+ const DIGITS={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
+ const latinize=value=>String(value??'').replace(/[٠-٩۰-۹]/g,ch=>DIGITS[ch]).replace(/[٫]/g,'.').replace(/[٬،,]/g,'');
+ const RIYAL='⃁';
+ function cleanNode(node){
+  if(node.nodeType===Node.TEXT_NODE){const v=latinize(node.nodeValue);if(v!==node.nodeValue)node.nodeValue=v;return;}
+  if(node.nodeType!==Node.ELEMENT_NODE)return;
+  if(/^(SCRIPT|STYLE|NOSCRIPT)$/.test(node.tagName))return;
+  for(const attr of ['placeholder','title','aria-label'])if(node.hasAttribute(attr)){const v=latinize(node.getAttribute(attr));if(v!==node.getAttribute(attr))node.setAttribute(attr,v);}
+  for(const child of node.childNodes)cleanNode(child);
+ }
+ document.addEventListener('focusin',event=>{
+  const el=event.target;
+  if(el instanceof HTMLInputElement&&el.type==='number'){
+   el.dataset.bellaNumeric='1';el.type='text';el.inputMode='decimal';el.value=latinize(el.value);
+  }
+ },true);
+ document.addEventListener('input',event=>{
+  const el=event.target;
+  if((el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement)&&!['password','file'].includes(el.type)){
+   const v=latinize(el.value);if(v!==el.value){const start=el.selectionStart,end=el.selectionEnd;el.value=v;try{el.setSelectionRange(start,end);}catch{}}
+  }
+ },true);
+ document.addEventListener('focusout',event=>{
+  const el=event.target;
+  if(el instanceof HTMLInputElement&&el.dataset.bellaNumeric==='1'){
+   const value=latinize(el.value);
+   if(value===''||/^-?(?:\d+\.?\d*|\.\d+)$/.test(value)){el.value=value;el.type='number';el.inputMode='decimal';delete el.dataset.bellaNumeric;}
+  }
+ },true);
+ if(document.body){
+  cleanNode(document.body);
+  new MutationObserver(records=>records.forEach(record=>{
+   if(record.type==='characterData')cleanNode(record.target);
+   else if(record.type==='childList')record.addedNodes.forEach(cleanNode);
+   else if(record.type==='attributes')cleanNode(record.target);
+  })).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
+ }
+ window.bellaLatinizeDigits=latinize;
 })();
 </script></body></html>
