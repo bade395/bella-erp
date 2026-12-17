@@ -6,11 +6,11 @@
   const $ = id => document.getElementById(id);
   const logoUrl = 'https://www.bella-roses.com/assets/bella-roses-logo-transparent.png';
   const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const money = value => new Intl.NumberFormat('ar-SA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0) + ' ر.س';
+  const money = value => new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0) + ' ⃁';
   function localDateTime(value) {
     const d = value ? new Date(value) : new Date();
     if (Number.isNaN(d.getTime())) return '—';
-    return new Intl.DateTimeFormat('ar-SA',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(d);
+    return new Intl.DateTimeFormat('ar-SA-u-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(d);
   }
   function fromForm(invoiceNo) {
     const items = typeof getLines === 'function' ? getLines().filter(x => String(x.itemName||'').trim() && Number(x.quantity)>0 && Number.isFinite(Number(x.unitPrice)) && Number(x.unitPrice)>=0).map(x => ({...x,total:Math.round(Number(x.quantity)*Number(x.unitPrice)*100)/100})) : [];
