@@ -1180,11 +1180,11 @@ function addSalesLine(){
 function updateSalesInvoiceTotal(){
  let total=0;
  document.querySelectorAll('.sales-line').forEach(row=>{const qty=Number(row.querySelector('.sales-line-qty').value)||0,price=Number(row.querySelector('.sales-line-price').value)||0,line=qty*price;total+=line;row.querySelector('.sales-line-total').textContent=money(line);});
- const out=document.getElementById('salesInvoiceTotal');if(out)out.textContent=money(total);updateSalesPaymentTotal();
+ const out=document.getElementById('salesInvoiceTotal');if(out)out.textContent=money(total);if(document.getElementById('salesForm')?.elements.paymentMode?.value!=='تقسيم')applySalesPaymentMode(true);else updateSalesPaymentTotal();
 }
 function applySalesPaymentMode(preserveSplit=false){
  const form=document.getElementById('salesForm');if(!form)return;
- const mode=form.elements.paymentMode?.value||'نقدي',total=Number(String(document.getElementById('salesInvoiceTotal')?.textContent||'0').replace(/[^0-9.]/g,''))||0;
+ const mode=form.elements.paymentMode?.value||'نقدي',total=Array.from(document.querySelectorAll('#salesLines .sales-line')).reduce((sum,row)=>sum+(Number(row.querySelector('.sales-line-qty')?.value)||0)*(Number(row.querySelector('.sales-line-price')?.value)||0),0);
  const cash=form.elements.cashAmount,mada=form.elements.madaAmount,split=document.getElementById('salesPaymentSplitFields'),single=document.getElementById('salesPaymentSingleAmount'),hint=document.getElementById('salesPaymentHint');
  if(mode==='تقسيم'){split?.classList.remove('hidden');single?.classList.add('hidden');if(!preserveSplit){cash.value='0';mada.value='0';}if(hint)hint.textContent='وزّع إجمالي الفاتورة بين النقدي ومدى، ويجب أن يساوي مجموعهما إجمالي الفاتورة.';}
  else{split?.classList.add('hidden');single?.classList.remove('hidden');if(mode==='نقدي'){cash.value=total.toFixed(2);mada.value='0';if(hint)hint.textContent='سيتم تسجيل إجمالي الفاتورة نقدياً.';}else{cash.value='0';mada.value=total.toFixed(2);if(hint)hint.textContent='سيتم تسجيل إجمالي الفاتورة على مدى.';}}
