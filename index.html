@@ -340,6 +340,12 @@ html.dark :is(input,select,textarea,option,optgroup) {
 }
 html.dark :is(table,thead,tbody,tr,td,th) { border-color:#59414b!important; }
 html.dark ::placeholder { color:#a9919b!important; }
+
+/* Capital deposit confirmation: viewport-level glass dialog */
+.capital-confirm-glass{position:fixed!important;inset:0!important;z-index:2147483000!important;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(28,12,20,.28);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.capital-confirm-glass.hidden{display:none!important}
+.capital-confirm-card{width:min(100%,440px);margin:auto;border:1px solid rgba(255,255,255,.48);border-radius:22px;background:rgba(255,249,251,.78);color:#542033;box-shadow:0 24px 80px rgba(37,9,23,.28),inset 0 1px 0 rgba(255,255,255,.72);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.dark .capital-confirm-card{background:rgba(43,27,36,.82);border-color:rgba(255,255,255,.16);color:#fff0f5}
 </style>
 <style id="bella-dark-theme">
 /* Bella Rose — complete dark workspace */
@@ -707,8 +713,8 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
  </form>
  <div class="flex flex-wrap justify-between items-center gap-2"><h5 class="font-black">سجل تمويلات رأس المال</h5><span id="capitalDepositCount" class="text-xs muted">—</span></div>
  <div id="capitalDepositTable" class="tablewrap"></div>
- <div id="capitalDepositConfirm" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="capitalDepositConfirmTitle">
-  <div class="panel w-full max-w-md p-5 space-y-4">
+ <div id="capitalDepositConfirm" class="capital-confirm-glass hidden" role="dialog" aria-modal="true" aria-labelledby="capitalDepositConfirmTitle">
+  <div class="capital-confirm-card w-full max-w-md p-5 space-y-4">
    <div class="text-lg font-black" id="capitalDepositConfirmTitle">تأكيد حذف الإيداع</div>
    <p class="text-sm muted">هل أنت متأكد من حذف هذا الإيداع؟ سيتم تحديث رصيد النقدي وسجل الخزينة.</p>
    <div class="flex justify-end gap-2"><button type="button" id="capitalDepositCancelDelete" class="btn soft">تراجع</button><button type="button" id="capitalDepositConfirmDelete" class="btn" style="background:#b42345;color:#fff">نعم، احذف الإيداع</button></div>
@@ -1461,6 +1467,8 @@ function deleteCapitalDeposit(id){
  return true;
 }
 function bindCapitalDepositModule(){
+ const confirmDialog=document.getElementById('capitalDepositConfirm');
+ if(confirmDialog&&confirmDialog.parentElement!==document.body)document.body.appendChild(confirmDialog);
  const form=document.getElementById('capitalDepositForm');
  if(form&&!form.dataset.bound){
   form.dataset.bound='1';
