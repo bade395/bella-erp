@@ -12,50 +12,25 @@ function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function loadImage(src,cross){return new Promise((resolve,reject)=>{const im=new Image();if(cross)im.crossOrigin='anonymous';im.onload=()=>resolve(im);im.onerror=()=>reject(Error('تعذر تحميل صورة QR أو خلفية التصميم'));im.src=src})}
 async function makeTablePng(t){const canvas=document.createElement('canvas');canvas.width=864;canvas.height=1152;const ctx=canvas.getContext('2d');const [bg,qr]=await Promise.all([loadImage('/assets/bella-roses-table-qr-template.jpg'),loadImage(qrUrl(orderUrl(t.token)),true)]);ctx.drawImage(bg,0,0,864,1152);ctx.imageSmoothingEnabled=false;ctx.drawImage(qr,315,464,232,232);ctx.imageSmoothingEnabled=true;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#6f1834';ctx.font='800 38px Cairo,Arial';ctx.fillText(String(t.tableNumber),432,960,190);return canvas.toDataURL('image/png')}
 function saveDataUrl(data,name){const a=document.createElement('a');a.href=data;a.download=name;document.body.appendChild(a);a.click();a.remove()}
-function printImages(items){const w=window.open('','_blank');if(!w){note('اسمح بالنوافذ المنبثقة لإتمام الطباعة.');return}w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>Bella Rose QR</title><style>@page{size:A6 portrait;margin:0}body{margin:0}.sheet{width:105mm;height:148mm;display:flex;align-items:center;justify-content:center;page-break-after:always}.sheet img{width:100%;height:100%;object-fit:contain}</style></head><body>'+items.map(x=>'<div class="sheet"><img src="'+x.data+'"></div>').join('')+'<script>
-(()=> {
- const DIGITS={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
- const latinize=value=>String(value??'').replace(/[٠-٩۰-۹]/g,ch=>DIGITS[ch]).replace(/[٫]/g,'.').replace(/[٬،,]/g,'');
- const RIYAL='⃁';
- function cleanNode(node){
-  if(node.nodeType===Node.TEXT_NODE){const v=latinize(node.nodeValue);if(v!==node.nodeValue)node.nodeValue=v;return;}
-  if(node.nodeType!==Node.ELEMENT_NODE)return;
-  if(/^(SCRIPT|STYLE|NOSCRIPT)$/.test(node.tagName))return;
-  for(const attr of ['placeholder','title','aria-label'])if(node.hasAttribute(attr)){const v=latinize(node.getAttribute(attr));if(v!==node.getAttribute(attr))node.setAttribute(attr,v);}
-  for(const child of node.childNodes)cleanNode(child);
- }
- document.addEventListener('focusin',event=>{
-  const el=event.target;
-  if(el instanceof HTMLInputElement&&el.type==='number'){
-   el.dataset.bellaNumeric='1';el.type='text';el.inputMode='decimal';el.value=latinize(el.value);
-  }
- },true);
- document.addEventListener('input',event=>{
-  const el=event.target;
-  if((el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement)&&!['password','file'].includes(el.type)){
-   const v=latinize(el.value);if(v!==el.value){const start=el.selectionStart,end=el.selectionEnd;el.value=v;try{el.setSelectionRange(start,end);}catch{}}
-  }
- },true);
- document.addEventListener('focusout',event=>{
-  const el=event.target;
-  if(el instanceof HTMLInputElement&&el.dataset.bellaNumeric==='1'){
-   const value=latinize(el.value);
-   if(value===''||/^-?(?:\d+\.?\d*|\.\d+)$/.test(value)){el.value=value;el.type='number';el.inputMode='decimal';delete el.dataset.bellaNumeric;}
-  }
- },true);
- if(document.body){
-  cleanNode(document.body);
-  new MutationObserver(records=>records.forEach(record=>{
-   if(record.type==='characterData')cleanNode(record.target);
-   else if(record.type==='childList')record.addedNodes.forEach(cleanNode);
-   else if(record.type==='attributes')cleanNode(record.target);
-  })).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
- }
- window.bellaLatinizeDigits=latinize;
-})();
-</script></body></html>');w.document.close();Promise.all([...w.document.images].map(im=>im.decode().catch(()=>{}))).then(()=>{w.focus();w.print()})}
+function printImages(items){const w=window.open('','_blank');if(!w){note('اسمح بالنوافذ المنبثقة لإتمام الطباعة.');return}w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>Bella Rose QR</title><style>@page{size:A6 portrait;margin:0}body{margin:0}.sheet{width:105mm;height:148mm;display:flex;align-items:center;justify-content:center;page-break-after:always}.sheet img{width:100%;height:100%;object-fit:contain}</style></head><body>'+items.map(x=>'<div class="sheet"><img src="'+x.data+'"></div>').join('')+'</body></html>');w.document.close();Promise.all([...w.document.images].map(im=>im.decode().catch(()=>{}))).then(()=>{w.focus();w.print()})}
 function render(){const host=$('tables');if(!tables.length){host.textContent='لا توجد طاولات مسجلة.';return}host.innerHTML=tables.map(t=>{const n=esc(t.tableNumber),id=esc(t.id);return '<article class="table-card"><canvas class="qr-preview" width="864" height="1152" data-id="'+id+'"></canvas><div><div class="row"><b style="font-size:17px">طاولة '+n+'</b><span class="status '+(t.active?'':'off')+'">'+(t.active?'مفعّلة':'موقوفة')+'</span></div><div class="muted">تصميم Bella Rose الأصلي مع رمز QR ورقم الطاولة</div><div class="actions"><button class="btn" data-download="'+id+'">تحميل التصميم PNG</button><button class="btn soft" data-print="'+id+'">طباعة</button><button class="btn soft" data-copy="'+id+'">نسخ الرابط</button><a class="btn green" href="'+orderUrl(t.token)+'" target="_blank" rel="noopener">فتح الرابط</a><button class="btn soft" data-rotate="'+id+'">تجديد QR</button><button class="btn soft" data-toggle="'+id+'">'+(t.active?'إيقاف الطاولة':'تفعيل الطاولة')+'</button></div></div></article>'}).join('');const cache=new Map();host.querySelectorAll('canvas[data-id]').forEach(async c=>{const t=tables.find(x=>String(x.id)===c.dataset.id);try{const data=await makeTablePng(t);cache.set(String(t.id),data);const im=await loadImage(data);c.getContext('2d').drawImage(im,0,0)}catch(e){const x=c.getContext('2d');x.fillStyle='#81243e';x.font='bold 22px Arial';x.fillText('تعذر إنشاء المعاينة',80,100)}});host.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const t=tables.find(x=>String(x.id)===b.dataset.copy);try{await navigator.clipboard.writeText(orderUrl(t.token));b.textContent='تم نسخ الرابط';setTimeout(()=>b.textContent='نسخ الرابط',1600)}catch(e){note('تعذر النسخ تلقائيًا. افتح الرابط وانسخه يدويًا.')}});host.querySelectorAll('[data-download],[data-print]').forEach(b=>b.onclick=async()=>{const t=tables.find(x=>String(x.id)===(b.dataset.download||b.dataset.print));try{const data=cache.get(String(t.id))||await makeTablePng(t);if(b.hasAttribute('data-download'))saveDataUrl(data,'Bella-Rose-Table-'+t.tableNumber+'.png');else printImages([{data}])}catch(e){note(e.message+'. تأكد من إتاحة تحميل الصور من خدمة QR.')}});host.querySelectorAll('[data-rotate]').forEach(b=>b.onclick=async()=>{try{await api({action:'rotate-token',id:b.dataset.rotate});await load();note('تم تجديد QR. استخدم التصميم الجديد للطباعة.')}catch(e){note(e.message)}});host.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async()=>{try{await api({action:'toggle-table',id:b.dataset.toggle});await load()}catch(e){note(e.message)}});$('printAll').onclick=async()=>{const b=$('printAll');b.disabled=true;b.textContent='جارٍ تجهيز الطباعة...';try{const items=[];for(const t of tables)items.push({data:cache.get(String(t.id))||await makeTablePng(t)});printImages(items)}catch(e){note(e.message)}finally{b.disabled=false;b.textContent='طباعة كل الرموز'}}}
 async function load(){try{const r=await fetch('/api/table-orders?action=tables',{cache:'no-store'}),j=await readApiResponse(r);tables=j.tables||[];render()}catch(e){$('tables').textContent=e.message}}
 $('add').onsubmit=async e=>{e.preventDefault();try{await api({action:'create-table',tableNumber:$('number').value});$('number').value='';await load();note('تم إنشاء الطاولة وإضافة رمزها إلى القائمة.')}catch(e){note(e.message)}};
 $('bulkCreate').onclick=async()=>{if(!confirm('سيتم استكمال طاولات QR من 1 إلى 42 وإضافة 6 طاولات خارجية، برمز مستقل لكل طاولة. الطاولات الموجودة لن تتكرر. هل تريد المتابعة؟'))return;const b=$('bulkCreate');b.disabled=true;b.textContent='جارٍ إنشاء الطاولات...';try{const r=await api({action:'create-table-range'});await load();note('تم إنشاء '+r.totalCreated+' طاولة. الطاولات الموجودة مسبقًا: '+r.totalSkipped+'. الداخلية 1–42 ثم الخارجية 1–6.');}catch(e){note(e.message)}finally{b.disabled=false;b.textContent='إضافة الطاولات 1–42 + الخارجية 1–6'}};$('refresh').onclick=load;load();
+</script><script>
+(()=> {
+ const DIGITS={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
+ const latinize=value=>String(value??'').replace(/[٠-٩۰-۹]/g,ch=>DIGITS[ch]).replace(/[٫]/g,'.').replace(/[٬،,]/g,'');
+ function cleanNode(node){
+  if(node.nodeType===Node.TEXT_NODE){const v=latinize(node.nodeValue);if(v!==node.nodeValue)node.nodeValue=v;return;}
+  if(node.nodeType!==Node.ELEMENT_NODE||/^(SCRIPT|STYLE|NOSCRIPT)$/.test(node.tagName))return;
+  for(const attr of ['placeholder','title','aria-label'])if(node.hasAttribute(attr)){const v=latinize(node.getAttribute(attr));if(v!==node.getAttribute(attr))node.setAttribute(attr,v);}
+  for(const child of node.childNodes)cleanNode(child);
+ }
+ document.addEventListener('focusin',event=>{const el=event.target;if(el instanceof HTMLInputElement&&el.type==='number'){el.dataset.bellaNumeric='1';el.type='text';el.inputMode='decimal';el.value=latinize(el.value);}},true);
+ document.addEventListener('input',event=>{const el=event.target;if((el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement)&&!['password','file'].includes(el.type)){const v=latinize(el.value);if(v!==el.value){const start=el.selectionStart,end=el.selectionEnd;el.value=v;try{el.setSelectionRange(start,end);}catch{}}}},true);
+ document.addEventListener('focusout',event=>{const el=event.target;if(el instanceof HTMLInputElement&&el.dataset.bellaNumeric==='1'){const value=latinize(el.value);if(value===''||/^-?(?:\d+\.?\d*|\.\d+)$/.test(value)){el.value=value;el.type='number';el.inputMode='decimal';delete el.dataset.bellaNumeric;}}},true);
+ if(document.body){cleanNode(document.body);new MutationObserver(records=>records.forEach(record=>{if(record.type==='characterData')cleanNode(record.target);else if(record.type==='childList')record.addedNodes.forEach(cleanNode);else if(record.type==='attributes')cleanNode(record.target);})).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});}
+ window.bellaLatinizeDigits=latinize;
+})();
 </script></body></html>
