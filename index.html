@@ -1412,7 +1412,7 @@ function renderFinance(){
 }
 function resetFinanceFilters(){const t=new Date().toISOString().slice(0,10);document.getElementById('financeFrom').value=t.slice(0,8)+'01';document.getElementById('financeTo').value=t;document.getElementById('financeType').value='all';document.getElementById('financeMethod').value='all';renderFinance();}
 function editCapitalDeposit(id){ensureOpsData();const item=data.capitalDeposits.find(x=>String(x.id)===String(id));if(!item)return;const form=document.getElementById("capitalDepositForm");form.elements.id.value=item.id;form.elements.date.value=item.date||opsToday();form.elements.amount.value=Number(item.amount||0);form.elements.notes.value=item.notes||"";form.querySelector("button[type=submit]").textContent="حفظ التعديلات";form.scrollIntoView({behavior:"smooth",block:"center"});}
-async async function deleteCapitalDeposit(id,button){
+async function deleteCapitalDeposit(id,button){
  const key=String(id??'').trim();
  if(!key){alert("تعذر تحديد الإيداع المطلوب حذفه.");return;}
  if(capitalDepositDeleteInFlight)return;
