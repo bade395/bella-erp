@@ -707,6 +707,13 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
  </form>
  <div class="flex flex-wrap justify-between items-center gap-2"><h5 class="font-black">سجل تمويلات رأس المال</h5><span id="capitalDepositCount" class="text-xs muted">—</span></div>
  <div id="capitalDepositTable" class="tablewrap"></div>
+ <div id="capitalDepositConfirm" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="capitalDepositConfirmTitle">
+  <div class="panel w-full max-w-md p-5 space-y-4">
+   <div class="text-lg font-black" id="capitalDepositConfirmTitle">تأكيد حذف الإيداع</div>
+   <p class="text-sm muted">هل أنت متأكد من حذف هذا الإيداع؟ سيتم تحديث رصيد النقدي وسجل الخزينة.</p>
+   <div class="flex justify-end gap-2"><button type="button" id="capitalDepositCancelDelete" class="btn soft">تراجع</button><button type="button" id="capitalDepositConfirmDelete" class="btn" style="background:#b42345;color:#fff">نعم، احذف الإيداع</button></div>
+  </div>
+ </div>
 </section>
 
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -1398,6 +1405,13 @@ function renderFinance(){
  if(depositHost){
   const list=(data.capitalDeposits||[]).filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
   const allDeposits=(data.capitalDeposits||[]);const totalHost=document.getElementById('capitalDepositTotal'),countHost=document.getElementById('capitalDepositCount');if(totalHost)totalHost.textContent=money(allDeposits.reduce((a,x)=>a+Number(x.amount||0),0));if(countHost)countHost.textContent=allDeposits.length+' عملية إجمالًا • '+list.length+' ضمن الفترة';depositHost.innerHTML=list.length?table(['التاريخ','المبلغ','طريقة الإيداع','البيان','إجراء'],list.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td class="font-black">'+money(x.amount)+'</td><td>نقدي</td><td>'+esc(x.notes||'—')+'</td><td><div class="flex gap-2"><button class="btn soft text-xs" type="button" data-capital-action="edit" data-id="'+esc(x.id)+'">تعديل</button><button class="text-red-600 text-xs font-bold" type="button" data-capital-action="delete" data-id="'+esc(x.id)+'">حذف</button></div></td></tr>')):'<div class="muted text-sm py-5 text-center">لا توجد إيداعات لصاحب رأس المال خلال الفترة المحددة.</div>';
+  // ربط مباشر بكل زر بعد إنشاء صفوف الجدول؛ لا نعتمد على inline handlers أو bubbling.
+  depositHost.querySelectorAll('[data-capital-action="edit"]').forEach(button=>button.addEventListener('click',()=>editCapitalDeposit(button.dataset.id)));
+  depositHost.querySelectorAll('[data-capital-action="delete"]').forEach(button=>button.addEventListener('click',()=>{
+   const dialog=document.getElementById('capitalDepositConfirm');if(!dialog)return;
+   pendingCapitalDepositDeleteId=String(button.dataset.id||'');
+   dialog.classList.remove('hidden');dialog.classList.add('flex');
+  }));
  }
  const cards=[['إجمالي المبيعات',salesTotal,'↗','green'],['إجمالي المشتريات',purchaseTotal,'▤','gold'],['المصروفات والسلف',expenseTotal,'▣','red'],['صافي التدفق التشغيلي',net,'◈',net>=0?'green':'red']];
  document.getElementById('financeSummary').innerHTML=cards.map(c=>'<div class="panel p-4 finance-kpi '+c[3]+'"><div class="flex justify-between items-center gap-2"><span class="text-xs muted font-bold">'+c[0]+'</span><span class="finance-kpi-icon">'+c[2]+'</span></div><div class="text-xl sm:text-2xl font-black mt-3">'+money(c[1])+'</div></div>').join('');
@@ -1414,9 +1428,10 @@ function renderFinance(){
  document.getElementById('financeTable').innerHTML=table(['التاريخ','نوع الحركة','المرجع / البيان','التصنيف','طريقة الدفع','مصدر التمويل','المبلغ','الاتجاه'],rows.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td><span class="finance-type '+(x._financeType==='capital'?'income':x._financeType)+'">'+label(x)+'</span></td><td class="font-bold">'+esc(detail(x))+'</td><td>'+esc(x.category||'—')+'</td><td>'+esc(x._financeMethod)+'</td><td>'+esc(x.fundingSource||'غير محدد')+'</td><td class="font-black">'+money(x.amount)+'</td><td>'+(x._financeType==='income'||x._financeType==='capital'?'<span class="text-emerald-600 font-bold">وارد</span>':'<span class="text-rose-600 font-bold">صادر</span>')+'</td></tr>'));
 }
 function resetFinanceFilters(){const t=new Date().toISOString().slice(0,10);document.getElementById('financeFrom').value=t.slice(0,8)+'01';document.getElementById('financeTo').value=t;document.getElementById('financeType').value='all';document.getElementById('financeMethod').value='all';renderFinance();}
+let pendingCapitalDepositDeleteId='';
 function resetCapitalDepositForm(){
  const form=document.getElementById('capitalDepositForm');if(!form)return;
- form.reset();form.elements.id.value='';form.elements.date.value=opsToday();
+ form.reset();form.elements.namedItem('id').value='';form.elements.namedItem('date').value=opsToday();
  document.getElementById('capitalDepositSubmit').textContent='＋ تسجيل الإيداع';
  document.getElementById('capitalDepositCancel').hidden=true;
 }
@@ -1424,44 +1439,52 @@ function editCapitalDeposit(id){
  ensureOpsData();const item=data.capitalDeposits.find(x=>String(x.id)===String(id));
  if(!item){toast('تعذر العثور على الإيداع المطلوب');return;}
  const form=document.getElementById('capitalDepositForm');
- form.elements.id.value=String(item.id);form.elements.date.value=item.date||opsToday();
- form.elements.amount.value=Number(item.amount||0);form.elements.notes.value=item.notes||'';
+ form.elements.namedItem('id').value=String(item.id);form.elements.namedItem('date').value=item.date||opsToday();
+ form.elements.namedItem('amount').value=Number(item.amount||0);form.elements.namedItem('notes').value=item.notes||'';
  document.getElementById('capitalDepositSubmit').textContent='حفظ التعديلات';
  document.getElementById('capitalDepositCancel').hidden=false;
  form.scrollIntoView({behavior:'smooth',block:'center'});
 }
+function closeCapitalDepositConfirm(){
+ const dialog=document.getElementById('capitalDepositConfirm');if(dialog){dialog.classList.add('hidden');dialog.classList.remove('flex');}
+ pendingCapitalDepositDeleteId='';
+}
 function deleteCapitalDeposit(id){
  ensureOpsData();const key=String(id||'');
- const item=data.capitalDeposits.find(x=>String(x.id)===key);
- if(!item){toast('تعذر العثور على الإيداع المطلوب');return false;}
- const accepted=window.confirm('تأكيد حذف إيداع رأس المال؟ سيتم تحديث رصيد النقدي وسجل الخزينة.');
- if(!accepted)return false;
- data.capitalDeposits=data.capitalDeposits.filter(x=>String(x.id)!==key);
- if(String(document.getElementById('capitalDepositForm')?.elements.id.value||'')===key)resetCapitalDepositForm();
+ const index=data.capitalDeposits.findIndex(x=>String(x.id)===key);
+ if(index<0){toast('تعذر العثور على الإيداع المطلوب');return false;}
+ data.capitalDeposits.splice(index,1);
+ if(String(document.getElementById('capitalDepositForm')?.elements.namedItem('id')?.value||'')===key)resetCapitalDepositForm();
+ closeCapitalDepositConfirm();
  save();renderFinance();
- toast('تم حذف الإيداع وتحديث رصيد الخزينة');
+ toast('تم حذف الإيداع وتحديث رصيد النقدي');
  return true;
 }
-document.addEventListener('click',function(event){
- const button=event.target.closest('[data-capital-action]');if(!button)return;
- const action=button.dataset.capitalAction,id=button.dataset.id;
- if(action==='delete'){event.preventDefault();deleteCapitalDeposit(id);}
- else if(action==='edit'){event.preventDefault();editCapitalDeposit(id);}
- else if(action==='reset'){event.preventDefault();resetCapitalDepositForm();}
-},true);
-document.addEventListener('submit',function(event){
- const form=event.target;if(!form||form.id!=='capitalDepositForm')return;
- event.preventDefault();event.stopImmediatePropagation();ensureOpsData();
- const fd=new FormData(form),id=String(fd.get('id')||''),amount=Number(fd.get('amount')),date=String(fd.get('date')||'');
- if(!(amount>0)||!Number.isFinite(amount)||!/^(\d{4})-(\d{2})-(\d{2})$/.test(date)){toast('أدخل تاريخًا ومبلغًا صحيحًا للإيداع');return;}
- const values={date,amount,paymentMethod:'نقدي',notes:String(fd.get('notes')||'').trim()};
- const existing=id?data.capitalDeposits.find(x=>String(x.id)===id):null;
- if(id&&!existing){toast('تعذر العثور على الإيداع المطلوب لتعديله');return;}
- if(existing){Object.assign(existing,values,{updatedAt:new Date().toISOString()});}
- else data.capitalDeposits.push({id:crypto.randomUUID(),...values,createdAt:new Date().toISOString()});
- save();resetCapitalDepositForm();renderFinance();
- toast(existing?'تم تحديث إيداع صاحب رأس المال':'تم تسجيل الإيداع وتحديث رصيد النقدي');
-},true);
+function bindCapitalDepositModule(){
+ const form=document.getElementById('capitalDepositForm');
+ if(form&&!form.dataset.bound){
+  form.dataset.bound='1';
+  form.addEventListener('submit',event=>{
+   event.preventDefault();ensureOpsData();
+   const fd=new FormData(form),id=String(fd.get('id')||''),amount=Number(fd.get('amount')),date=String(fd.get('date')||'');
+   if(!(amount>0)||!Number.isFinite(amount)||!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast('أدخل تاريخًا ومبلغًا صحيحًا للإيداع');return;}
+   const values={date,amount,paymentMethod:'نقدي',notes:String(fd.get('notes')||'').trim()};
+   const existing=id?data.capitalDeposits.find(x=>String(x.id)===id):null;
+   if(id&&!existing){toast('تعذر العثور على الإيداع المطلوب لتعديله');return;}
+   if(existing)Object.assign(existing,values,{updatedAt:new Date().toISOString()});
+   else data.capitalDeposits.push({id:'capital-'+Date.now()+'-'+Math.random().toString(36).slice(2,9),...values,createdAt:new Date().toISOString()});
+   save();resetCapitalDepositForm();renderFinance();
+   toast(existing?'تم تحديث إيداع صاحب رأس المال':'تم تسجيل الإيداع وتحديث رصيد النقدي');
+  });
+ }
+ const cancel=document.getElementById('capitalDepositCancel');
+ if(cancel&&!cancel.dataset.bound){cancel.dataset.bound='1';cancel.addEventListener('click',resetCapitalDepositForm);}
+ const cancelDelete=document.getElementById('capitalDepositCancelDelete');
+ if(cancelDelete&&!cancelDelete.dataset.bound){cancelDelete.dataset.bound='1';cancelDelete.addEventListener('click',closeCapitalDepositConfirm);}
+ const confirmDelete=document.getElementById('capitalDepositConfirmDelete');
+ if(confirmDelete&&!confirmDelete.dataset.bound){confirmDelete.dataset.bound='1';confirmDelete.addEventListener('click',()=>{if(pendingCapitalDepositDeleteId)deleteCapitalDeposit(pendingCapitalDepositDeleteId);});}
+}
+bindCapitalDepositModule();
 resetCapitalDepositForm();
 
 function printFinanceReport(){
