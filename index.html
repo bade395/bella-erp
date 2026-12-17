@@ -1384,17 +1384,7 @@ function renderFinance(){
  const depositHost=document.getElementById('capitalDepositTable');
  if(depositHost){
   const list=(data.capitalDeposits||[]).filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
-  depositHost.innerHTML=list.length?table(['التاريخ','المبلغ','طريقة الإيداع','البيان','إجراء'],list.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td class="font-black">'+money(x.amount)+'</td><td>'+esc(x.paymentMethod||'غير محدد')+'</td><td>'+esc(x.notes||'—')+'</td><td><div class="flex gap-2"><button class="btn soft text-xs" type="button" onclick="editCapitalDeposit(\''+esc(x.id)+'\')">تعديل</button><button class="text-red-600 text-xs font-bold" type="button" data-capital-deposit-delete="'+esc(x.id)+'" >حذف</button></div></td></tr>')):'<div class="muted text-sm py-3">لا توجد إيداعات لصاحب رأس المال خلال الفترة المحددة.</div>';
-  // Bind each freshly-rendered delete button directly; no delegated or inline click handlers.
-  depositHost.querySelectorAll("[data-capital-deposit-delete]").forEach(button=>{
-   button.addEventListener("click",function(event){
-    event.preventDefault();
-    event.stopPropagation();
-    const depositId=this.getAttribute("data-capital-deposit-delete");
-    try{deleteCapitalDeposit(depositId,this);}
-    catch(error){console.error("Capital deposit delete failed:",error);alert("تعذر بدء حذف الإيداع: "+(error.message||"خطأ غير معروف"));}
-   });
-  });
+  depositHost.innerHTML=list.length?table(['التاريخ','المبلغ','طريقة الإيداع','البيان','إجراء'],list.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td class="font-black">'+money(x.amount)+'</td><td>'+esc(x.paymentMethod||'غير محدد')+'</td><td>'+esc(x.notes||'—')+'</td><td><div class="flex gap-2"><button class="btn soft text-xs" type="button" onclick="editCapitalDeposit(\''+esc(x.id)+'\')">تعديل</button><button class="text-red-600 text-xs font-bold" type="button" onclick="deleteCapitalDeposit(&quot;'+esc(x.id)+'&quot;)">حذف</button></div></td></tr>')):'<div class="muted text-sm py-3">لا توجد إيداعات لصاحب رأس المال خلال الفترة المحددة.</div>';
  }
  const cards=[['إجمالي المبيعات',salesTotal,'↗','green'],['إجمالي المشتريات',purchaseTotal,'▤','gold'],['المصروفات والسلف',expenseTotal,'▣','red'],['صافي التدفق التشغيلي',net,'◈',net>=0?'green':'red']];
  document.getElementById('financeSummary').innerHTML=cards.map(c=>'<div class="panel p-4 finance-kpi '+c[3]+'"><div class="flex justify-between items-center gap-2"><span class="text-xs muted font-bold">'+c[0]+'</span><span class="finance-kpi-icon">'+c[2]+'</span></div><div class="text-xl sm:text-2xl font-black mt-3">'+money(c[1])+'</div></div>').join('');
@@ -1412,47 +1402,16 @@ function renderFinance(){
 }
 function resetFinanceFilters(){const t=new Date().toISOString().slice(0,10);document.getElementById('financeFrom').value=t.slice(0,8)+'01';document.getElementById('financeTo').value=t;document.getElementById('financeType').value='all';document.getElementById('financeMethod').value='all';renderFinance();}
 function editCapitalDeposit(id){ensureOpsData();const item=data.capitalDeposits.find(x=>String(x.id)===String(id));if(!item)return;const form=document.getElementById("capitalDepositForm");form.elements.id.value=item.id;form.elements.date.value=item.date||opsToday();form.elements.amount.value=Number(item.amount||0);form.elements.notes.value=item.notes||"";form.querySelector("button[type=submit]").textContent="حفظ التعديلات";form.scrollIntoView({behavior:"smooth",block:"center"});}
-async function deleteCapitalDeposit(id,button){
- const key=String(id??'').trim();
- if(!key){alert("تعذر تحديد الإيداع المطلوب حذفه.");return;}
- if(capitalDepositDeleteInFlight)return;
- // Ask first: initialization errors must never prevent the confirmation dialog.
- if(!window.confirm("هل أنت متأكد من حذف إيداع رأس المال؟ سيتم حذف الإيداع وتحديث الرصيد."))return;
- capitalDepositDeleteInFlight=true;
- if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent="جارٍ الحذف...";}
- try{
-  ensureOpsData();
-  const item=(data.capitalDeposits||[]).find(x=>String(x.id)===key);
-  if(!item)throw new Error("الإيداع غير موجود في البيانات الحالية. حدّث القائمة وحاول مجددًا.");
-  if(!cloudReady)throw new Error("الاتصال بقاعدة البيانات غير جاهز؛ لم يتم حذف أي بيانات.");
-  setCloudStatus("جارٍ حذف الإيداع من قاعدة البيانات...");
-  clearTimeout(saveTimer);
-  saveTimer=null;
-  await saveChain.catch(()=>{});
-  saveChain=Promise.resolve();
-  const response=await cloudFetch("/api/data?depositId="+encodeURIComponent(key),{
-   method:"DELETE",cache:"no-store",credentials:"same-origin",
-   headers:{"Accept":"application/json"}
-  },30000);
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(result.error||("تعذر حذف الإيداع (HTTP "+response.status+")"));
-  if(String(result.deletedId)!==key)throw new Error("الخادم لم يؤكد حذف الإيداع المطلوب.");
-  data.capitalDeposits=(data.capitalDeposits||[]).filter(x=>String(x.id)!==key);
-  localStorage.setItem(KEY,JSON.stringify(data));
-  cloudVersion=Number(result.version)||cloudVersion;
-  renderFinance();
-  render();
-  setCloudStatus("✓ تم حذف الإيداع من قاعدة البيانات");
-  toast("تم حذف الإيداع بنجاح وتحديث رصيد رأس المال.");
- }catch(error){
-  console.error("Capital deposit deletion failed:",error);
-  setCloudStatus("تعذر حذف الإيداع من قاعدة البيانات",false);
-  alert("لم يتم حذف الإيداع. السبب: "+(error&&error.message?error.message:"خطأ غير معروف"));
- }finally{
-  capitalDepositDeleteInFlight=false;
-  if(button&&button.isConnected){button.disabled=false;button.textContent=button.dataset.oldText||"حذف";}
-  if(cloudReady&&cloudDirty)save();
- }
+function deleteCapitalDeposit(id){
+ ensureOpsData();
+ const key=String(id);
+ const item=(data.capitalDeposits||[]).find(x=>String(x.id)===key);
+ if(!item){toast('الإيداع غير موجود');return;}
+ if(!confirm('هل تريد حذف إيداع صاحب رأس المال؟'))return;
+ data.capitalDeposits=data.capitalDeposits.filter(x=>String(x.id)!==key);
+ save();
+ renderFinance();
+ toast('تم حذف إيداع صاحب رأس المال');
 }
 
 document.getElementById("capitalDepositForm").addEventListener("submit",e=>{e.preventDefault();ensureOpsData();const form=e.currentTarget,fd=new FormData(form),id=String(fd.get("id")||""),amount=Number(fd.get("amount")),date=String(fd.get("date")||"");if(!(amount>0)||!Number.isFinite(amount)||!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast("أدخل تاريخًا ومبلغًا صحيحًا للإيداع");return;}const values={date,amount,paymentMethod:"نقدي",notes:String(fd.get("notes")||"").trim()};const existing=id?data.capitalDeposits.find(x=>String(x.id)===id):null;if(existing){Object.assign(existing,values,{updatedAt:new Date().toISOString()});toast("تم تحديث إيداع صاحب رأس المال");}else{data.capitalDeposits.push({id:crypto.randomUUID(),...values,createdAt:new Date().toISOString()});toast("تم تسجيل إيداع صاحب رأس المال وتحديث رصيده");}save();form.reset();form.elements.id.value="";form.elements.date.value=opsToday();form.querySelector("button[type=submit]").textContent="＋ تسجيل الإيداع";renderFinance();});
