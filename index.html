@@ -1412,19 +1412,20 @@ function renderFinance(){
 }
 function resetFinanceFilters(){const t=new Date().toISOString().slice(0,10);document.getElementById('financeFrom').value=t.slice(0,8)+'01';document.getElementById('financeTo').value=t;document.getElementById('financeType').value='all';document.getElementById('financeMethod').value='all';renderFinance();}
 function editCapitalDeposit(id){ensureOpsData();const item=data.capitalDeposits.find(x=>String(x.id)===String(id));if(!item)return;const form=document.getElementById("capitalDepositForm");form.elements.id.value=item.id;form.elements.date.value=item.date||opsToday();form.elements.amount.value=Number(item.amount||0);form.elements.notes.value=item.notes||"";form.querySelector("button[type=submit]").textContent="حفظ التعديلات";form.scrollIntoView({behavior:"smooth",block:"center"});}
-async function deleteCapitalDeposit(id,button){
- ensureOpsData();
+async async function deleteCapitalDeposit(id,button){
  const key=String(id??'').trim();
- const item=data.capitalDeposits.find(x=>String(x.id)===key);
- if(!key||!item){toast("الإيداع غير موجود في البيانات الحالية؛ حدّث القائمة وحاول مجددًا.");return;}
+ if(!key){alert("تعذر تحديد الإيداع المطلوب حذفه.");return;}
  if(capitalDepositDeleteInFlight)return;
- if(!confirm("هل أنت متأكد من حذف إيداع رأس المال؟ سيتم حذف الإيداع وتحديث الرصيد."))return;
- if(!cloudReady){toast("تم تأكيد الحذف، لكن الاتصال السحابي غير جاهز الآن. لم يتم حذف أي بيانات.");return;}
+ // Ask first: initialization errors must never prevent the confirmation dialog.
+ if(!window.confirm("هل أنت متأكد من حذف إيداع رأس المال؟ سيتم حذف الإيداع وتحديث الرصيد."))return;
  capitalDepositDeleteInFlight=true;
  if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent="جارٍ الحذف...";}
- setCloudStatus("جارٍ حذف الإيداع من قاعدة البيانات...");
  try{
-  // Drain earlier autosaves, recovering even if an earlier save rejected.
+  ensureOpsData();
+  const item=(data.capitalDeposits||[]).find(x=>String(x.id)===key);
+  if(!item)throw new Error("الإيداع غير موجود في البيانات الحالية. حدّث القائمة وحاول مجددًا.");
+  if(!cloudReady)throw new Error("الاتصال بقاعدة البيانات غير جاهز؛ لم يتم حذف أي بيانات.");
+  setCloudStatus("جارٍ حذف الإيداع من قاعدة البيانات...");
   clearTimeout(saveTimer);
   saveTimer=null;
   await saveChain.catch(()=>{});
@@ -1435,7 +1436,7 @@ async function deleteCapitalDeposit(id,button){
   },30000);
   const result=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(result.error||("تعذر حذف الإيداع (HTTP "+response.status+")"));
-  if(result.deletedId!==key)throw new Error("لم يؤكد الخادم حذف الإيداع المطلوب.");
+  if(String(result.deletedId)!==key)throw new Error("الخادم لم يؤكد حذف الإيداع المطلوب.");
   data.capitalDeposits=(data.capitalDeposits||[]).filter(x=>String(x.id)!==key);
   localStorage.setItem(KEY,JSON.stringify(data));
   cloudVersion=Number(result.version)||cloudVersion;
@@ -1444,12 +1445,12 @@ async function deleteCapitalDeposit(id,button){
   setCloudStatus("✓ تم حذف الإيداع من قاعدة البيانات");
   toast("تم حذف الإيداع بنجاح وتحديث رصيد رأس المال.");
  }catch(error){
+  console.error("Capital deposit deletion failed:",error);
   setCloudStatus("تعذر حذف الإيداع من قاعدة البيانات",false);
-  toast("فشل الحذف: "+(error.message||"خطأ غير معروف")+". لم تُحذف البيانات.");
+  alert("لم يتم حذف الإيداع. السبب: "+(error&&error.message?error.message:"خطأ غير معروف"));
  }finally{
   capitalDepositDeleteInFlight=false;
   if(button&&button.isConnected){button.disabled=false;button.textContent=button.dataset.oldText||"حذف";}
-  // Persist any unrelated edits made while deletion was in progress, using the post-delete state.
   if(cloudReady&&cloudDirty)save();
  }
 }
