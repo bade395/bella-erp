@@ -1453,7 +1453,7 @@ document.addEventListener('submit',function(event){
  const form=event.target;if(!form||form.id!=='capitalDepositForm')return;
  event.preventDefault();event.stopImmediatePropagation();ensureOpsData();
  const fd=new FormData(form),id=String(fd.get('id')||''),amount=Number(fd.get('amount')),date=String(fd.get('date')||'');
- if(!(amount>0)||!Number.isFinite(amount)||!/^(\\d{4})-(\\d{2})-(\\d{2})$/.test(date)){toast('أدخل تاريخًا ومبلغًا صحيحًا للإيداع');return;}
+ if(!(amount>0)||!Number.isFinite(amount)||!/^(\d{4})-(\d{2})-(\d{2})$/.test(date)){toast('أدخل تاريخًا ومبلغًا صحيحًا للإيداع');return;}
  const values={date,amount,paymentMethod:'نقدي',notes:String(fd.get('notes')||'').trim()};
  const existing=id?data.capitalDeposits.find(x=>String(x.id)===id):null;
  if(id&&!existing){toast('تعذر العثور على الإيداع المطلوب لتعديله');return;}
