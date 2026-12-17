@@ -346,7 +346,7 @@ html.dark ::placeholder { color:#a9919b!important; }
 .capital-confirm-glass.hidden{display:none!important}
 .capital-confirm-card{width:min(100%,440px);margin:auto;border:1px solid rgba(255,255,255,.48);border-radius:22px;background:rgba(255,249,251,.78);color:#542033;box-shadow:0 24px 80px rgba(37,9,23,.28),inset 0 1px 0 rgba(255,255,255,.72);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
 .dark .capital-confirm-card{background:rgba(43,27,36,.82);border-color:rgba(255,255,255,.16);color:#fff0f5}
-</style>
+.bella-riyal-symbol{display:inline-flex;align-items:center;vertical-align:-.14em;line-height:1;white-space:nowrap}.bella-riyal-symbol img{display:inline-block;width:1em;height:1em;object-fit:contain;vertical-align:middle}.dark .bella-riyal-symbol img{filter:invert(1)}</style>
 <style id="bella-dark-theme">
 /* Bella Rose — complete dark workspace */
 .dark{color-scheme:dark;--br-wine:#b65b78;--br-wine-deep:#2b111d;--br-gold:#d7bb70;--br-rose:#38232d;--br-line:#513744;--br-ink:#f5eaf0;--br-muted:#c2aeb7}
@@ -2349,7 +2349,7 @@ initCloud();
  const DIGITS={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
  const latinize=value=>String(value??'').replace(/[٠-٩۰-۹]/g,ch=>DIGITS[ch]).replace(/[٫]/g,'.').replace(/[٬،,]/g,'');
  function cleanNode(node){
-  if(node.nodeType===Node.TEXT_NODE){const v=latinize(node.nodeValue);if(v!==node.nodeValue)node.nodeValue=v;return;}
+  if(node.nodeType===Node.TEXT_NODE){if(node.parentElement?.classList.contains('bella-riyal-symbol'))return;const v=latinize(node.nodeValue);if(v!==node.nodeValue)node.nodeValue=v;if(node.nodeValue.includes('\u20C1')){const parts=node.nodeValue.split('\u20C1'),frag=document.createDocumentFragment();parts.forEach((part,i)=>{if(part)frag.appendChild(document.createTextNode(part));if(i<parts.length-1){const span=document.createElement('span');span.className='bella-riyal-symbol';const img=document.createElement('img');img.src='https://www.sama.gov.sa/ar-sa/Currency/Documents/Saudi_Riyal_Symbol-2.svg';img.alt='⃁';img.draggable=false;span.appendChild(img);frag.appendChild(span);}});node.parentNode?.replaceChild(frag,node);}return;}
   if(node.nodeType!==Node.ELEMENT_NODE||/^(SCRIPT|STYLE|NOSCRIPT)$/.test(node.tagName))return;
   for(const attr of ['placeholder','title','aria-label'])if(node.hasAttribute(attr)){const v=latinize(node.getAttribute(attr));if(v!==node.getAttribute(attr))node.setAttribute(attr,v);}
   for(const child of node.childNodes)cleanNode(child);
