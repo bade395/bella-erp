@@ -694,7 +694,7 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
   <label class="text-xs font-bold">نوع الحركة<select id="financeType" class="field mt-1" onchange="renderFinance()"><option value="all">كل الحركات</option><option value="income">المبيعات</option><option value="purchase">المشتريات</option><option value="expense">المصروفات والسلف</option><option value="capital">إيداعات رأس المال</option></select></label>
   <label class="text-xs font-bold">طريقة الدفع<select id="financeMethod" class="field mt-1" onchange="renderFinance()"><option value="all">كل طرق الدفع</option><option value="نقدي">نقدي (Cash)</option><option value="مدى">مدى</option><option value="تحويل بنكي">تحويل بنكي</option><option value="بطاقة ائتمانية">بطاقة ائتمانية</option><option value="تطبيق توصيل">تطبيق توصيل</option><option value="غير محدد">غير محدد</option></select></label>
  </div>
- <div class="flex flex-wrap justify-between items-center gap-2 mt-3"><span id="financeFilterCaption" class="text-xs muted">كل الحركات المالية</span><button class="btn soft text-xs" type="button" onclick="resetFinanceFilters()">إعادة ضبط التصفية</button></div>
+ <div class="flex flex-wrap justify-between items-center gap-2 mt-3"><span id="financeFilterCaption" class="text-xs muted">كل الحركات المالية</span><div class="flex flex-wrap gap-2"><button class="btn soft text-xs" type="button" onclick="setFinanceToday()">◷ عرض اليوم</button><button class="btn soft text-xs" type="button" onclick="resetFinanceFilters()">إعادة ضبط التصفية</button></div></div>
 </div>
 <div id="financeSummary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
 <div id="financeAccountBalances" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
@@ -1388,6 +1388,7 @@ function financeClass(tx){
  return tx.purchaseId||tx.category==='مشتريات مخزون'?'purchase':'expense';
 }
 function financeMethod(tx){if(tx.fundingSource==='صاحب رأس المال'||tx.type==='capital_deposit')return'نقدي';return String(tx.paymentMethod||'غير محدد').trim()||'غير محدد';}
+function setFinanceToday(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const date=Object.fromEntries(parts.map(part=>[part.type,part.value]));const today=date.year+'-'+date.month+'-'+date.day;document.getElementById('financeFrom').value=today;document.getElementById('financeTo').value=today;renderFinance();}
 function renderFinance(){
  ensureOpsData();
  const today=new Date().toISOString().slice(0,10),monthStart=today.slice(0,8)+'01';
