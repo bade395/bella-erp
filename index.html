@@ -1154,7 +1154,7 @@ function financeCreatedTimeLabel(record){
  if(!date||Number.isNaN(date.getTime()))return 'الوقت غير مسجل';
  return new Intl.DateTimeFormat('ar-SA-u-nu-latn',{hour:'2-digit',minute:'2-digit',hour12:true,timeZone:'Asia/Riyadh'}).format(date);
 }
-function recordDateCell(record,dateValue=record?.date){return '<span>'+esc(dateValue||'—')+'</span><small class="date-time">'+esc(financeCreatedTimeLabel(record))+'</small>';}
+function recordDateCell(record,dateValue=record?.date){return '<span>'+esc(dateValue||'—')+'</span><small class="date-time" style="display:block;font-size:10px;line-height:1.4;color:#75666c;margin-top:2px">'+esc(financeCreatedTimeLabel(record))+'</small>';}
 function salesCreatedTimeLabel(sale){
  let created=sale?.createdAt||sale?.created_at||sale?.created_at_utc||'';
  if(!created&&sale?.timestamp)created=typeof sale.timestamp==='number'?sale.timestamp:new Date(sale.timestamp).getTime();
