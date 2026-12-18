@@ -2096,18 +2096,17 @@ document.getElementById('logoutBtn').addEventListener('click',async()=>{
 function ensureManagerOpsData(){data.shiftHandovers=Array.isArray(data.shiftHandovers)?data.shiftHandovers:[];data.improvementActions=Array.isArray(data.improvementActions)?data.improvementActions:[];}
 function shiftCashSystemTotal(){
  ensureOpsData();
- const deposits=(data.capitalDeposits||[]).map(x=>({...x,type:'capital_deposit',category:'تمويل رأس مال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي'}));
- const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance').map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',fundingSource:x.fundingSource||'غير محدد',paymentMethod:'نقدي'}));
- const movements=(data.transactions||[]).filter(x=>['income','expense'].includes(x.type)).flatMap(x=>{
+ const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance').map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',fundingSource:x.fundingSource||'غير محدد',paymentMethod:'نقدي',_staffAdvance:true}));
+ const movements=(data.transactions||[]).filter(x=>['income','expense'].includes(x.type)&&x.fundingSource!=='صاحب رأس المال').flatMap(x=>{
   if(x.type!=='income'||!x.paymentBreakdown)return[x];
   const parts=[],cash=Number(x.paymentBreakdown.cash||0),mada=Number(x.paymentBreakdown.mada||0);
   if(cash>0)parts.push({...x,amount:cash,paymentMethod:'نقدي'});
   if(mada>0)parts.push({...x,amount:mada,paymentMethod:'مدى'});
   return parts;
- }).concat(deposits,advances);
+ }).concat(advances);
  return movements.filter(x=>financeMethod(x)==='نقدي').reduce((total,x)=>{
   const kind=financeClass(x),amount=Number(x.amount||0);
-  return total+(['income','capital'].includes(kind)?amount:['purchase','expense'].includes(kind)?-amount:0);
+  return total+(kind==='income'?amount:kind==='purchase'||kind==='expense'?-amount:0);
  },0);
 }
 function shiftAutoShortages(){return (data.inventoryItems||[]).filter(x=>Number(x.minStock||0)>0&&Number(x.stock||0)<=Number(x.minStock||0)).map(x=>(x.name||x.itemName||'صنف')+' (الرصيد '+Number(x.stock||0)+')').join('، ');}
