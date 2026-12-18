@@ -1159,9 +1159,9 @@ function fixRiyalSymbolsInWindow(win){
  try{
   const doc=win&&win.document;if(!doc||!doc.body)return;
   const walker=doc.createTreeWalker(doc.body,win.NodeFilter?win.NodeFilter.SHOW_TEXT:4),nodes=[];let node;
-  while((node=walker.nextNode()))if(node.nodeValue&&node.nodeValue.includes('\\u20C1'))nodes.push(node);
+  while((node=walker.nextNode()))if(node.nodeValue&&node.nodeValue.includes('\u20C1'))nodes.push(node);
   nodes.forEach(textNode=>{
-   const parts=textNode.nodeValue.split('\\u20C1'),fragment=doc.createDocumentFragment();
+   const parts=textNode.nodeValue.split('\u20C1'),fragment=doc.createDocumentFragment();
    parts.forEach((part,index)=>{
     if(part)fragment.appendChild(doc.createTextNode(part));
     if(index<parts.length-1){
