@@ -2094,7 +2094,7 @@ document.getElementById('logoutBtn').addEventListener('click',async()=>{
 
 
 function ensureManagerOpsData(){data.shiftHandovers=Array.isArray(data.shiftHandovers)?data.shiftHandovers:[];data.improvementActions=Array.isArray(data.improvementActions)?data.improvementActions:[];}
-function shiftCashSystemTotal(date){
+function shiftCashSystemTotal(){
  ensureOpsData();
  const deposits=(data.capitalDeposits||[]).map(x=>({...x,type:'capital_deposit',category:'تمويل رأس مال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي'}));
  const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance').map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',fundingSource:x.fundingSource||'غير محدد',paymentMethod:'نقدي'}));
@@ -2105,7 +2105,7 @@ function shiftCashSystemTotal(date){
   if(mada>0)parts.push({...x,amount:mada,paymentMethod:'مدى'});
   return parts;
  }).concat(deposits,advances);
- return movements.filter(x=>String(x.date||'')===String(date)&&financeMethod(x)==='نقدي').reduce((total,x)=>{
+ return movements.filter(x=>financeMethod(x)==='نقدي').reduce((total,x)=>{
   const kind=financeClass(x),amount=Number(x.amount||0);
   return total+(['income','capital'].includes(kind)?amount:['purchase','expense'].includes(kind)?-amount:0);
  },0);
@@ -2114,7 +2114,7 @@ function shiftAutoShortages(){return (data.inventoryItems||[]).filter(x=>Number(
 function refreshShiftHandoverAutoData(){
  ensureManagerOpsData();const f=document.getElementById('shiftHandoverForm');if(!f)return;const date=f.elements.date.value||opsToday(),staff=(data.staff||[]).filter(x=>!['موقوف','متوقف','منتهي'].includes(String(x.status||''))&&x.active!==false);
  ['fromEmployee','toEmployee'].forEach(name=>{const el=f.elements[name],current=el.value;el.innerHTML='<option value="">اختر الموظف</option>'+staff.map(x=>'<option value="'+esc(x.name||x.fullName||'')+'">'+esc(x.name||x.fullName||'موظف')+'</option>').join('');if(current)el.value=current;});
- const systemCash=shiftCashSystemTotal(date);f.elements.systemCash.value=systemCash.toFixed(2);
+ const systemCash=shiftCashSystemTotal();f.elements.systemCash.value=systemCash.toFixed(2);
  const shortage=shiftAutoShortages();if(shortage&&!f.elements.shortages.value)f.elements.shortages.value=shortage;
  const summary=document.getElementById('shiftAutoSummary');if(summary){const items=[['موظفو الشفت',staff.length+' موظف'],['صافي النقدي حسب النظام',money(systemCash)],['أصناف تحتاج متابعة',String((data.inventoryItems||[]).filter(x=>Number(x.minStock||0)>0&&Number(x.stock||0)<=Number(x.minStock||0)).length)],['تاريخ المحضر',date]];summary.innerHTML=items.map(x=>'<div class="rounded-xl border p-3" style="background:var(--panel-soft,rgba(140,70,95,.06));border-color:var(--border,#eadde2)"><div class="muted text-xs">'+x[0]+'</div><b class="block mt-1">'+x[1]+'</b></div>').join('');}
 }
