@@ -56,9 +56,9 @@ module.exports = async function handler(req, res) {
         await client.query("ROLLBACK");
         return res.status(404).json({ error: "الطلب المفتوح غير موجود أو لم يعد متاحًا للتعديل." });
       }
-      // Keep the original table and description, but use the items and payment method
-      // currently submitted by the cashier. Never replace cashier additions with stale QR items.
-      body.tableNumber = linkedDraft.tableNumber || body.tableNumber;
+      // Preserve the existing description when the cashier leaves it empty,
+      // but always honor the table number currently submitted by the cashier.
+      body.tableNumber = String(body.tableNumber ?? linkedDraft.tableNumber ?? "").trim();
       body.desc = body.desc || linkedDraft.desc;
     }
     const items = [];
