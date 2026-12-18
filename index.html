@@ -1368,8 +1368,8 @@ function renderInventory(){
  const alert=Number(x.minStock||0)>0&&Number(x.stock||0)<=Number(x.minStock||0);
  return '<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category)+'</td><td class="'+(alert?'text-red-600 font-black':'')+'">'+Number(x.stock||0)+'</td><td>'+esc(x.unit)+'</td><td>'+Number(x.minStock||0)+'</td><td>'+esc(expiries[0]||'—')+'</td><td>'+money(x.cost||0)+'</td><td><input id="count-'+esc(x.id)+'" class="field !w-24" type="number" min="0" step=".001" value="'+Number(x.stock||0)+'"></td><td><button class="btn soft text-xs" onclick="saveStockCount(\''+x.id+'\')">تثبيت الجرد</button></td></tr>';
  }));
- const moves=document.getElementById('stockMovementTable');if(moves)moves.innerHTML=table(['التاريخ','الصنف','الحركة','الكمية','السبب'],data.inventoryMovements.filter(m=>stockItems.some(x=>x.id===m.itemId)).slice().reverse().slice(0,30).map(m=>'<tr><td>'+esc(m.date)+'</td><td>'+esc(opsItem(m.itemId)?.name||'—')+'</td><td>'+esc(m.type)+'</td><td>'+m.quantity+'</td><td>'+esc(m.reason||'—')+'</td></tr>'));
- const waste=document.getElementById('wasteTable');if(waste)waste.innerHTML=table(['التاريخ','الصنف','الكمية','السبب','القيمة','ملاحظات'],data.wasteRecords.filter(w=>stockItems.some(x=>x.id===w.itemId)).slice().reverse().slice(0,30).map(w=>'<tr><td>'+esc(w.date)+'</td><td>'+esc(opsItem(w.itemId)?.name||'—')+'</td><td>'+w.quantity+'</td><td>'+esc(w.reason)+'</td><td>'+money(w.value||0)+'</td><td>'+esc(w.notes||'—')+'</td></tr>'));
+ const moves=document.getElementById('stockMovementTable');if(moves)moves.innerHTML=table(['التاريخ','الصنف','الحركة','الكمية','السبب'],data.inventoryMovements.filter(m=>stockItems.some(x=>x.id===m.itemId)).slice().reverse() .slice(0,30).map(m=>'<tr><td>'+recordDateCell(m)+'</td><td>'+esc(opsItem(m.itemId)?.name||'—')+'</td><td>'+esc(m.type)+'</td><td>'+m.quantity+'</td><td>'+esc(m.reason||'—')+'</td></tr>'));
+ const waste=document.getElementById('wasteTable');if(waste)waste.innerHTML=table(['التاريخ','الصنف','الكمية','السبب','القيمة','ملاحظات'],data.wasteRecords.filter(w=>stockItems.some(x=>x.id===w.itemId)).slice().reverse().slice(0,30).map(w=>'<tr><td>'+recordDateCell(w)+'</td><td>'+esc(opsItem(w.itemId)?.name||'—')+'</td><td>'+w.quantity+'</td><td>'+esc(w.reason)+'</td><td>'+money(w.value||0)+'</td><td>'+esc(w.notes||'—')+'</td></tr>'));
 }
 function receivePurchase(id){
  const p=data.purchases.find(x=>x.id===id);if(!p)return;
@@ -1707,7 +1707,7 @@ document.getElementById('wasteForm').addEventListener('submit',e=>{
  e.preventDefault();ensureOpsData();const x=Object.fromEntries(new FormData(e.target)),item=opsItem(x.itemId),qty=Number(x.quantity);if(!item||qty<=0)return;
  if(qty>Number(item.stock||0)){toast('كمية الهدر أكبر من الرصيد المتاح');return;}
  consumeFefo(item,qty);const record={...x,id:crypto.randomUUID(),createdAt:new Date().toISOString(),quantity:qty,value:qty*Number(item.cost||0)};data.wasteRecords.push(record);
- data.inventoryMovements.push({id:crypto.randomUUID(),itemId:item.id,type:'هدر / تالف',quantity:qty,date:x.date,reason:x.reason+' — '+(x.notes||'')});save();e.target.reset();e.target.elements.date.value=opsToday();closeModal('wasteModal');toast('تم تسجيل الهدر وخصمه من المخزون');
+ data.inventoryMovements.push({id:crypto.randomUUID(),createdAt:new Date().toISOString(),itemId:item.id,type:'هدر / تالف',quantity:qty,date:x.date,reason:x.reason+' — '+(x.notes||'')});save();e.target.reset();e.target.elements.date.value=opsToday();closeModal('wasteModal');toast('تم تسجيل الهدر وخصمه من المخزون');
 });
 
 let staffOcrWorker=null;
