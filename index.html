@@ -1624,6 +1624,20 @@ function printFinanceReport(){
  const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير الخزينة والمحاسبة | بيلا روز</title><style>'+css+'</style></head><body><main class="report"><header class="hero"><div class="brand">BELLA ROSE · FINANCE & ACCOUNTING</div><h1>تقرير الخزينة والمحاسبة</h1><p>التقرير المالي التفصيلي لحركة الإيرادات والمصروفات والمشتريات</p><div class="hero-meta"><span>الفترة: <b>'+from+'</b> — <b>'+to+'</b></span><span>نوع الحركة: <b>'+typeLabel+'</b></span><span>طريقة الدفع: <b>'+methodLabel+'</b></span><span>تاريخ الإصدار: <b>'+generated+'</b></span></div></header><h2 class="section-title">المؤشرات المالية</h2><section class="kpis">'+summary+'</section><h2 class="section-title">التحليل المالي</h2><section class="columns"><div class="box"><h3>توزيع طرق الدفع</h3>'+methods+'</div><div class="box"><h3>ملخص أنواع الحركة</h3>'+types+'</div></section><h2 class="section-title">تفاصيل الحركات المالية</h2><div style="font-size:10px;color:#81747b;margin:-5px 0 9px">'+count+'</div><section class="tablewrap">'+table+'</section><footer class="footer"><span>بيلا روز — نظام الإدارة المالية</span><span>هذا التقرير مستخرج آلياً من سجلات النظام وفق عوامل التصفية المحددة.</span></footer></main><script>window.onload=()=>setTimeout(()=>window.print(),350)<\\/script></body></html>';
  w.document.open();w.document.write(html);w.document.close();fixRiyalSymbolsInWindow(w);
 }
+function describeCashierAuditDiff(before,after){
+ const changes=[];
+ if(String(before?.paymentMethod||'')!==String(after?.paymentMethod||''))changes.push('تغيير طريقة الدفع: '+(before?.paymentMethod||'غير محدد')+' ← '+(after?.paymentMethod||'غير محدد'));
+ const key=item=>String(item?.menuItemId||item?.itemName||'').trim();
+ const summarize=items=>{const map=new Map();(Array.isArray(items)?items:[]).forEach(item=>{const k=key(item);if(!k)return;const row=map.get(k)||{name:String(item.itemName||'صنف'),quantity:0,unitPrice:Number(item.unitPrice||0)};row.quantity+=Number(item.quantity||0);row.unitPrice=Number(item.unitPrice||0);map.set(k,row);});return map;};
+ const oldItems=summarize(before?.items),newItems=summarize(after?.items),keys=new Set([...oldItems.keys(),...newItems.keys()]);
+ const added=[],removed=[],qty=[],prices=[];
+ keys.forEach(k=>{const old=oldItems.get(k),now=newItems.get(k);if(!old&&now)added.push(now.name);else if(old&&!now)removed.push(old.name);else if(old&&now){if(old.quantity!==now.quantity)qty.push(old.name+': '+old.quantity+' ← '+now.quantity);if(old.unitPrice!==now.unitPrice)prices.push(old.name+': '+money(old.unitPrice)+' ← '+money(now.unitPrice));}});
+ if(added.length)changes.push('إضافة أصناف: '+added.join('، '));
+ if(removed.length)changes.push('حذف أصناف: '+removed.join('، '));
+ if(qty.length)changes.push('تعديل الكميات: '+qty.join('، '));
+ if(prices.length)changes.push('تعديل الأسعار: '+prices.join('، '));
+ return changes;
+}
 async function renderCashierAudit(){
  const host=document.getElementById('cashierAuditTable');if(!host)return;
  host.innerHTML='<div class="muted text-center py-8">جارٍ تحميل سجل الطلبات...</div>';
@@ -1648,7 +1662,8 @@ async function renderCashierAudit(){
    const statusClass=record.status==='cancelled'?'text-red-700':record.status==='completed'?'text-emerald-700':'text-amber-700';
    const itemText=items.length?items.map(item=>esc(item.itemName||'صنف')+' × '+esc(item.quantity)+' — '+money(item.total??Number(item.quantity||0)*Number(item.unitPrice||0))).join('<br>'):'—';
    const originalText=(Array.isArray(original.items)?original.items:[]).map(item=>esc(item.itemName||'صنف')+' × '+esc(item.quantity)+' — '+money(Number(item.quantity||0)*Number(item.unitPrice||0))).join('<br>')||'—';
-   const eventText=events.length?events.map(event=>'<div class="py-1 border-b last:border-0"><b>'+esc(event.action||'تحديث')+'</b> <span class="muted text-xs">'+(event.at?esc(new Date(event.at).toLocaleString('ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh'})):'')+'</span><div class="text-xs muted">'+esc((event.changes||[]).join('، '))+'</div></div>').join(''):'<span class="muted">لا توجد تعديلات مسجلة.</span>';
+   const diffSummary=describeCashierAuditDiff(original,current);
+   const eventText=(events.length?events.map(event=>'<div class="py-1 border-b last:border-0"><b>'+esc(event.action||'تحديث')+'</b> <span class="muted text-xs">'+(event.at?esc(new Date(event.at).toLocaleString('ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh'})):'')+'</span><div class="text-xs muted">'+esc((event.changes||[]).join('، '))+'</div></div>').join(''):'<span class="muted">لا توجد إجراءات مسجلة.</span>')+(diffSummary.length?'<div class="mt-2 rounded-lg bg-rose-50 p-2"><div class="text-xs font-black mb-1">ملخص التغييرات الفعلية بين الطلب الأصلي والنهائي</div>'+diffSummary.map(change=>'<div class="text-xs font-bold text-rose-900">• '+esc(change)+'</div>').join('')+'</div>':'');
    const deleteAction=record.status==='open'?'—':'<button class="btn soft !py-1 !px-3 text-red-700" type="button" data-order-id="'+esc(record.orderId||'')+'" data-invoice-no="'+esc(record.invoiceNo||current.invoiceNo||'')+'" onclick="deleteCashierAuditRecord(this.dataset.orderId,this.dataset.invoiceNo)">حذف السجل</button>';
    return '<tr><td><b>'+esc(record.invoiceNo||current.invoiceNo||'—')+'</b><div class="text-xs muted">'+esc(current.date||'')+'</div></td><td><span class="font-bold '+statusClass+'">'+status+'</span></td><td>'+esc(current.tableNumber||'—')+'</td><td>'+itemText+'</td><td class="font-bold">'+money(amount)+'</td><td><details><summary class="cursor-pointer font-bold text-rose-800">عرض التفاصيل ('+events.length+')</summary><div class="mt-2 min-w-64"><div class="text-xs font-bold mb-1">الطلب الأصلي</div><div class="text-xs muted mb-2">'+originalText+'</div><div class="text-xs font-bold mb-1">سجل التعديلات والإجراءات</div>'+eventText+'</div></details></td><td>'+deleteAction+'</td></tr>';
   });
