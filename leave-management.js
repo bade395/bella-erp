@@ -70,7 +70,7 @@ function saveRequest(ev){
 }
 function approve(id,status){
  const x=data.staffLeaves.find(v=>String(v.id)===String(id));if(!x)return;
- if(status==='approved'&&!['paid','unpaid'].includes(x.payType||(x.type==='unpaid'?'unpaid':x.type==='extra'?'review':'paid'))){toast('حدد الأثر المالي للإجازة من تعديل الطلب قبل الاعتماد');return;}
+ if(status==='approved'&&!['paid','unpaid'].includes(x.payType||(x.type==='unpaid'?'unpaid':x.type==='extra'?'review':'paid'))){toast('حدد الأثر المالي للإجازة من تعديل الطلب قبل الاعتماد');return;}if(status==='approved'&&x.type==='chairman'&&x.payType==='unpaid'){toast('إجازة رئيس مجلس الإدارة لا تخصم من الراتب');return;}if(status==='approved'&&x.type==='unpaid'&&x.payType!=='unpaid'){toast('الإجازة بدون راتب يجب أن تسجل بدون راتب');return;}
  if(status==='approved'&&x.type==='annual'){const e=employee(x.employeeId);if(!e||!hireDate(e)||balance(e,id).remaining<Number(x.days||daysInclusive(x.start,x.end))){toast('لا يمكن الاعتماد: الرصيد السنوي غير كافٍ أو تاريخ التعيين غير مسجل');return;}}
  const action=status==='approved'?'اعتماد':status==='rejected'?'رفض':'إلغاء الاعتماد';
  if(!confirm('تأكيد '+action+' طلب الإجازة؟'))return;
