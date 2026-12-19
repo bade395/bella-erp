@@ -18,11 +18,35 @@ const orderFingerprint = value => JSON.stringify({
 });
 const describeOrderChanges = (before, after) => {
   const changes = [];
+  if (String(before?.paymentMethod || "") !== String(after?.paymentMethod || "")) changes.push("تغيير طريقة الدفع: " + (before?.paymentMethod || "غير محدد") + " ← " + (after?.paymentMethod || "غير محدد"));
+  const key = item => String(item?.menuItemId || item?.itemName || "").trim();
+  const summarize = items => {
+    const map = new Map();
+    (Array.isArray(items) ? items : []).forEach(item => {
+      const k = key(item); if (!k) return;
+      const row = map.get(k) || { name: String(item.itemName || "صنف"), quantity: 0, unitPrice: Number(item.unitPrice || 0) };
+      row.quantity += Number(item.quantity || 0); row.unitPrice = Number(item.unitPrice || 0); map.set(k, row);
+    });
+    return map;
+  };
+  const oldItems = summarize(before?.items), newItems = summarize(after?.items);
+  const added = [], removed = [], quantities = [], prices = [];
+  for (const k of new Set([...oldItems.keys(), ...newItems.keys()])) {
+    const oldItem = oldItems.get(k), newItem = newItems.get(k);
+    if (!oldItem && newItem) added.push(newItem.name);
+    else if (oldItem && !newItem) removed.push(oldItem.name);
+    else if (oldItem && newItem) {
+      if (oldItem.quantity !== newItem.quantity) quantities.push(newItem.name + ": " + oldItem.quantity + " ← " + newItem.quantity);
+      if (oldItem.unitPrice !== newItem.unitPrice) prices.push(newItem.name + ": " + oldItem.unitPrice + " ← " + newItem.unitPrice);
+    }
+  }
+  if (added.length) changes.push("إضافة أصناف: " + added.join("، "));
+  if (removed.length) changes.push("حذف أصناف: " + removed.join("، "));
+  if (quantities.length) changes.push("تعديل الكميات: " + quantities.join("، "));
+  if (prices.length) changes.push("تعديل الأسعار: " + prices.join("، "));
   if (String(before?.tableNumber || "") !== String(after?.tableNumber || "")) changes.push("تغيير رقم الطاولة");
-  if (String(before?.paymentMethod || "") !== String(after?.paymentMethod || "")) changes.push("تغيير طريقة الدفع");
   if (String(before?.date || "") !== String(after?.date || "")) changes.push("تغيير تاريخ الطلب");
   if (String(before?.desc || "") !== String(after?.desc || "")) changes.push("تعديل وصف الطلب");
-  if (JSON.stringify(before?.items || []) !== JSON.stringify(after?.items || [])) changes.push("تعديل الأصناف أو الكميات أو الأسعار");
   return changes.length ? changes : ["تعديل بيانات الطلب"];
 };
 
