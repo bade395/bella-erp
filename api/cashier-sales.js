@@ -107,9 +107,20 @@ module.exports = async function handler(req, res) {
     }
     const amount = Math.round(items.reduce((sum, item) => sum + item.total, 0) * 100) / 100;
     const id = crypto.randomUUID();
-    // Preserve the number assigned when the cashier order was first saved as an open order.
-    // Only generate a new number for sales that were not converted from an existing open order.
-    const invoiceNo = linkedDraft?.invoiceNo || ("BR-" + Date.now() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase());
+    // Keep cashier invoice numbers short: BR- followed by four random uppercase letters/digits.
+    // Check completed and open orders before accepting a code to avoid collisions.
+    let invoiceNo = linkedDraft?.invoiceNo || "";
+    if (!invoiceNo) {
+      const usedInvoiceNumbers = new Set((Array.isArray(payload.transactions) ? payload.transactions : []).map(item => String(item?.invoiceNo || "").toUpperCase()));
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const code = Array.from({ length: 4 }, () => "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[crypto.randomInt(36)]).join("");
+        const candidate = "BR-" + code;
+        if (usedInvoiceNumbers.has(candidate)) continue;
+        const duplicate = await client.query("SELECT 1 FROM bella_cashier_open_invoices WHERE invoice_no = $1 LIMIT 1", [candidate]);
+        if (!duplicate.rowCount) { invoiceNo = candidate; break; }
+      }
+      if (!invoiceNo) throw new Error("تعذر إنشاء رقم فاتورة فريد، حاول مرة أخرى.");
+    }
     const createdAt = linkedDraft?.createdAt || new Date().toISOString();
     const sale = {
       id, type: "income", status: "مكتملة", cashierOrder: true, date, createdAt, paymentMethod: String(body.paymentMethod),
