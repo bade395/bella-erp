@@ -1624,28 +1624,39 @@ function printFinanceReport(){
  const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير الخزينة والمحاسبة | بيلا روز</title><style>'+css+'</style></head><body><main class="report"><header class="hero"><div class="brand">BELLA ROSE · FINANCE & ACCOUNTING</div><h1>تقرير الخزينة والمحاسبة</h1><p>التقرير المالي التفصيلي لحركة الإيرادات والمصروفات والمشتريات</p><div class="hero-meta"><span>الفترة: <b>'+from+'</b> — <b>'+to+'</b></span><span>نوع الحركة: <b>'+typeLabel+'</b></span><span>طريقة الدفع: <b>'+methodLabel+'</b></span><span>تاريخ الإصدار: <b>'+generated+'</b></span></div></header><h2 class="section-title">المؤشرات المالية</h2><section class="kpis">'+summary+'</section><h2 class="section-title">التحليل المالي</h2><section class="columns"><div class="box"><h3>توزيع طرق الدفع</h3>'+methods+'</div><div class="box"><h3>ملخص أنواع الحركة</h3>'+types+'</div></section><h2 class="section-title">تفاصيل الحركات المالية</h2><div style="font-size:10px;color:#81747b;margin:-5px 0 9px">'+count+'</div><section class="tablewrap">'+table+'</section><footer class="footer"><span>بيلا روز — نظام الإدارة المالية</span><span>هذا التقرير مستخرج آلياً من سجلات النظام وفق عوامل التصفية المحددة.</span></footer></main><script>window.onload=()=>setTimeout(()=>window.print(),350)<\\/script></body></html>';
  w.document.open();w.document.write(html);w.document.close();fixRiyalSymbolsInWindow(w);
 }
-async function renderCashierAudit(){
+async async function renderCashierAudit(){
  const host=document.getElementById('cashierAuditTable');if(!host)return;
  host.innerHTML='<div class="muted text-center py-8">جارٍ تحميل سجل الطلبات...</div>';
  try{
   const response=await fetch('/api/cashier-invoices?audit=1',{cache:'no-store',credentials:'same-origin'});
   const result=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(result.error||'تعذر تحميل سجل طلبات الكاشير');
-  const records=Array.isArray(result.records)?result.records:[];
-  const rows=records.slice().sort((a,b)=>String(b.updatedAt||b.completedAt||b.cancelledAt||'').localeCompare(String(a.updatedAt||a.completedAt||a.cancelledAt||''))).map(record=>{
+  const records=Array.isArray(result.records)?result.records:[],active=window.cashierAuditActiveTab||'open';
+  const groups=[
+   {id:'open',label:'المفتوح',match:r=>r.status==='open'},
+   {id:'completed-clean',label:'المكتمل بدون تعديلات',match:r=>r.status==='completed'&&!r.hasChanges},
+   {id:'completed-edited',label:'المكتمل بعد التعديل',match:r=>r.status==='completed'&&!!r.hasChanges},
+   {id:'cancelled',label:'الملغي',match:r=>r.status==='cancelled'}
+  ];
+  const counts=Object.fromEntries(groups.map(g=>[g.id,records.filter(g.match).length]));
+  const tabs='<div class="grid grid-cols-2 xl:grid-cols-4 gap-2 mb-4">'+groups.map(g=>'<button type="button" class="btn '+(active===g.id?'primary':'soft')+' !py-3" onclick="setCashierAuditTab(\''+g.id+'\')"><span class="block font-bold">'+g.label+'</span><span class="text-xs opacity-80">'+counts[g.id]+' طلب</span></button>').join('')+'</div>';
+  const group=groups.find(g=>g.id===active)||groups[0];
+  const rows=records.filter(group.match).slice().sort((a,b)=>String(b.updatedAt||b.completedAt||b.cancelledAt||'').localeCompare(String(a.updatedAt||a.completedAt||a.cancelledAt||''))).map(record=>{
    const current=record.current||{},original=record.original||{},items=Array.isArray(current.items)?current.items:[],events=Array.isArray(record.events)?record.events:[];
    const amount=Number(current.amount||items.reduce((sum,item)=>sum+Number(item.total||Number(item.quantity||0)*Number(item.unitPrice||0)),0));
-   const status=record.status==='cancelled'?'ملغي':record.status==='completed'?'مكتمل بعد تعديل':'مفتوح';
+   const status=record.status==='cancelled'?'ملغي':record.status==='completed'?(record.hasChanges?'مكتمل بعد تعديل':'مكتمل بدون تعديلات'):'مفتوح';
    const statusClass=record.status==='cancelled'?'text-red-700':record.status==='completed'?'text-emerald-700':'text-amber-700';
    const itemText=items.length?items.map(item=>esc(item.itemName||'صنف')+' × '+esc(item.quantity)+' — '+money(item.total??Number(item.quantity||0)*Number(item.unitPrice||0))).join('<br>'):'—';
    const originalText=(Array.isArray(original.items)?original.items:[]).map(item=>esc(item.itemName||'صنف')+' × '+esc(item.quantity)+' — '+money(Number(item.quantity||0)*Number(item.unitPrice||0))).join('<br>')||'—';
    const eventText=events.length?events.map(event=>'<div class="py-1 border-b last:border-0"><b>'+esc(event.action||'تحديث')+'</b> <span class="muted text-xs">'+(event.at?esc(new Date(event.at).toLocaleString('ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh'})):'')+'</span><div class="text-xs muted">'+esc((event.changes||[]).join('، '))+'</div></div>').join(''):'<span class="muted">لا توجد تعديلات مسجلة.</span>';
    const deleteAction=record.status==='open'?'—':'<button class="btn soft !py-1 !px-3 text-red-700" type="button" data-order-id="'+esc(record.orderId||'')+'" data-invoice-no="'+esc(record.invoiceNo||current.invoiceNo||'')+'" onclick="deleteCashierAuditRecord(this.dataset.orderId,this.dataset.invoiceNo)">حذف السجل</button>';
-   return '<tr><td><b>'+esc(record.invoiceNo||current.invoiceNo||'—')+'</b><div class="text-xs muted">'+esc(current.date||'')+'</div></td><td><span class="font-bold '+statusClass+'">'+status+'</span>'+(record.hasChanges?'<div class="text-xs muted">به تعديلات</div>':'')+'</td><td>'+esc(current.tableNumber||'—')+'</td><td>'+itemText+'</td><td class="font-bold">'+money(amount)+'</td><td><details><summary class="cursor-pointer font-bold text-rose-800">عرض التفاصيل ('+events.length+')</summary><div class="mt-2 min-w-64"><div class="text-xs font-bold mb-1">الطلب الأصلي</div><div class="text-xs muted mb-2">'+originalText+'</div><div class="text-xs font-bold mb-1">سجل التعديلات والإجراءات</div>'+eventText+'</div></details></td><td>'+deleteAction+'</td></tr>';
+   return '<tr><td><b>'+esc(record.invoiceNo||current.invoiceNo||'—')+'</b><div class="text-xs muted">'+esc(current.date||'')+'</div></td><td><span class="font-bold '+statusClass+'">'+status+'</span></td><td>'+esc(current.tableNumber||'—')+'</td><td>'+itemText+'</td><td class="font-bold">'+money(amount)+'</td><td><details><summary class="cursor-pointer font-bold text-rose-800">عرض التفاصيل ('+events.length+')</summary><div class="mt-2 min-w-64"><div class="text-xs font-bold mb-1">الطلب الأصلي</div><div class="text-xs muted mb-2">'+originalText+'</div><div class="text-xs font-bold mb-1">سجل التعديلات والإجراءات</div>'+eventText+'</div></details></td><td>'+deleteAction+'</td></tr>';
   });
-  host.innerHTML=table(['رقم الطلب / التاريخ','الحالة','الطاولة','الأصناف الحالية','الإجمالي','التعديلات والتفاصيل','إجراء'],rows);
+  const tableHtml=table(['رقم الطلب / التاريخ','الحالة','الطاولة','الأصناف','الإجمالي','التفاصيل','إجراء'],rows);
+  host.innerHTML=tabs+'<div class="panel p-3"><div class="font-black text-lg mb-3">'+group.label+' <span class="muted text-sm">('+counts[group.id]+')</span></div>'+(rows.length?tableHtml:'<div class="muted text-center py-8">لا توجد طلبات في هذا القسم.</div>')+'</div>';
  }catch(error){host.innerHTML='<div class="notice error" style="display:block">'+esc(error.message)+'</div>';}
 }
+function setCashierAuditTab(tab){window.cashierAuditActiveTab=tab;renderCashierAudit();}
 async function deleteCashierAuditRecord(orderId, invoiceNo){
  if(!orderId)return;
  if(!confirm('تأكيد حذف سجل الطلب '+invoiceNo+'؟\\nسيتم حذف سجل المراجعة فقط، ولن تتأثر المبيعات أو الفاتورة أو الخزينة.'))return;
