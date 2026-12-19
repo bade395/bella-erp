@@ -31,6 +31,16 @@ module.exports = async function handler(req, res) {
       const result = await db.query("SELECT payload FROM bella_cashier_open_invoices ORDER BY updated_at DESC");
       return res.status(200).json({ invoices: result.rows.map(row => row.payload).filter(x => x && x.status === "open") });
     }
+    if (req.method === "DELETE" && String(req.query?.audit || "") === "1") {
+      if (!verifySession(req)) return res.status(401).json({ error: "Unauthorized" });
+      const auditId = String(req.query?.id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(auditId)) {
+        return res.status(400).json({ error: "رقم سجل الطلب غير صحيح." });
+      }
+      const deleted = await db.query("DELETE FROM bella_cashier_order_audit WHERE order_id = $1 RETURNING order_id", [auditId]);
+      if (!deleted.rowCount) return res.status(404).json({ error: "سجل الطلب غير موجود أو سبق حذفه." });
+      return res.status(200).json({ ok: true, deletedId: auditId });
+    }
     if (req.method === "DELETE") {
       const id = String(req.query?.id || "");
       const ownerKey = String(req.query?.ownerKey || "");

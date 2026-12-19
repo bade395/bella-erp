@@ -1640,10 +1640,22 @@ async function renderCashierAudit(){
    const itemText=items.length?items.map(item=>esc(item.itemName||'صنف')+' × '+esc(item.quantity)+' — '+money(item.total??Number(item.quantity||0)*Number(item.unitPrice||0))).join('<br>'):'—';
    const originalText=(Array.isArray(original.items)?original.items:[]).map(item=>esc(item.itemName||'صنف')+' × '+esc(item.quantity)+' — '+money(Number(item.quantity||0)*Number(item.unitPrice||0))).join('<br>')||'—';
    const eventText=events.length?events.map(event=>'<div class="py-1 border-b last:border-0"><b>'+esc(event.action||'تحديث')+'</b> <span class="muted text-xs">'+(event.at?esc(new Date(event.at).toLocaleString('ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh'})):'')+'</span><div class="text-xs muted">'+esc((event.changes||[]).join('، '))+'</div></div>').join(''):'<span class="muted">لا توجد تعديلات مسجلة.</span>';
-   return '<tr><td><b>'+esc(record.invoiceNo||current.invoiceNo||'—')+'</b><div class="text-xs muted">'+esc(current.date||'')+'</div></td><td><span class="font-bold '+statusClass+'">'+status+'</span>'+(record.hasChanges?'<div class="text-xs muted">به تعديلات</div>':'')+'</td><td>'+esc(current.tableNumber||'—')+'</td><td>'+itemText+'</td><td class="font-bold">'+money(amount)+'</td><td><details><summary class="cursor-pointer font-bold text-rose-800">عرض التفاصيل ('+events.length+')</summary><div class="mt-2 min-w-64"><div class="text-xs font-bold mb-1">الطلب الأصلي</div><div class="text-xs muted mb-2">'+originalText+'</div><div class="text-xs font-bold mb-1">سجل التعديلات والإجراءات</div>'+eventText+'</div></details></td></tr>';
+   const deleteAction=record.status==='open'?'—':'<button class="btn soft !py-1 !px-3 text-red-700" type="button" onclick="deleteCashierAuditRecord(\''+esc(record.orderId||'')+'\',\''+esc(record.invoiceNo||current.invoiceNo||'')+'\')">حذف السجل</button>';
+   return '<tr><td><b>'+esc(record.invoiceNo||current.invoiceNo||'—')+'</b><div class="text-xs muted">'+esc(current.date||'')+'</div></td><td><span class="font-bold '+statusClass+'">'+status+'</span>'+(record.hasChanges?'<div class="text-xs muted">به تعديلات</div>':'')+'</td><td>'+esc(current.tableNumber||'—')+'</td><td>'+itemText+'</td><td class="font-bold">'+money(amount)+'</td><td><details><summary class="cursor-pointer font-bold text-rose-800">عرض التفاصيل ('+events.length+')</summary><div class="mt-2 min-w-64"><div class="text-xs font-bold mb-1">الطلب الأصلي</div><div class="text-xs muted mb-2">'+originalText+'</div><div class="text-xs font-bold mb-1">سجل التعديلات والإجراءات</div>'+eventText+'</div></details></td><td>'+deleteAction+'</td></tr>';
   });
-  host.innerHTML=table(['رقم الطلب / التاريخ','الحالة','الطاولة','الأصناف الحالية','الإجمالي','التعديلات والتفاصيل'],rows);
+  host.innerHTML=table(['رقم الطلب / التاريخ','الحالة','الطاولة','الأصناف الحالية','الإجمالي','التعديلات والتفاصيل','إجراء'],rows);
  }catch(error){host.innerHTML='<div class="notice error" style="display:block">'+esc(error.message)+'</div>';}
+}
+async function deleteCashierAuditRecord(orderId, invoiceNo){
+ if(!orderId)return;
+ if(!confirm('تأكيد حذف سجل الطلب '+invoiceNo+'؟\\nسيتم حذف سجل المراجعة فقط، ولن تتأثر المبيعات أو الفاتورة أو الخزينة.'))return;
+ try{
+  const response=await fetch('/api/cashier-invoices?audit=1&id='+encodeURIComponent(orderId),{method:'DELETE',cache:'no-store',credentials:'same-origin'});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'تعذر حذف سجل الطلب');
+  toast('تم حذف سجل المراجعة فقط');
+  await renderCashierAudit();
+ }catch(error){toast(error.message||'تعذر حذف سجل الطلب');}
 }
 function render(){ensureOpsData();const dashboardMonth=document.getElementById('dashboardMonth')?.value||new Date().toISOString().slice(0,7);let t=totals(dashboardMonth),today=new Date().toISOString().slice(0,10);document.getElementById('today').textContent=new Date().toLocaleDateString('ar-SA-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const monthTx=data.transactions.filter(x=>String(x.date||'').startsWith(dashboardMonth)),dashboardSalesTotal=monthTx.filter(x=>x.type==='income').reduce((a,x)=>a+Number(x.amount||0),0),expenseTotal=monthTx.filter(x=>x.type==='expense'&&!x.purchaseId&&x.category!=='مشتريات مخزون').reduce((a,x)=>a+Number(x.amount||0),0),purchaseTotal=monthTx.filter(x=>x.type==='expense'&&(x.purchaseId||x.category==='مشتريات مخزون')).reduce((a,x)=>a+Number(x.amount||0),0);
