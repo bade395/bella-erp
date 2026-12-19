@@ -33,8 +33,8 @@ const describeOrderChanges = (before, after) => {
   const added = [], removed = [], quantities = [], prices = [];
   for (const k of new Set([...oldItems.keys(), ...newItems.keys()])) {
     const oldItem = oldItems.get(k), newItem = newItems.get(k);
-    if (!oldItem && newItem) added.push(newItem.name);
-    else if (oldItem && !newItem) removed.push(oldItem.name);
+    if (!oldItem && newItem) added.push(newItem);
+    else if (oldItem && !newItem) removed.push(oldItem);
     else if (oldItem && newItem) {
       if (oldItem.quantity !== newItem.quantity) quantities.push(newItem.name + ": " + oldItem.quantity + " → " + newItem.quantity);
       if (oldItem.unitPrice !== newItem.unitPrice) prices.push(newItem.name + ": " + oldItem.unitPrice + " → " + newItem.unitPrice);
