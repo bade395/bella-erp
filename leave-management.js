@@ -25,5 +25,5 @@ function statusName(s){return({pending:'بانتظار الاعتماد',approve
 window.bellaLeaveAction=approve;window.bellaLeaveEdit=open;
 const oldRender=window.render;if(typeof oldRender==='function'&&!window.__bellaLeaveRenderWrapped){window.__bellaLeaveRenderWrapped=true;window.render=function(){const r=oldRender.apply(this,arguments);render();return r;};}
 $('leaveAdd').onclick=()=>open();$('leaveFilter').onchange=render;
-if(typeof window.render==='function')render();
+ensurePage();modal();$('leaveAdd').onclick=()=>open();$('leaveFilter').onchange=render;if(typeof window.render==='function')render();
 })();
