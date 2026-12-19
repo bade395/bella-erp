@@ -1,8 +1,10 @@
 const { safeEqual, createSession, verifySession, sessionCookie } = require("../lib/auth");
+const employeePortal = require("../lib/employee-portal");
 const { getPool } = require("../lib/db");
 
 const attempts = new Map();
 module.exports = async function handler(req, res) {
+  if (req.query?.portal === "1") return employeePortal(req, res);
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   if (req.method === "GET") {
