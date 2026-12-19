@@ -1624,7 +1624,7 @@ function printFinanceReport(){
  const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير الخزينة والمحاسبة | بيلا روز</title><style>'+css+'</style></head><body><main class="report"><header class="hero"><div class="brand">BELLA ROSE · FINANCE & ACCOUNTING</div><h1>تقرير الخزينة والمحاسبة</h1><p>التقرير المالي التفصيلي لحركة الإيرادات والمصروفات والمشتريات</p><div class="hero-meta"><span>الفترة: <b>'+from+'</b> — <b>'+to+'</b></span><span>نوع الحركة: <b>'+typeLabel+'</b></span><span>طريقة الدفع: <b>'+methodLabel+'</b></span><span>تاريخ الإصدار: <b>'+generated+'</b></span></div></header><h2 class="section-title">المؤشرات المالية</h2><section class="kpis">'+summary+'</section><h2 class="section-title">التحليل المالي</h2><section class="columns"><div class="box"><h3>توزيع طرق الدفع</h3>'+methods+'</div><div class="box"><h3>ملخص أنواع الحركة</h3>'+types+'</div></section><h2 class="section-title">تفاصيل الحركات المالية</h2><div style="font-size:10px;color:#81747b;margin:-5px 0 9px">'+count+'</div><section class="tablewrap">'+table+'</section><footer class="footer"><span>بيلا روز — نظام الإدارة المالية</span><span>هذا التقرير مستخرج آلياً من سجلات النظام وفق عوامل التصفية المحددة.</span></footer></main><script>window.onload=()=>setTimeout(()=>window.print(),350)<\\/script></body></html>';
  w.document.open();w.document.write(html);w.document.close();fixRiyalSymbolsInWindow(w);
 }
-async async function renderCashierAudit(){
+async function renderCashierAudit(){
  const host=document.getElementById('cashierAuditTable');if(!host)return;
  host.innerHTML='<div class="muted text-center py-8">جارٍ تحميل سجل الطلبات...</div>';
  try{
