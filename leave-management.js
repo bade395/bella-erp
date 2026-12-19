@@ -36,22 +36,22 @@ function ensurePage(){
 function modal(){
  if($('leaveModal'))return;
  const m=document.createElement('div');m.id='leaveModal';m.className='fixed inset-0 bg-black/40 z-[75] hidden items-center justify-center p-3';
- m.innerHTML='<div class="panel p-5 w-full max-w-2xl max-h-[92vh] overflow-y-auto"><div class="flex justify-between mb-4"><h3 class="font-black text-xl" id="leaveModalTitle">تسجيل طلب إجازة</h3><button type="button" id="leaveClose">✕</button></div><form id="leaveForm" class="grid grid-cols-1 md:grid-cols-2 gap-3"><input type="hidden" name="id"><label class="text-sm font-bold">الموظف<select class="field mt-1" name="employeeId" required></select></label><label class="text-sm font-bold">نوع الإجازة<select class="field mt-1" name="type">__TYPE_OPTIONS__</select></label><label class="text-sm font-bold">من تاريخ<input class="field mt-1" type="date" name="start" required></label><label class="text-sm font-bold">إلى تاريخ<input class="field mt-1" type="date" name="end" required></label><label class="text-sm font-bold md:col-span-2">ملاحظات / مرجع الموافقة<textarea class="field mt-1" name="notes" rows="2" maxlength="1000"></textarea></label><div class="md:col-span-2 text-xs muted" id="leaveTypeHint"></div><div class="md:col-span-2 flex justify-end gap-2"><button type="button" class="btn soft" id="leaveCancel">إلغاء</button><button class="btn primary" type="submit">حفظ الطلب</button></div></form></div>';
+ m.innerHTML='<div class="panel p-5 w-full max-w-2xl max-h-[92vh] overflow-y-auto"><div class="flex justify-between mb-4"><h3 class="font-black text-xl" id="leaveModalTitle">تسجيل طلب إجازة</h3><button type="button" id="leaveClose">✕</button></div><form id="leaveForm" class="grid grid-cols-1 md:grid-cols-2 gap-3"><input type="hidden" name="id"><label class="text-sm font-bold">الموظف<select class="field mt-1" name="employeeId" required></select></label><label class="text-sm font-bold">نوع الإجازة<select class="field mt-1" name="type">__TYPE_OPTIONS__</select></label><label class="text-sm font-bold">أثر الإجازة على الراتب<select class="field mt-1" name="payType" required><option value="paid">إجازة مدفوعة — لا تخصم من الراتب</option><option value="unpaid">إجازة بدون راتب — تخصم أيامها</option><option value="review">يتطلب تحديد الأثر المالي</option></select></label><label class="text-sm font-bold">من تاريخ<input class="field mt-1" type="date" name="start" required></label><label class="text-sm font-bold">إلى تاريخ<input class="field mt-1" type="date" name="end" required></label><label class="text-sm font-bold md:col-span-2">ملاحظات / مرجع الموافقة<textarea class="field mt-1" name="notes" rows="2" maxlength="1000"></textarea></label><div class="md:col-span-2 text-xs muted" id="leaveTypeHint"></div><div class="md:col-span-2 flex justify-end gap-2"><button type="button" class="btn soft" id="leaveCancel">إلغاء</button><button class="btn primary" type="submit">حفظ الطلب</button></div></form></div>';
  m.innerHTML=m.innerHTML.replace('__TYPE_OPTIONS__',Object.entries(TYPES).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join(''));
  document.body.appendChild(m);const close=()=>{m.classList.add('hidden');m.classList.remove('flex');};
- $('leaveClose').onclick=$('leaveCancel').onclick=close;$('leaveForm').elements.type.onchange=hint;$('leaveForm').onsubmit=saveRequest;
+ $('leaveClose').onclick=$('leaveCancel').onclick=close;$('leaveForm').elements.type.onchange=()=>{const t=$('leaveForm').elements.type.value,p=$('leaveForm').elements.payType;p.value=t==='unpaid'?'unpaid':t==='extra'?'review':'paid';hint();};$('leaveForm').onsubmit=saveRequest;
 }
 function hint(){
  const t=$('leaveForm').elements.type.value,el=$('leaveTypeHint');
- const msg={annual:'تُحتسب المدة بالأيام التقويمية، ويُخصم الرصيد بعد الاعتماد فقط.',chairman:'قرار رئيس مجلس الإدارة: لا تُخصم من رصيد الإجازة السنوية ولا من الراتب.',extra:'إجازة إضافية وفق سياسة Bella Roses: لا تُخصم من رصيد الإجازة السنوية. يُحدد أثرها المالي وفق السياسة أو الاعتماد المسجل.',sick:'إجازة مرضية: لا تُخصم من رصيد الإجازة السنوية. تُراجع المستندات والاستحقاق المالي النظامي قبل اعتماد أثرها على الراتب.',maternity:'إجازة ولادة: تُسجل مستقلة عن الرصيد السنوي، وتُراجع المستندات والمدة النظامية قبل الاعتماد.',unpaid:'إجازة بدون راتب: لا تُخصم من رصيد الإجازة السنوية، ويُسجل أثرها المالي وفق الاعتماد.',hajj:'إجازة حج: تُسجل مستقلة عن الرصيد السنوي، مع التحقق من شروط الاستحقاق النظامية.',exam:'إجازة اختبارات: تُسجل مستقلة عن الرصيد السنوي مع إرفاق ما يثبت مواعيد الاختبارات.'};
- el.textContent=msg[t]||'تُسجل الإجازة بنوعها ومرجعها، ولا يُخصم رصيد الإجازة السنوية إلا في الإجازة السنوية المعتمدة.';
+ const msg={annual:'تُحتسب المدة بالأيام التقويمية، ويُخصم الرصيد بعد الاعتماد فقط. اختر هل الإجازة مدفوعة أم بدون راتب.',chairman:'قرار رئيس مجلس الإدارة: لا تُخصم من رصيد الإجازة السنوية ولا من الراتب.',extra:'إجازة إضافية وفق سياسة Bella Roses: لا تُخصم من رصيد الإجازة السنوية. يُحدد أثرها المالي وفق السياسة أو الاعتماد المسجل.',sick:'إجازة مرضية: لا تُخصم من رصيد الإجازة السنوية. تُراجع المستندات والاستحقاق المالي النظامي قبل اعتماد أثرها على الراتب.',maternity:'إجازة ولادة: تُسجل مستقلة عن الرصيد السنوي، وتُراجع المستندات والمدة النظامية قبل الاعتماد.',unpaid:'إجازة بدون راتب: لا تُخصم من رصيد الإجازة السنوية، ويُسجل أثرها المالي وفق الاعتماد.',hajj:'إجازة حج: تُسجل مستقلة عن الرصيد السنوي، مع التحقق من شروط الاستحقاق النظامية.',exam:'إجازة اختبارات: تُسجل مستقلة عن الرصيد السنوي مع إرفاق ما يثبت مواعيد الاختبارات.'};
+ el.textContent=(msg[t]||'تُسجل الإجازة بنوعها ومرجعها، ولا يُخصم رصيد الإجازة السنوية إلا في الإجازة السنوية المعتمدة.')+' الأثر المالي المحدد هنا هو الذي سيُطبق تلقائيًا في مسير الرواتب.';
 }
 function open(id){
  store();modal();const f=$('leaveForm');f.reset();f.elements.id.value='';
  f.elements.employeeId.innerHTML='<option value="">اختر الموظف</option>'+(data.staff||[]).map(e=>'<option value="'+escv(e.id)+'">'+escv(e.name||'موظف بدون اسم')+'</option>').join('');
  f.elements.start.value=localToday();f.elements.end.value=localToday();
  const old=data.staffLeaves.find(x=>String(x.id)===String(id));
- if(old){for(const k of ['id','employeeId','type','start','end','notes'])f.elements[k].value=old[k]??'';}
+ if(old){for(const k of ['id','employeeId','type','start','end','notes'])f.elements[k].value=old[k]??'';f.elements.payType.value=old.payType||(old.type==='unpaid'?'unpaid':old.type==='extra'?'review':'paid');}else{f.elements.payType.value=f.elements.type.value==='extra'?'review':'paid';}
  $('leaveModalTitle').textContent=old?'تعديل طلب إجازة':'تسجيل طلب إجازة';hint();$('leaveModal').classList.remove('hidden');$('leaveModal').classList.add('flex');
 }
 function saveRequest(ev){
@@ -59,20 +59,22 @@ function saveRequest(ev){
  const f=ev.currentTarget,fd=new FormData(f),id=String(fd.get('id')||''),e=employee(fd.get('employeeId')),start=String(fd.get('start')),end=String(fd.get('end')),type=String(fd.get('type'));
  if(!e){toast('اختر موظفًا صحيحًا');return;}if(!start||!end||end<start){toast('تحقق من تاريخ بداية ونهاية الإجازة');return;}
  if(type==='annual'&&!hireDate(e)){toast('سجل تاريخ تعيين الموظف في ملفه الوظيفي أولًا');return;}
- const days=daysInclusive(start,end),old=data.staffLeaves.find(x=>String(x.id)===id);
+ const days=daysInclusive(start,end),old=data.staffLeaves.find(x=>String(x.id)===id),payType=String(fd.get('payType')||'');
+ if(!['paid','unpaid','review'].includes(payType)){toast('حدد الأثر المالي للإجازة');return;}if(type==='unpaid'&&payType!=='unpaid'){toast('نوع الإجازة بدون راتب يجب أن يسجل كإجازة بدون راتب');return;}if(type==='extra'&&payType==='review'&&old?.status==='approved'){toast('حدد هل الإجازة الإضافية مدفوعة أم بدون راتب قبل اعتمادها');return;}
  if(old?.status==='approved'&&!confirm('هذا الطلب معتمد بالفعل. هل تريد تعديل المدة أو البيانات مع إعادة التحقق من الرصيد؟'))return;
  if(type==='annual'&&balance(e,id).remaining<days){toast('الرصيد السنوي المتاح غير كافٍ');return;}
- const rec={...(old||{}),id:id||(crypto.randomUUID?.()||String(Date.now())),employeeId:String(e.id),type,start,end,days,notes:String(fd.get('notes')||'').trim(),status:old?.status||'pending',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+ const rec={...(old||{}),id:id||(crypto.randomUUID?.()||String(Date.now())),employeeId:String(e.id),type,start,end,days,payType,notes:String(fd.get('notes')||'').trim(),status:old?.status||'pending',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
  if(old)Object.assign(old,rec);else data.staffLeaves.push(rec);
  save();render();$('leaveModal').classList.add('hidden');$('leaveModal').classList.remove('flex');toast('تم حفظ طلب الإجازة');
  }catch(err){console.error('Bella leave save error',err);toast('تعذر حفظ الطلب؛ راجع بيانات النظام وحاول مرة أخرى');}
 }
 function approve(id,status){
  const x=data.staffLeaves.find(v=>String(v.id)===String(id));if(!x)return;
+ if(status==='approved'&&!['paid','unpaid'].includes(x.payType||(x.type==='unpaid'?'unpaid':x.type==='extra'?'review':'paid'))){toast('حدد الأثر المالي للإجازة من تعديل الطلب قبل الاعتماد');return;}
  if(status==='approved'&&x.type==='annual'){const e=employee(x.employeeId);if(!e||!hireDate(e)||balance(e,id).remaining<Number(x.days||daysInclusive(x.start,x.end))){toast('لا يمكن الاعتماد: الرصيد السنوي غير كافٍ أو تاريخ التعيين غير مسجل');return;}}
  const action=status==='approved'?'اعتماد':status==='rejected'?'رفض':'إلغاء الاعتماد';
  if(!confirm('تأكيد '+action+' طلب الإجازة؟'))return;
- x.status=status;x.reviewedAt=new Date().toISOString();x.reviewedBy='إدارة الموارد البشرية';x.updatedAt=x.reviewedAt;
+ x.payType=x.payType||(x.type==='unpaid'?'unpaid':x.type==='extra'?'review':'paid');x.status=status;x.reviewedAt=new Date().toISOString();x.reviewedBy='إدارة الموارد البشرية';x.updatedAt=x.reviewedAt;
  save();render();toast('تم '+action+' الطلب');
 }
 function deleteRejectedLeave(id){
