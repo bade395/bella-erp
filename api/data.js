@@ -59,8 +59,21 @@ module.exports = async function handler(req, res) {
     let result;
     try {
       await client.query("BEGIN");
-      const current = await client.query("SELECT payload FROM bella_app_state WHERE id = $1 FOR UPDATE", ["main"]);
+      const current = await client.query("SELECT payload, version FROM bella_app_state WHERE id = $1 FOR UPDATE", ["main"]);
       const existing = current.rows[0]?.payload || {};
+      const clientVersion = Number(req.headers["x-bella-state-version"]);
+      const currentVersion = Number(current.rows[0]?.version || 0);
+      if (Number.isFinite(clientVersion) && clientVersion < currentVersion) {
+        const incomingTransactions = Array.isArray(payload.transactions) ? payload.transactions : [];
+        const incomingIds = new Set(incomingTransactions.map(item => String(item?.id || "")).filter(Boolean));
+        const existingTransactions = Array.isArray(existing.transactions) ? existing.transactions : [];
+        const cashierSalesMissingFromSnapshot = existingTransactions.filter(item => {
+          const fromCashier = item?.cashierOrder === true ||
+            (String(item?.invoiceNo || "").startsWith("BR-") && String(item?.desc || "").startsWith("فاتورة بيع عبر رابط الكاشير"));
+          return fromCashier && item?.id && !incomingIds.has(String(item.id));
+        });
+        if (cashierSalesMissingFromSnapshot.length) payload.transactions = [...incomingTransactions, ...cashierSalesMissingFromSnapshot];
+      }
       // Older browser versions do not know about staffAdjustments; never let their full-state saves erase the new ledger.
       if (!Array.isArray(payload.staffAdjustments)) payload.staffAdjustments = Array.isArray(existing.staffAdjustments) ? existing.staffAdjustments : [];
       const mergedAttendance = JSON.parse(JSON.stringify(payload.attendance || {}));

@@ -3,6 +3,28 @@ const { getPool } = require("../lib/db");
 
 const attempts = new Map();
 const allowedPayments = new Set(["نقدي", "مدى", "تحويل بنكي", "بطاقة ائتمانية", "تطبيق توصيل"]);
+const orderFingerprint = value => JSON.stringify({
+  date: String(value?.date || ""),
+  paymentMethod: String(value?.paymentMethod || ""),
+  tableNumber: String(value?.tableNumber || ""),
+  desc: String(value?.desc || ""),
+  items: (Array.isArray(value?.items) ? value.items : []).map(item => ({
+    menuItemId: String(item.menuItemId || ""),
+    itemName: String(item.itemName || ""),
+    category: String(item.category || ""),
+    quantity: Number(item.quantity || 0),
+    unitPrice: Number(item.unitPrice || 0)
+  }))
+});
+const describeOrderChanges = (before, after) => {
+  const changes = [];
+  if (String(before?.tableNumber || "") !== String(after?.tableNumber || "")) changes.push("تغيير رقم الطاولة");
+  if (String(before?.paymentMethod || "") !== String(after?.paymentMethod || "")) changes.push("تغيير طريقة الدفع");
+  if (String(before?.date || "") !== String(after?.date || "")) changes.push("تغيير تاريخ الطلب");
+  if (String(before?.desc || "") !== String(after?.desc || "")) changes.push("تعديل وصف الطلب");
+  if (JSON.stringify(before?.items || []) !== JSON.stringify(after?.items || [])) changes.push("تعديل الأصناف أو الكميات أو الأسعار");
+  return changes.length ? changes : ["تعديل بيانات الطلب"];
+};
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -37,6 +59,7 @@ module.exports = async function handler(req, res) {
   const client = await getPool().connect();
   try {
     await client.query("CREATE TABLE IF NOT EXISTS bella_cashier_open_invoices (id UUID PRIMARY KEY, owner_key UUID NOT NULL, invoice_no TEXT NOT NULL, payload JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+    await client.query("CREATE TABLE IF NOT EXISTS bella_cashier_order_audit (order_id UUID PRIMARY KEY, invoice_no TEXT NOT NULL, payload JSONB NOT NULL, has_changes BOOLEAN NOT NULL DEFAULT false, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
     await client.query("BEGIN");
     const state = await client.query("SELECT payload FROM bella_app_state WHERE id = $1 FOR UPDATE", ["main"]);
     if (!state.rowCount) {
@@ -89,7 +112,7 @@ module.exports = async function handler(req, res) {
     const invoiceNo = linkedDraft?.invoiceNo || ("BR-" + Date.now() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase());
     const createdAt = linkedDraft?.createdAt || new Date().toISOString();
     const sale = {
-      id, type: "income", status: "مكتملة", date, createdAt, paymentMethod: String(body.paymentMethod),
+      id, type: "income", status: "مكتملة", cashierOrder: true, date, createdAt, paymentMethod: String(body.paymentMethod),
       desc: String(body.desc || "فاتورة بيع عبر رابط الكاشير").trim().slice(0, 240),
       tableNumber: String(body.tableNumber || "").trim().slice(0, 20),
       category: items.length === 1 ? items[0].itemName : "فاتورة متعددة الأصناف",
@@ -120,6 +143,21 @@ module.exports = async function handler(req, res) {
         ...(priorPayload?.source === "qr-table" ? { kitchenStatus: "new" } : {})
       };
       await client.query("INSERT INTO bella_cashier_open_invoices (id, owner_key, invoice_no, payload, updated_at) VALUES ($1, $2, $3, $4::jsonb, now()) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, invoice_no = EXCLUDED.invoice_no, updated_at = now()", [draftId, ownerKey, draftInvoiceNo, JSON.stringify(draft)]);
+      const auditResult = await client.query("SELECT payload, has_changes FROM bella_cashier_order_audit WHERE order_id = $1 FOR UPDATE", [draftId]);
+      const priorAudit = auditResult.rows[0]?.payload || {};
+      const changed = Boolean(priorPayload && orderFingerprint(priorPayload) !== orderFingerprint(draft));
+      const events = Array.isArray(priorAudit.events) ? priorAudit.events.slice() : [];
+      if (changed) events.push({ at: new Date().toISOString(), action: "تعديل الطلب", changes: describeOrderChanges(priorPayload.current || priorPayload.original || priorPayload, draft) });
+      const hasChanges = Boolean(auditResult.rows[0]?.has_changes || changed);
+      const auditPayload = {
+        ...priorAudit, orderId: draftId, invoiceNo: draftInvoiceNo, status: "open", hasChanges,
+        original: priorAudit.original || priorPayload || draft, current: draft, events,
+        updatedAt: new Date().toISOString()
+      };
+      await client.query(
+        "INSERT INTO bella_cashier_order_audit (order_id, invoice_no, payload, has_changes, updated_at) VALUES ($1, $2, $3::jsonb, $4, now()) ON CONFLICT (order_id) DO UPDATE SET invoice_no = EXCLUDED.invoice_no, payload = EXCLUDED.payload, has_changes = EXCLUDED.has_changes, updated_at = now()",
+        [draftId, draftInvoiceNo, JSON.stringify(auditPayload), hasChanges]
+      );
       await client.query("COMMIT");
       limit.count += 1; attempts.set(ip, limit);
       return res.status(201).json({ ok: true, id: draftId, invoiceNo: draftInvoiceNo, amount, status: "open", createdAt });
@@ -183,6 +221,27 @@ module.exports = async function handler(req, res) {
       "UPDATE bella_app_state SET payload = $1::jsonb, version = version + 1, updated_at = now() WHERE id = $2",
       [JSON.stringify(updatedPayload), "main"]
     );
+    if (body.draftId) {
+      const auditResult = await client.query("SELECT payload, has_changes FROM bella_cashier_order_audit WHERE order_id = $1 FOR UPDATE", [String(body.draftId)]);
+      const priorAudit = auditResult.rows[0]?.payload || {};
+      const changedNow = Boolean(linkedDraft && orderFingerprint(linkedDraft) !== orderFingerprint(sale));
+      const events = Array.isArray(priorAudit.events) ? priorAudit.events.slice() : [];
+      if (changedNow) events.push({ at: new Date().toISOString(), action: "تعديل قبل الإكمال", changes: describeOrderChanges(linkedDraft, sale) });
+      const hasChanges = Boolean(auditResult.rows[0]?.has_changes || changedNow);
+      if (hasChanges) {
+        const auditPayload = {
+          ...priorAudit, orderId: String(body.draftId), invoiceNo, status: "completed", hasChanges: true,
+          original: priorAudit.original || linkedDraft || sale, current: sale, events,
+          completedAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+        };
+        await client.query(
+          "INSERT INTO bella_cashier_order_audit (order_id, invoice_no, payload, has_changes, updated_at) VALUES ($1, $2, $3::jsonb, true, now()) ON CONFLICT (order_id) DO UPDATE SET invoice_no = EXCLUDED.invoice_no, payload = EXCLUDED.payload, has_changes = true, updated_at = now()",
+          [String(body.draftId), invoiceNo, JSON.stringify(auditPayload)]
+        );
+      } else {
+        await client.query("DELETE FROM bella_cashier_order_audit WHERE order_id = $1", [String(body.draftId)]);
+      }
+    }
     await client.query("COMMIT");
     limit.count += 1;
     attempts.set(ip, limit);
