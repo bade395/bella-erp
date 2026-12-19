@@ -36,14 +36,14 @@ const describeOrderChanges = (before, after) => {
     if (!oldItem && newItem) added.push(newItem.name);
     else if (oldItem && !newItem) removed.push(oldItem.name);
     else if (oldItem && newItem) {
-      if (oldItem.quantity !== newItem.quantity) quantities.push(newItem.name + ": " + oldItem.quantity + " ← " + newItem.quantity);
-      if (oldItem.unitPrice !== newItem.unitPrice) prices.push(newItem.name + ": " + oldItem.unitPrice + " ← " + newItem.unitPrice);
+      if (oldItem.quantity !== newItem.quantity) quantities.push(newItem.name + ": " + oldItem.quantity + " → " + newItem.quantity);
+      if (oldItem.unitPrice !== newItem.unitPrice) prices.push(newItem.name + ": " + oldItem.unitPrice + " → " + newItem.unitPrice);
     }
   }
-  if (added.length) changes.push("إضافة أصناف: " + added.join("، "));
-  if (removed.length) changes.push("حذف أصناف: " + removed.join("، "));
-  if (quantities.length) changes.push("تعديل الكميات: " + quantities.join("، "));
-  if (prices.length) changes.push("تعديل الأسعار: " + prices.join("، "));
+  if (added.length) changes.push(...added.map(item => "إضافة صنف: " + item.name + " — الكمية " + item.quantity + " — السعر " + item.unitPrice + " ر.س."));
+  if (removed.length) changes.push(...removed.map(item => "حذف صنف: " + item.name + " — الكمية " + item.quantity + " — السعر " + item.unitPrice + " ر.س."));
+  if (quantities.length) changes.push(...quantities.map(value => "الكمية — " + value.replace(" ← ", " → ")));
+  if (prices.length) changes.push(...prices.map(value => "السعر — " + value.replace(" ← ", " → ")));
   if (String(before?.tableNumber || "") !== String(after?.tableNumber || "")) changes.push("تغيير رقم الطاولة");
   if (String(before?.date || "") !== String(after?.date || "")) changes.push("تغيير تاريخ الطلب");
   if (String(before?.desc || "") !== String(after?.desc || "")) changes.push("تعديل وصف الطلب");
