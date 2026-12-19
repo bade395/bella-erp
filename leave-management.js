@@ -6,7 +6,7 @@ const daysBetween=(a,b)=>Math.max(0,dateDiff(a,b));
 const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
 function store(){data.staffLeaves=Array.isArray(data.staffLeaves)?data.staffLeaves:[];data.staffLeaveBalances=Array.isArray(data.staffLeaveBalances)?data.staffLeaveBalances:[];}
 function employee(id){return(data.staff||[]).find(x=>String(x.id)===String(id));}
-function hireDate(e){return e?.hireDate||e?.startDate||e?.joiningDate||e?.employmentDate||'';}
+function hireDate(e){return e?.startDate||e?.hireDate||e?.joiningDate||e?.employmentDate||'';}
 function serviceYears(e,asOf=today()){const h=hireDate(e);return h?Math.max(0,(new Date(asOf+'T12:00:00')-new Date(h+'T12:00:00'))/31557600000):0;}
 function annualEntitlement(e){return serviceYears(e)>=5?30:21;}
 function accrual(e,asOf=today()){const h=hireDate(e);if(!h||h>asOf)return 0;const years=serviceYears(e,asOf),fiveYearDate=new Date(h+'T12:00:00');fiveYearDate.setFullYear(fiveYearDate.getFullYear()+5);const split=fiveYearDate.toISOString().slice(0,10);if(asOf<=split)return round(daysBetween(h,asOf)*21/365);return round(daysBetween(h,split)*21/365+daysBetween(split,asOf)*30/365);}
