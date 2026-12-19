@@ -1205,29 +1205,31 @@ function printPurchaseInvoice(id){
  const w=window.open('','_blank');if(!w){toast('اسمح بالنوافذ المنبثقة لطباعة الفاتورة');return;}w.document.open();w.document.write(html);w.document.close();fixRiyalSymbolsInWindow(w);
 }
 function printSalesReceiptRawBT80(sale,lines,dateText,timeText){
- const width=576,canvas=document.createElement('canvas');canvas.width=width;canvas.height=12000;
+ // ProPOS PP200SUE: 80mm media, 72mm maximum printable area (8 dots/mm = 576 dots).
+ // Keep the raster at the printer's native 576-dot width; do not scale it to 58mm.
+ const width=576,canvas=document.createElement('canvas');canvas.width=width;canvas.height=16000;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,width,canvas.height);ctx.fillStyle='#000';
- let y=34;
- const draw=(value,x,size=22,bold=false,align='right')=>{ctx.font=(bold?'bold ':'')+size+'px Tahoma,Arial,sans-serif';ctx.textAlign=align;ctx.textBaseline='alphabetic';ctx.direction='rtl';ctx.fillText(String(value??''),x,y);};
- const rule=()=>{ctx.fillRect(18,y,width-36,2);y+=18;};
- const wrap=(value,maxWidth,size=21,bold=false)=>{ctx.font=(bold?'bold ':'')+size+'px Tahoma,Arial,sans-serif';const words=String(value??'').split(/\s+/);let lines=[],line='';for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);return lines;};
+ let y=42;
+ const draw=(value,x,size=27,bold=false,align='right')=>{ctx.font=(bold?'bold ':'')+size+'px Tahoma,Arial,sans-serif';ctx.textAlign=align;ctx.textBaseline='alphabetic';ctx.direction='rtl';ctx.fillText(String(value??''),x,y);};
+ const rule=()=>{ctx.fillRect(8,y,width-16,2);y+=22;};
+ const wrap=(value,maxWidth,size=26,bold=false)=>{ctx.font=(bold?'bold ':'')+size+'px Tahoma,Arial,sans-serif';const words=String(value??'').split(/\\s+/);let lines=[],line='';for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);return lines;};
  const moneyText=value=>Number(value||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' ر.س';
- const center=(value,size,bold)=>{ctx.font=(bold?'bold ':'')+size+'px Tahoma,Arial,sans-serif';ctx.textAlign='center';ctx.direction='rtl';ctx.fillText(String(value),width/2,y);y+=size+12;};
- center('BELLA ROSE',32,true);center('LOUNGE & CAFE',19,true);rule();center('فاتورة مبيعات',29,true);
- const meta=(label,value)=>{draw(label,width-22,21,true,'right');draw(value,22,21,true,'left');y+=34;};
+ const center=(value,size,bold)=>{ctx.font=(bold?'bold ':'')+size+'px Tahoma,Arial,sans-serif';ctx.textAlign='center';ctx.direction='rtl';ctx.fillText(String(value),width/2,y);y+=size+15;};
+ center('BELLA ROSE',38,true);center('LOUNGE & CAFE',23,true);rule();center('فاتورة مبيعات',35,true);
+ const meta=(label,value)=>{draw(label,width-12,25,true,'right');draw(value,12,25,true,'left');y+=42;};
  meta('رقم الفاتورة',sale.invoiceNo||'—');meta('التاريخ',dateText||'—');meta('وقت الإنشاء',timeText||'—');meta('رقم الطاولة',sale.tableNumber||'—');meta('طريقة الدفع',sale.paymentMethod||'—');
  rule();
- draw('الصنف',width-22,20,true,'right');draw('الكمية',350,19,true,'center');draw('السعر',210,19,true,'center');draw('الإجمالي',70,19,true,'center');y+=30;rule();
+ draw('الصنف',width-12,25,true,'right');draw('الكمية',365,23,true,'center');draw('السعر',225,22,true,'center');draw('الإجمالي',82,22,true,'center');y+=38;rule();
  lines.forEach(line=>{
-  const name=wrap(line.itemName||'صنف',190,21,true),qty=Number(line.quantity||1),price=Number(line.unitPrice??line.total??0),total=Number(line.total??(qty*Number(line.unitPrice||0)));
-  name.forEach((part,index)=>{draw(part,width-22,21,true,'right');if(index===0){draw(qty,350,20,true,'center');draw(moneyText(price),210,18,true,'center');draw(moneyText(total),70,18,true,'center');}y+=30;});
-  y+=5;ctx.fillStyle='#888';ctx.fillRect(18,y,width-36,1);ctx.fillStyle='#000';y+=13;
+  const name=wrap(line.itemName||'صنف',190,26,true),qty=Number(line.quantity||1),price=Number(line.unitPrice??line.total??0),total=Number(line.total??(qty*Number(line.unitPrice||0)));
+  name.forEach((part,index)=>{draw(part,width-12,26,true,'right');if(index===0){draw(qty,365,24,true,'center');draw(moneyText(price),225,21,true,'center');draw(moneyText(total),82,21,true,'center');}y+=36;});
+  y+=7;ctx.fillStyle='#777';ctx.fillRect(8,y,width-16,1);ctx.fillStyle='#000';y+=17;
  });
- rule();draw('الإجمالي',width-22,27,true,'right');draw(moneyText(sale.amount),22,27,true,'left');y+=44;
+ rule();draw('الإجمالي',width-12,32,true,'right');draw(moneyText(sale.amount),12,32,true,'left');y+=52;
  meta('عدد الأصناف',lines.length);
- if(sale.desc){wrap('ملاحظات: '+sale.desc,width-44,20,true).forEach(line=>{draw(line,width-22,20,true,'right');y+=30;});}
- rule();center('شكراً لزيارتكم',25,true);center('نتمنى لكم تجربة جميلة في Bella Rose',18,true);center('يسعدنا استقبالكم دائماً',18,true);y+=20;
- const height=Math.max(200,y),pixels=ctx.getImageData(0,0,width,height).data,bytesPerRow=width/8,raster=new Uint8Array(bytesPerRow*height);
+ if(sale.desc){wrap('ملاحظات: '+sale.desc,width-24,25,true).forEach(line=>{draw(line,width-12,25,true,'right');y+=36;});}
+ rule();center('شكراً لزيارتكم',30,true);center('نتمنى لكم تجربة جميلة في Bella Rose',22,true);center('يسعدنا استقبالكم دائماً',22,true);y+=24;
+ const height=Math.max(220,y),pixels=ctx.getImageData(0,0,width,height).data,bytesPerRow=width/8,raster=new Uint8Array(bytesPerRow*height);
  for(let py=0;py<height;py++){for(let px=0;px<width;px++){const at=(py*width+px)*4;if((pixels[at]+pixels[at+1]+pixels[at+2])/3<190)raster[py*bytesPerRow+(px>>3)]|=0x80>>(px&7);}}
  const xL=bytesPerRow&255,xH=(bytesPerRow>>8)&255,yL=height&255,yH=(height>>8)&255;
  const payload=new Uint8Array(8+raster.length+5);payload.set([0x1d,0x76,0x30,0x00,xL,xH,yL,yH],0);payload.set(raster,8);payload.set([0x0a,0x0a,0x0a,0x1b,0x64],8+raster.length);payload[payload.length-1]=3;
