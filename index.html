@@ -661,6 +661,25 @@ html.dark #attendance .btn{color:#f8edf1}
 html.dark #attendance .btn.primary{background:#81243e!important;color:#fff!important}
 html.dark #attendance .btn.soft{background:#49303b!important;color:#f6e8ed!important;border-color:#694b58!important}
 
+
+/* Global dark-mode text contrast: cover inline colors and components added by modules. */
+html.dark body :is(h1,h2,h3,h4,h5,h6,p,label,legend,li,dt,dd,figcaption),
+html.dark body :is(.panel,.card,.modal,.modal-content,.tablewrap,.dropdown-menu,.stat,.chartbox) :is(div,span,b,strong,small,a,td,th){
+ color:#f0e7ec!important;
+}
+html.dark body :is(.muted,.text-muted,.help-text,.hint,.description,.subtitle),
+html.dark body :is(.panel,.card,.modal,.modal-content,.tablewrap) :is(.muted,small.text-muted){
+ color:#c7b5be!important;
+}
+html.dark body :is(input,select,textarea,option,optgroup){
+ background-color:#30252c!important;color:#fff1f5!important;border-color:#654b57!important;
+}
+html.dark body :is(input,select,textarea)::placeholder{color:#bda9b3!important}
+html.dark body :is(.text-gray-900,.text-gray-800,.text-gray-700,.text-slate-900,.text-slate-800,.text-slate-700,.text-zinc-900,.text-neutral-900,.text-stone-900,.text-black){
+ color:#f0e7ec!important;
+}
+html.dark body :is(button,.btn,.badge,[class*="badge"],.status-pill,.staff-state){text-shadow:none}
+html.dark body .btn.primary,html.dark body button.primary{color:#fff!important}
 </style>
 <style id="bella-finance-workspace">
 #finance>.panel:first-child{position:relative;overflow:hidden;background:linear-gradient(115deg,#35101f,#67243d 62%,#8a3b56);color:#fff;border:1px solid #5b2639;border-radius:22px;box-shadow:0 12px 30px #42142620}
