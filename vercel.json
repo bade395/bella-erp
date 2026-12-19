@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/p/:code",
+      "destination": "/employee-portal.html?code=:code"
+    }
+  ]
+}
