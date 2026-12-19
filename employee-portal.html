@@ -26,7 +26,7 @@ function table(headers,rows){return rows.length?"<table><thead><tr>"+headers.map
 function render(){
  const d=portalData,e=d.employee,att=d.attendance||[],leaves=d.leaves||[],adjust=d.adjustments||[],summary=d.attendanceSummary||{};
  $("employeeHeader").innerHTML="<b>"+esc(e.name)+"</b><div class='muted'>"+esc(e.job||"موظف")+"</div>";
- $("stats").innerHTML=[["أيام الحضور هذا الشهر",summary.present||0],["أيام التأخير",summary.late||0],["أيام الغياب",summary.absent||0],["طلبات إجازة معلقة",leaves.filter(x=>x.status==="pending").length]].map(x=>"<div class='stat'><span class='muted text-xs'>"+x[0]+"</span><b>"+x[1]+"</b></div>").join("");
+ const lb=d.leaveBalance||{};$("stats").innerHTML=[["أيام الحضور هذا الشهر",summary.present||0],["أيام التأخير",summary.late||0],["أيام الغياب",summary.absent||0],["رصيد الإجازة السنوية",Number(lb.remaining||0).toLocaleString("en-US",{maximumFractionDigits:2})+" يوم"],["طلبات إجازة معلقة",leaves.filter(x=>x.status==="pending").length]].map(x=>"<div class='stat'><span class='muted text-xs'>"+x[0]+"</span><b>"+x[1]+"</b></div>").join("");
  const attRows=att.slice(0,8).map(x=>"<tr><td>"+dateFmt(x.date)+"</td><td>"+esc(x.status||"—")+"</td><td>"+esc(x.checkIn||"—")+"</td><td>"+esc(x.checkOut||"—")+"</td></tr>");
  $("homeAttendance").innerHTML=table(["التاريخ","الحالة","الحضور","الانصراف"],attRows);
  const requests=[...leaves.map(x=>({kind:"إجازة · "+(typeNames[x.type]||x.type),date:x.start,status:x.status})),...adjust.filter(x=>x.kind==="advance").map(x=>({kind:"سلفة",date:x.date,status:x.status}))].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,8);
