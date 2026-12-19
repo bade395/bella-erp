@@ -239,19 +239,15 @@ module.exports = async function handler(req, res) {
       const events = Array.isArray(priorAudit.events) ? priorAudit.events.slice() : [];
       if (changedNow) events.push({ at: new Date().toISOString(), action: "تعديل قبل الإكمال", changes: describeOrderChanges(linkedDraft, sale) });
       const hasChanges = Boolean(auditResult.rows[0]?.has_changes || changedNow);
-      if (hasChanges) {
-        const auditPayload = {
-          ...priorAudit, orderId: String(body.draftId), invoiceNo, status: "completed", hasChanges: true,
-          original: priorAudit.original || linkedDraft || sale, current: sale, events,
-          completedAt: new Date().toISOString(), updatedAt: new Date().toISOString()
-        };
-        await client.query(
-          "INSERT INTO bella_cashier_order_audit (order_id, invoice_no, payload, has_changes, updated_at) VALUES ($1, $2, $3::jsonb, true, now()) ON CONFLICT (order_id) DO UPDATE SET invoice_no = EXCLUDED.invoice_no, payload = EXCLUDED.payload, has_changes = true, updated_at = now()",
-          [String(body.draftId), invoiceNo, JSON.stringify(auditPayload)]
-        );
-      } else {
-        await client.query("DELETE FROM bella_cashier_order_audit WHERE order_id = $1", [String(body.draftId)]);
-      }
+      const auditPayload = {
+        ...priorAudit, orderId: String(body.draftId), invoiceNo, status: "completed", hasChanges,
+        original: priorAudit.original || linkedDraft || sale, current: sale, events,
+        completedAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+      };
+      await client.query(
+        "INSERT INTO bella_cashier_order_audit (order_id, invoice_no, payload, has_changes, updated_at) VALUES ($1, $2, $3::jsonb, $4, now()) ON CONFLICT (order_id) DO UPDATE SET invoice_no = EXCLUDED.invoice_no, payload = EXCLUDED.payload, has_changes = EXCLUDED.has_changes, updated_at = now()",
+        [String(body.draftId), invoiceNo, JSON.stringify(auditPayload), hasChanges]
+      );
     }
     await client.query("COMMIT");
     limit.count += 1;
