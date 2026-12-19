@@ -1,4 +1,5 @@
 const { getPool } = require("../lib/db");
+const { verifySession } = require("../lib/auth");
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -8,6 +9,25 @@ module.exports = async function handler(req, res) {
     await db.query("CREATE TABLE IF NOT EXISTS bella_cashier_open_invoices (id UUID PRIMARY KEY, owner_key UUID NOT NULL, invoice_no TEXT NOT NULL, payload JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
     await db.query("CREATE TABLE IF NOT EXISTS bella_cashier_order_audit (order_id UUID PRIMARY KEY, invoice_no TEXT NOT NULL, payload JSONB NOT NULL, has_changes BOOLEAN NOT NULL DEFAULT false, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
     if (req.method === "GET") {
+      if (String(req.query?.audit || "") === "1") {
+        if (!verifySession(req)) return res.status(401).json({ error: "Unauthorized" });
+        const [auditResult, openResult] = await Promise.all([
+          db.query("SELECT payload FROM bella_cashier_order_audit ORDER BY updated_at DESC"),
+          db.query("SELECT id, invoice_no, payload, updated_at FROM bella_cashier_open_invoices WHERE payload->>'status' = 'open' ORDER BY updated_at DESC")
+        ]);
+        const records = auditResult.rows.map(row => row.payload).filter(Boolean);
+        const known = new Set(records.map(record => String(record.orderId || "")));
+        for (const row of openResult.rows) {
+          if (known.has(String(row.id))) continue;
+          const current = row.payload || {};
+          records.push({
+            orderId: row.id, invoiceNo: row.invoice_no || current.invoiceNo || "", status: "open",
+            hasChanges: false, original: current, current, events: [], updatedAt: row.updated_at
+          });
+        }
+        records.sort((a, b) => String(b.updatedAt || b.completedAt || b.cancelledAt || "").localeCompare(String(a.updatedAt || a.completedAt || a.cancelledAt || "")));
+        return res.status(200).json({ records });
+      }
       const result = await db.query("SELECT payload FROM bella_cashier_open_invoices ORDER BY updated_at DESC");
       return res.status(200).json({ invoices: result.rows.map(row => row.payload).filter(x => x && x.status === "open") });
     }

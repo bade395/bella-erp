@@ -1628,7 +1628,7 @@ async function renderCashierAudit(){
  const host=document.getElementById('cashierAuditTable');if(!host)return;
  host.innerHTML='<div class="muted text-center py-8">جارٍ تحميل سجل الطلبات...</div>';
  try{
-  const response=await fetch('/api/cashier-audit',{cache:'no-store',credentials:'same-origin'});
+  const response=await fetch('/api/cashier-invoices?audit=1',{cache:'no-store',credentials:'same-origin'});
   const result=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(result.error||'تعذر تحميل سجل طلبات الكاشير');
   const records=Array.isArray(result.records)?result.records:[];
