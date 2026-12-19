@@ -967,7 +967,7 @@ const dayNames=['الأحد','الاثنين','الثلاثاء','الأربعا
 function isEmployeeWorkday(x,date){const rests=restDaySet(x),limit=Math.max(1,Math.min(7,Number(x.workingDays||6)));if(rests.includes(dayNames[date.getDay()]))return false;let count=0;for(let i=0;i<=date.getDay();i++){const wd=new Date(date.getFullYear(),date.getMonth(),date.getDate()-date.getDay()+i);if(!rests.includes(dayNames[wd.getDay()]))count++;}return count<=limit}
 function getAttendanceRecord(date,id){const v=data.attendance?.[date]?.[id];if(!v)return{};return typeof v==='string'?{status:v}:v}
 function approvedLeaveForDate(id,date){return (Array.isArray(data.staffLeaves)?data.staffLeaves:[]).find(v=>String(v.employeeId)===String(id)&&v.status==='approved'&&String(v.start||'')<=date&&String(v.end||'')>=date)||null;}
-function approvedLeavePaid(leave){return !!leave&&(leave.payType==='paid'||(!leave.payType&&leave.type!=='unpaid'&&leave.type!=='extra'));}
+function approvedLeavePaid(leave){return !!leave&&leave.type!=='unpaid'&&(leave.type==='chairman'||leave.payType==='paid'||(!leave.payType&&leave.type!=='extra'));}
 function employeeShiftEndDateTime(x,date){const shift=employeeShiftForDate(x,date),start=timeMinutes(shift.start),end=timeMinutes(shift.end);const overnight=end<=start,day=new Date(date.getFullYear(),date.getMonth(),date.getDate()+(overnight?1:0));return new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(end/60),end%60,0,0)}
 function employeeShiftEnded(x,date,now=new Date()){return now.getTime()>=employeeShiftEndDateTime(x,date).getTime()}
 function effectiveAttendanceStatus(x,date,rec){return rec.status||(isEmployeeWorkday(x,date)&&employeeShiftEnded(x,date)?'غائب':'')}
