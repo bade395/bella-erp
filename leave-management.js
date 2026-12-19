@@ -9,19 +9,18 @@ const iso=d=>d.toISOString().slice(0,10);
 const dayDiff=(a,b)=>{const x=dateObj(a),y=dateObj(b);return x&&y?Math.round((y-x)/86400000):0;};
 const daysInclusive=(a,b)=>Math.max(0,dayDiff(a,b)+1);
 function addYears(date,years){const d=dateObj(date);if(!d)return '';const y=d.getUTCFullYear()+years,m=d.getUTCMonth(),day=d.getUTCDate();const last=new Date(Date.UTC(y,m+1,0)).getUTCDate();return iso(new Date(Date.UTC(y,m,Math.min(day,last))));}
-function store(){if(!window.data)throw new Error('بيانات النظام غير جاهزة');data.staff=Array.isArray(data.staff)?data.staff:[];data.staffLeaves=Array.isArray(data.staffLeaves)?data.staffLeaves:[];data.staffLeaveBalances=Array.isArray(data.staffLeaveBalances)?data.staffLeaveBalances:[];}
+function store(){if(typeof data==='undefined')throw new Error('بيانات النظام غير جاهزة');data.staff=Array.isArray(data.staff)?data.staff:[];data.staffLeaves=Array.isArray(data.staffLeaves)?data.staffLeaves:[];data.staffLeaveBalances=Array.isArray(data.staffLeaveBalances)?data.staffLeaveBalances:[];}
 function employee(id){return(data.staff||[]).find(x=>String(x.id)===String(id));}
 function hireDate(e){return e?.startDate||e?.hireDate||e?.joiningDate||e?.employmentDate||'';}
 function annualRateAt(e,date){return date>=addYears(hireDate(e),5)?30:21;}
 function accrual(e,asOf=localToday()){
  const h=hireDate(e);if(!h||h>asOf)return 0;
- let cursor=h,total=0,guard=0;
- while(cursor<asOf&&guard++<80){
-  const completed=Math.max(0,Math.floor(dayDiff(h,cursor)/365.2425));
-  const anniversary=addYears(h,completed+1),end=anniversary<asOf?anniversary:asOf;
+ let cursor=h,total=0,serviceYear=0;
+ while(cursor<asOf&&serviceYear<80){
+  const anniversary=addYears(h,serviceYear+1),end=anniversary<asOf?anniversary:asOf;
   const span=dayDiff(cursor,anniversary),elapsed=dayDiff(cursor,end);
   if(span<=0||elapsed<=0)break;
-  total+=(elapsed/span)*annualRateAt(e,cursor);cursor=end;
+  total+=(elapsed/span)*annualRateAt(e,cursor);cursor=end;serviceYear++;
  }
  return round(total);
 }
