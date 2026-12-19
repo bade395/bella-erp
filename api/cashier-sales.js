@@ -47,7 +47,7 @@ const describeOrderChanges = (before, after) => {
   if (String(before?.tableNumber || "") !== String(after?.tableNumber || "")) changes.push("تغيير رقم الطاولة");
   if (String(before?.date || "") !== String(after?.date || "")) changes.push("تغيير تاريخ الطلب");
   if (String(before?.desc || "") !== String(after?.desc || "")) changes.push("تعديل وصف الطلب");
-  return changes.length ? changes : ["تعديل بيانات الطلب"];
+  return changes;
 };
 
 module.exports = async function handler(req, res) {
@@ -180,9 +180,10 @@ module.exports = async function handler(req, res) {
       await client.query("INSERT INTO bella_cashier_open_invoices (id, owner_key, invoice_no, payload, updated_at) VALUES ($1, $2, $3, $4::jsonb, now()) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, invoice_no = EXCLUDED.invoice_no, updated_at = now()", [draftId, ownerKey, draftInvoiceNo, JSON.stringify(draft)]);
       const auditResult = await client.query("SELECT payload, has_changes FROM bella_cashier_order_audit WHERE order_id = $1 FOR UPDATE", [draftId]);
       const priorAudit = auditResult.rows[0]?.payload || {};
-      const changed = Boolean(priorPayload && orderFingerprint(priorPayload) !== orderFingerprint(draft));
+      const actualChanges = priorPayload ? describeOrderChanges(priorAudit.current || priorPayload.current || priorPayload.original || priorPayload, draft) : [];
+      const changed = actualChanges.length > 0;
       const events = Array.isArray(priorAudit.events) ? priorAudit.events.slice() : [];
-      if (changed) events.push({ at: new Date().toISOString(), action: "تعديل الطلب", changes: describeOrderChanges(priorPayload.current || priorPayload.original || priorPayload, draft) });
+      if (changed) events.push({ at: new Date().toISOString(), action: "تعديل الطلب", changes: actualChanges });
       const hasChanges = Boolean(auditResult.rows[0]?.has_changes || changed);
       const auditPayload = {
         ...priorAudit, orderId: draftId, invoiceNo: draftInvoiceNo, status: "open", hasChanges,
@@ -259,9 +260,10 @@ module.exports = async function handler(req, res) {
     if (body.draftId) {
       const auditResult = await client.query("SELECT payload, has_changes FROM bella_cashier_order_audit WHERE order_id = $1 FOR UPDATE", [String(body.draftId)]);
       const priorAudit = auditResult.rows[0]?.payload || {};
-      const changedNow = Boolean(linkedDraft && orderFingerprint(linkedDraft) !== orderFingerprint(sale));
+      const actualChanges = linkedDraft ? describeOrderChanges(priorAudit.current || linkedDraft, sale) : [];
+      const changedNow = actualChanges.length > 0;
       const events = Array.isArray(priorAudit.events) ? priorAudit.events.slice() : [];
-      if (changedNow) events.push({ at: new Date().toISOString(), action: "تعديل قبل الإكمال", changes: describeOrderChanges(linkedDraft, sale) });
+      if (changedNow) events.push({ at: new Date().toISOString(), action: "تعديل قبل الإكمال", changes: actualChanges });
       const hasChanges = Boolean(auditResult.rows[0]?.has_changes || changedNow);
       const auditPayload = {
         ...priorAudit, orderId: String(body.draftId), invoiceNo, status: "completed", hasChanges,
