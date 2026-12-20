@@ -361,6 +361,45 @@ html.dark #shiftHandover .btn{color:#fff!important}
 html.dark #shiftHandover input[type=checkbox]{accent-color:#e18aa7}
 #shiftHandover .date-time{font-weight:600}
 #shiftHandover #shiftAutoSummary>div{min-height:66px}
+/* Bella Rose — focused dark-mode contrast for petty & operating expenses */
+html.dark #expenses{color:#f4eaf0!important}
+html.dark #expenses :is(h1,h2,h3,h4,h5,b,strong,legend){color:#f6e7ed!important}
+html.dark #expenses :is(p,label,span,small,div){color:inherit}
+html.dark #expenses .muted,
+html.dark #expenses :is(.text-gray-400,.text-gray-500,.text-gray-600,.text-slate-400,.text-slate-500,.text-slate-600){color:#c9b7c0!important}
+html.dark #expenses>.panel:first-child{background:linear-gradient(115deg,#2b2027 0%,#30222a 65%,#38232d 100%)!important;border-color:#654653!important}
+html.dark #expenses .panel,
+html.dark #expenses .tablewrap,
+html.dark #expensesSummary>*{background:#251b21!important;color:#f4eaf0!important;border-color:#59414b!important}
+html.dark #expenses .field,
+html.dark #expenses input,
+html.dark #expenses select,
+html.dark #expenses textarea{background:#30242c!important;color:#fff!important;border-color:#765664!important}
+html.dark #expenses select option{background:#30242c!important;color:#fff!important}
+html.dark #expenses th{background:#3a2932!important;color:#f3dce5!important;border-color:#654653!important}
+html.dark #expenses td{background:transparent!important;color:#eee3e9!important;border-color:#59414b!important}
+html.dark #expenses tbody tr:nth-child(even){background:#30232b!important}
+html.dark #expenses tbody tr:hover{background:#3a2932!important}
+html.dark #expenses .soft{background:#432632!important;color:#f5d5df!important;border-color:#694453!important}
+html.dark #expenses .primary{background:linear-gradient(110deg,#70243d,#913c58)!important;color:#fff!important}
+html.dark #expenses .text-rose-700,
+html.dark #expenses .text-rose-800,
+html.dark #expenses .text-red-700{color:#ff9caf!important}
+html.dark #expenses .text-emerald-700,
+html.dark #expenses .text-green-700{color:#78ddb3!important}
+html.dark #expenses .text-amber-700{color:#f1d487!important}
+html.dark #expensesModal .panel{background:#251b21!important;color:#f4eaf0!important;border-color:#59414b!important}
+html.dark #expensesModal :is(h1,h2,h3,h4,b,strong,label,span,div){color:inherit}
+html.dark #expensesModal .muted{color:#c9b7c0!important}
+html.dark #expensesModal .field,
+html.dark #expensesModal input,
+html.dark #expensesModal select,
+html.dark #expensesModal textarea{background:#30242c!important;color:#fff!important;border-color:#765664!important}
+html.dark #expensesModal select option{background:#30242c!important;color:#fff!important}
+html.dark #expensesModal .bg-rose-50{background:#432632!important;color:#f5d5df!important}
+html.dark #expensesModal .border-rose-100{border-color:#654653!important}
+html.dark #expensesModal .soft{background:#432632!important;color:#f5d5df!important}
+html.dark #expensesModal .primary{color:#fff!important}
 </style>
 <style id="bella-dark-theme">
 /* Bella Rose — complete dark workspace */
@@ -2699,45 +2738,6 @@ function printManagerPlanReport(){
  if(notes){const note=document.createElement('div');note.className='note';note.textContent=data.managerPlan?.notes||'';notes.replaceWith(note);}
  const w=window.open('','_blank');if(!w){toast('اسمح بالنوافذ المنبثقة لتصدير الخطة');return;}
  w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>خطة عمل مدير Bella Roses</title><style>body{font-family:Tahoma,Arial;color:#351923;padding:24px;line-height:1.8}h1,h2{color:#81243e}h1{border-bottom:3px solid #d7b64c;padding-bottom:12px}.panel{border:1px solid #eadde2;border-radius:12px;padding:16px;margin:12px 0;break-inside:avoid}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.muted{color:#77666d;font-size:12px}li{margin:5px 0}.note{white-space:pre-wrap;border:1px solid #eadde2;padding:14px;border-radius:10px;min-height:70px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #eadde2;padding:8px;text-align:right}th{background:#f8e9eb}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-/* Bella Rose — focused dark-mode contrast for petty & operating expenses */
-html.dark #expenses{color:#f4eaf0!important}
-html.dark #expenses :is(h1,h2,h3,h4,h5,b,strong,legend){color:#f6e7ed!important}
-html.dark #expenses :is(p,label,span,small,div){color:inherit}
-html.dark #expenses .muted,
-html.dark #expenses :is(.text-gray-400,.text-gray-500,.text-gray-600,.text-slate-400,.text-slate-500,.text-slate-600){color:#c9b7c0!important}
-html.dark #expenses>.panel:first-child{background:linear-gradient(115deg,#2b2027 0%,#30222a 65%,#38232d 100%)!important;border-color:#654653!important}
-html.dark #expenses .panel,
-html.dark #expenses .tablewrap,
-html.dark #expensesSummary>*{background:#251b21!important;color:#f4eaf0!important;border-color:#59414b!important}
-html.dark #expenses .field,
-html.dark #expenses input,
-html.dark #expenses select,
-html.dark #expenses textarea{background:#30242c!important;color:#fff!important;border-color:#765664!important}
-html.dark #expenses select option{background:#30242c!important;color:#fff!important}
-html.dark #expenses th{background:#3a2932!important;color:#f3dce5!important;border-color:#654653!important}
-html.dark #expenses td{background:transparent!important;color:#eee3e9!important;border-color:#59414b!important}
-html.dark #expenses tbody tr:nth-child(even){background:#30232b!important}
-html.dark #expenses tbody tr:hover{background:#3a2932!important}
-html.dark #expenses .soft{background:#432632!important;color:#f5d5df!important;border-color:#694453!important}
-html.dark #expenses .primary{background:linear-gradient(110deg,#70243d,#913c58)!important;color:#fff!important}
-html.dark #expenses .text-rose-700,
-html.dark #expenses .text-rose-800,
-html.dark #expenses .text-red-700{color:#ff9caf!important}
-html.dark #expenses .text-emerald-700,
-html.dark #expenses .text-green-700{color:#78ddb3!important}
-html.dark #expenses .text-amber-700{color:#f1d487!important}
-html.dark #expensesModal .panel{background:#251b21!important;color:#f4eaf0!important;border-color:#59414b!important}
-html.dark #expensesModal :is(h1,h2,h3,h4,b,strong,label,span,div){color:inherit}
-html.dark #expensesModal .muted{color:#c9b7c0!important}
-html.dark #expensesModal .field,
-html.dark #expensesModal input,
-html.dark #expensesModal select,
-html.dark #expensesModal textarea{background:#30242c!important;color:#fff!important;border-color:#765664!important}
-html.dark #expensesModal select option{background:#30242c!important;color:#fff!important}
-html.dark #expensesModal .bg-rose-50{background:#432632!important;color:#f5d5df!important}
-html.dark #expensesModal .border-rose-100{border-color:#654653!important}
-html.dark #expensesModal .soft{background:#432632!important;color:#f5d5df!important}
-html.dark #expensesModal .primary{color:#fff!important}
 </style><h1>BELLA ROSES — خطة عمل مدير الكافيه</h1>'+section.innerHTML+'</html>');
  w.document.close();fixRiyalSymbolsInWindow(w);w.focus();setTimeout(()=>w.print(),300);
 }
