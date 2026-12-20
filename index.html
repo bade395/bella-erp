@@ -2688,15 +2688,27 @@ initCloud();
 (function(){
   if(window.__bellaStartupRecoveryInstalled)return;
   window.__bellaStartupRecoveryInstalled=true;
-  window.addEventListener('error',function(event){
-    console.error('Bella ERP startup error:',event.message,event.filename,event.lineno,event.colno);
+  function reportStartupFailure(kind,error,location){
+    const detail=String(error&&error.message||error||'خطأ غير محدد').slice(0,180);
+    console.error('Bella ERP '+kind+':',error,location||'');
     const status=document.getElementById('cloudStatus');
     if(status){
-      status.textContent='تعذر تشغيل بعض وظائف الواجهة — تم تسجيل الخطأ ويمكنك إعادة المحاولة.';
+      status.textContent='خطأ في تشغيل الواجهة: '+detail;
+      status.title=location||'راجع وحدة تحكم المتصفح لمعرفة التفاصيل';
       status.style.color='#fecaca';
     }
     const retry=document.getElementById('cloudRetry');
     if(retry)retry.style.display='inline-flex';
+  }
+  window.addEventListener('error',function(event){
+    // Ignore failed images, stylesheets and other resource loads; they are not JavaScript startup failures.
+    if(event.target&&event.target!==window)return;
+    reportStartupFailure('startup error',event.error||event.message,
+      [event.filename,event.lineno,event.colno].filter(Boolean).join(':'));
+  });
+  window.addEventListener('unhandledrejection',function(event){
+    reportStartupFailure('unhandled promise rejection',event.reason,
+      event.reason&&event.reason.stack?String(event.reason.stack).slice(0,500):'');
   });
   document.addEventListener('click',function(event){
     const button=event.target.closest&&event.target.closest('.navbtn');
