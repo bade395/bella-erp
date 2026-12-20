@@ -847,7 +847,7 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
 <div class="md:col-span-2 xl:col-span-3 flex flex-wrap items-center gap-3"><button class="btn primary" type="submit">حفظ محضر التسليم</button><span id="shiftFormStatus" class="text-xs muted"></span></div></form></div>
 <div class="panel p-5"><div class="flex justify-between items-center gap-2 mb-3"><h2 class="font-black text-lg">سجل تسليم الشفتات</h2><span id="shiftHandoverCount" class="muted text-xs"></span></div><div id="shiftHandoverTable" class="tablewrap"></div></div></section>
 <section id="reportsDev" class="page hiddenpage space-y-5">
-<div class="panel p-5 space-y-4"><div><h1 class="font-black text-2xl">مركز التقارير الإدارية</h1><p class="muted text-sm mt-1">تقارير تنفيذية مستقلة وجاهزة للتصدير للإدارة العليا</p></div><div class="flex flex-wrap items-end gap-3"><label class="text-sm font-bold">التاريخ المرجعي لجميع التقارير<input id="opsReportDate" type="date" class="field mt-1"></label><button type="button" class="btn soft" onclick="setOpsReportToday()">اليوم</button><span class="muted text-xs" id="opsReportRange"></span></div><div class="grid sm:grid-cols-3 gap-3 items-end"><button class="btn primary" onclick="printOperationsReport('daily')">تقرير يومي PDF</button><div class="space-y-2"><label class="block text-sm font-bold" for="opsReportWeek">اختيار الأسبوع من الشهر</label><select id="opsReportWeek" class="field w-full" onchange="updateOpsWeeklyRangeLabel(false)"><option value="1">الأسبوع الأول (1–7)</option><option value="2">الأسبوع الثاني (8–14)</option><option value="3">الأسبوع الثالث (15–21)</option><option value="4">الأسبوع الرابع (22–نهاية الشهر)</option></select><div id="opsWeeklyRangeLabel" class="muted text-xs" aria-live="polite"></div><button class="btn primary w-full" onclick="printOperationsReport('weekly')">تقرير أسبوعي PDF</button></div><button class="btn primary" onclick="printOperationsReport('monthly')">تقرير شهري PDF</button></div></div>
+<div class="panel p-5 space-y-4"><div><h1 class="font-black text-2xl">مركز التقارير الإدارية</h1><p class="muted text-sm mt-1">تقارير تنفيذية مستقلة وجاهزة للتصدير للإدارة العليا</p></div><div class="flex flex-wrap items-end gap-3"><label class="text-sm font-bold">التاريخ المرجعي لجميع التقارير<input id="opsReportDate" type="date" class="field mt-1"></label><button type="button" class="btn soft" onclick="setOpsReportToday()">اليوم</button><span class="muted text-xs" id="opsReportRange"></span></div><div class="grid xl:grid-cols-3 gap-4 items-start"><div class="panel p-4 space-y-3"><div><h2 class="font-black text-lg">التقرير اليومي</h2><p class="muted text-xs mt-1">اختر اليوم من لوحة التقويم ثم اطبع تقريره</p></div><div id="opsDailyCalendar" class="grid grid-cols-7 gap-1.5" aria-label="تقويم أيام الشهر"></div><div id="opsDailySelectedLabel" class="text-xs font-bold text-center text-rose-800" aria-live="polite"></div><button class="btn primary w-full" onclick="printOperationsReport('daily')">عرض التقرير اليومي PDF</button></div><div class="panel p-4 space-y-3"><h2 class="font-black text-lg">التقرير الأسبوعي</h2><label class="block text-sm font-bold" for="opsReportWeek">اختيار الأسبوع من الشهر</label><select id="opsReportWeek" class="field w-full" onchange="updateOpsWeeklyRangeLabel(false)"><option value="1">الأسبوع الأول (1–7)</option><option value="2">الأسبوع الثاني (8–14)</option><option value="3">الأسبوع الثالث (15–21)</option><option value="4">الأسبوع الرابع (22–نهاية الشهر)</option></select><div id="opsWeeklyRangeLabel" class="muted text-xs" aria-live="polite"></div><button class="btn primary w-full" onclick="printOperationsReport('weekly')">تقرير أسبوعي PDF</button></div><div class="panel p-4 space-y-3"><h2 class="font-black text-lg">التقرير الشهري</h2><label class="block text-sm font-bold" for="opsReportMonth">فلتر الشهر</label><input id="opsReportMonth" type="month" class="field w-full"><div id="opsMonthlyRangeLabel" class="muted text-xs" aria-live="polite"></div><button class="btn primary w-full" onclick="printOperationsReport('monthly')">عرض التقرير الشهري PDF</button></div></div></div>
 <input id="opsReportPeriod" type="hidden" value="monthly"></section>
 <section id="development" class="page hiddenpage space-y-5">
 <div class="panel p-5"><h1 class="font-black text-2xl">التطوير والإجراءات التصحيحية</h1><p class="muted text-sm mt-1">تسجيل أسباب المشكلات وتحويلها إلى مهام تطوير بمسؤول وموعد ومتابعة حالة التنفيذ</p></div>
@@ -1476,6 +1476,28 @@ function updateOpsWeeklyRangeLabel(syncWeekFromDate=false){
  if(label)label.textContent='الفترة المحددة: '+from+' إلى '+to;
 }
 document.getElementById('opsReportDate')?.addEventListener('change',()=>updateOpsWeeklyRangeLabel(true));
+function updateOpsMonthlyRangeLabel(){
+ const monthInput=document.getElementById('opsReportMonth'),label=document.getElementById('opsMonthlyRangeLabel');
+ if(!monthInput)return;
+ const raw=monthInput.value||((document.getElementById('opsReportDate')?.value||opsToday()).slice(0,7));
+ const [year,month]=raw.split('-').map(Number),days=new Date(year,month,0).getDate(),pad=n=>String(n).padStart(2,'0');
+ if(label)label.textContent='الفترة المحددة: '+year+'-'+pad(month)+'-01 إلى '+year+'-'+pad(month)+'-'+pad(days);
+}
+function renderOpsDailyCalendar(){
+ const host=document.getElementById('opsDailyCalendar');if(!host)return;
+ const dateInput=document.getElementById('opsReportDate'),selected=dateInput?.value||opsToday(),[year,month]=selected.slice(0,7).split('-').map(Number),days=new Date(year,month,0).getDate(),firstOffset=(new Date(year,month-1,1).getDay()+6)%7;
+ const names=['الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'],pad=n=>String(n).padStart(2,'0');
+ host.innerHTML=names.map(n=>'<div class="text-center text-[10px] font-black muted py-1">'+n+'</div>').join('')+Array.from({length:firstOffset},()=>'<div aria-hidden="true"></div>').join('')+Array.from({length:days},(_,i)=>{const day=i+1,key=year+'-'+pad(month)+'-'+pad(day),active=key===selected,today=key===opsToday();return '<button type="button" data-ops-report-day="'+key+'" aria-pressed="'+active+'" class="rounded-xl min-h-10 text-sm font-black border transition '+(active?'bg-[#81243e] text-white border-[#81243e] shadow-md':'bg-white text-[#542033] border-[#eadde2] hover:bg-[#f8e9eb]')+(today&&!active?' ring-2 ring-[#d7b64c]':'')+'">'+day+'</button>';}).join('');
+ const label=document.getElementById('opsDailySelectedLabel');if(label)label.textContent='اليوم المحدد: '+selected;
+}
+document.getElementById('opsDailyCalendar')?.addEventListener('click',event=>{
+ const day=event.target.closest('[data-ops-report-day]');if(!day)return;
+ const input=document.getElementById('opsReportDate');if(!input)return;
+ input.value=day.dataset.opsReportDay;input.dispatchEvent(new Event('change',{bubbles:true}));renderOpsDailyCalendar();
+});
+document.getElementById('opsReportMonth')?.addEventListener('change',updateOpsMonthlyRangeLabel);
+document.getElementById('opsReportDate')?.addEventListener('change',()=>{renderOpsDailyCalendar();updateOpsMonthlyRangeLabel();});
+
 function opsItem(id){return data.inventoryItems.find(x=>x.id===id)}
 function inventoryNameKey(name){return String(name||'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');}
 function hasRealInventoryHistory(item){const moves=data.inventoryMovements.filter(m=>m.itemId===item.id),inboundTypes=new Set(['وارد مشتريات','وارد','تسوية زيادة','رصيد افتتاحي']),received=moves.some(m=>!!m.purchaseId||inboundTypes.has(String(m.type||'').trim())),hasBalance=Number(item.stock||0)>0;return !item.recipeOnly&&(received||hasBalance);}
@@ -2440,7 +2462,7 @@ function renderImprovementActions(){ensureManagerOpsData();const el=document.get
 function updateImprovementStatus(id,status){ensureManagerOpsData();const x=data.improvementActions.find(a=>a.id===id);if(!x)return;x.status=status;save();renderImprovementActions();}
 function deleteImprovementAction(id){if(!confirm('حذف الإجراء التصحيحي؟'))return;ensureManagerOpsData();data.improvementActions=data.improvementActions.filter(x=>x.id!==id);save();renderImprovementActions();}
 function reportRangeForPeriod(period){
- const raw=document.getElementById('opsReportDate')?.value||opsToday(),parts=raw.split('-').map(Number),year=parts[0],month=parts[1];let start,end,week=null;
+ const raw=document.getElementById('opsReportDate')?.value||opsToday(),monthlyRaw=document.getElementById('opsReportMonth')?.value||raw.slice(0,7),parts=(period==='monthly'?monthlyRaw+'-01':raw).split('-').map(Number),year=parts[0],month=parts[1];let start,end,week=null;
  if(period==='daily')start=end=raw;
  else if(period==='weekly'){
   week=Math.min(4,Math.max(1,Number(document.getElementById('opsReportWeek')?.value)||1));
@@ -2650,6 +2672,9 @@ function printManagerPlanReport(){
  w.document.close();fixRiyalSymbolsInWindow(w);w.focus();setTimeout(()=>w.print(),300);
 }
 
+const reportMonth=document.getElementById('opsReportMonth');
+if(reportMonth)reportMonth.value=(document.getElementById('opsReportDate')?.value||opsToday()).slice(0,7);
+updateOpsWeeklyRangeLabel(false);updateOpsMonthlyRangeLabel();renderOpsDailyCalendar();
 restoreActivePage();
 
 initCloud();
