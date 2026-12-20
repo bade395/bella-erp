@@ -6,13 +6,13 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const htmlPath = path.join(root, 'index.html');
 const html = fs.readFileSync(htmlPath, 'utf8');
-const inline = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi;
+const inline = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
 let match;
 let count = 0;
 const failures = [];
 
 while ((match = inline.exec(html))) {
-  if (/\\bsrc\\s*=/.test(match[1])) continue;
+  if (/\bsrc\s*=/.test(match[1])) continue;
   count += 1;
   try {
     new vm.Script(match[2], { filename: 'index.html:inline-script-' + count });
