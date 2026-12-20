@@ -1066,7 +1066,23 @@ function copyShortEmployeeLink(id){
  const e=employeePortalCache.find(x=>String(x.id)===String(id));if(!e?.shortCode||!e.active){toast('رابط الموظف غير مفعّل');return;}
  const url=location.origin+'/p/'+e.shortCode;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>toast('تم نسخ الرابط المختصر')).catch(()=>prompt('انسخ رابط الموظف:',url));else prompt('انسخ رابط الموظف:',url);
 }
-function nav(page,updateHistory=true){if(page==='employeePortals')renderEmployeePortals();const target=document.getElementById(page);if(!target||!target.classList.contains('page'))page='dashboard';if(updateHistory&&location.hash!=='#'+page)history.pushState({bellaPage:page},'', '#'+page);document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hiddenpage',x.id!==page));document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.page===page));if(page==='recipes'){ensureOpsData();ensureRecipeData();renderRecipes();}if(page==='menuManagement')renderMenuManagement();if(page==='shiftHandover')renderShiftHandovers();if(page==='development')renderImprovementActions();if(page==='suppliers')renderSuppliers();if(page==='purchases')renderPurchases();if(page==='finance')renderFinance();if(page==='cashierAudit')renderCashierAudit();}
+function nav(page,updateHistory=true){
+ const target=document.getElementById(page);if(!target||!target.classList.contains('page'))page='dashboard';
+ if(updateHistory&&location.hash!=='#'+page)history.pushState({bellaPage:page},'', '#'+page);
+ document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hiddenpage',x.id!==page));
+ document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
+ try{
+  if(page==='employeePortals')renderEmployeePortals();
+  if(page==='recipes'){ensureOpsData();ensureRecipeData();renderRecipes();}
+  if(page==='menuManagement')renderMenuManagement();
+  if(page==='shiftHandover')renderShiftHandovers();
+  if(page==='development')renderImprovementActions();
+  if(page==='suppliers')renderSuppliers();
+  if(page==='purchases')renderPurchases();
+  if(page==='finance')renderFinance();
+  if(page==='cashierAudit')renderCashierAudit();
+ }catch(error){console.error('Bella ERP section render failed:',page,error);setCloudStatus('تم فتح القسم، لكن تعذر تحديث بعض بياناته. راجع سجل الأخطاء.',false);toast('تعذر تحميل بيانات القسم: '+page);}
+}
 function restoreActivePage(){const page=(location.hash||'').slice(1);nav(page||'dashboard',false);}
 window.addEventListener('popstate',restoreActivePage);
 window.addEventListener('hashchange',restoreActivePage);
@@ -1442,21 +1458,18 @@ function filterPurchaseInventoryOptions(query){const el=document.getElementById(
 function selectPurchaseInventoryItem(id){const item=opsItem(id);if(!item)return;const f=document.getElementById('purchaseForm');f.elements.itemName.value=item.name;const raw=String(item.unit||'').toLowerCase();const map=[['كيلو',['كيلو','كجم','kg','كغ']],['جرام',['جرام','جم','g']],['لتر',['لتر','l']],['ملليلتر',['ملليلتر','مل','ml']],['عدد',['عدد','حبة','قطعة','وحدة']],['عبوة',['عبوة','علبة']],['كرتون',['كرتون']],['كيس',['كيس']]];const found=map.find(([v,a])=>a.includes(raw));if(found)f.elements.unit.value=found[0];}
 function updatePurchaseTotals(){const q=Number(document.getElementById('purchaseQuantity')?.value||0),p=Number(document.getElementById('purchaseUnitCost')?.value||0),discount=Math.max(0,Number(document.getElementById('purchaseDiscount')?.value||0)),base=q*p,net=Math.max(0,base-discount),vat=net*.15;const a=document.getElementById('purchaseSubtotal'),n=document.getElementById('purchaseNetSubtotal'),b=document.getElementById('purchaseVat'),c=document.getElementById('purchaseGrandTotal');if(a)a.value=money(base);if(n)n.value=money(net);if(b)b.value=money(vat);if(c)c.value=money(net+vat);const d=document.getElementById('purchaseDiscount');if(d)d.setCustomValidity(discount>base?'الخصم لا يمكن أن يتجاوز إجمالي المنتجات':'');}
 function opsToday(){return new Date().toISOString().slice(0,10)}
-function setOpsReportToday(){const input=document.getElementById('opsReportDate');if(!input)return;const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const date=Object.fromEntries(parts.map(part=>[part.type,part.value]));input.value=date.year+'-'+date.month+'-'+date.day;const range=document.getElementById('opsReportRange');if(range)range.textContent='التاريخ المحدد: '+input.value;input.dispatchEvent(new Event('change',{bubbles:true}));}\nfunction renderReportDueNotices(){const el=document.getElementById('reportDueNotices');if(!el)return;const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),v=Object.fromEntries(parts.map(p=>[p.type,p.value])),today=new Date(Date.UTC(+v.year,+v.month-1,+v.day)),day=today.getUTCDay(),weeklyDue=day===5,lastDay=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+1,0)).getUTCDate(),monthlyDue=today.getUTCDate()===lastDay,nextWeekly=new Date(today);nextWeekly.setUTCDate(today.getUTCDate()+((5-day+7)%7||7));const nextMonthly=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+1,new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+2,0)).getUTCDate()));const fmt=d=>d.toLocaleDateString('ar-SA-u-ca-gregory',{timeZone:'UTC',year:'numeric',month:'long',day:'numeric'});const card=(due,title,desc,date)=>'<div class=\"rounded-xl border p-4 '+(due?'border-rose-300 bg-rose-50':'border-slate-200 bg-slate-50')+'\"><div class=\"font-black '+(due?'text-rose-800':'text-slate-700')+'\">'+(due?'🔔 ':'🗓️ ')+title+'</div><p class=\"text-sm mt-1\">'+(due?'اليوم موعد إعداد التقرير وتسليمه للإدارة.':desc+' '+fmt(date)+'.')+'</p></div>';el.innerHTML=card(weeklyDue,'التقرير الأسبوعي','موعد التقرير الأسبوعي القادم:',nextWeekly)+card(monthlyDue,'التقرير الشهري','موعد التقرير الشهري القادم:',nextMonthly);}
-renderReportDueNotices();
-function opsItem(id){return data.inventoryItems.find(x=>x.id===id)}
-function inventoryNameKey(name){return String(name||'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');}
-function hasRealInventoryHistory(item){const moves=data.inventoryMovements.filter(m=>m.itemId===item.id),inboundTypes=new Set(['وارد مشتريات','وارد','تسوية زيادة','رصيد افتتاحي']),received=moves.some(m=>!!m.purchaseId||inboundTypes.has(String(m.type||'').trim())),hasBalance=Number(item.stock||0)>0;return !item.recipeOnly&&(received||hasBalance);}
-function visibleInventoryItems(){return data.inventoryItems.filter(hasRealInventoryHistory);}
-function findPurchaseInventoryItem(name){const key=inventoryNameKey(name),matches=data.inventoryItems.filter(x=>inventoryNameKey(x.name)===key);return matches.find(x=>Number(x.stock||0)>0)||matches.find(x=>data.inventoryMovements.some(m=>m.itemId===x.id&&(m.purchaseId||/استلام|وارد|رصيد افتتاحي/i.test(m.type||''))))||matches.find(x=>x.recipeOnly)||matches[0];}
-function consumeFefo(item,quantity){item.batches=Array.isArray(item.batches)?item.batches:[];const tracked=item.batches.reduce((a,b)=>a+Number(b.quantity||0),0),untracked=Math.max(0,Number(item.stock||0)-tracked);if(untracked>0)item.batches.push({quantity:untracked,expiryDate:''});item.batches.sort((a,b)=>{const x=a.expiryDate||'9999-12-31',y=b.expiryDate||'9999-12-31';return x.localeCompare(y)});let left=quantity;for(const batch of item.batches){if(left<=0)break;const take=Math.min(left,Number(batch.quantity||0));batch.quantity=Number(batch.quantity||0)-take;left-=take;}item.batches=item.batches.filter(b=>Number(b.quantity||0)>.000001);item.stock=Math.max(0,Number(item.stock||0)-quantity);}
-function refreshOpsSelects(){
- const supplier=document.getElementById('purchaseSupplier');
- if(supplier){const old=supplier.value;supplier.innerHTML='<option value="">اختر المورد</option>'+data.suppliers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');if(data.suppliers.some(x=>x.id===old))supplier.value=old;}
- const stockItems=visibleInventoryItems();const opts='<option value="">اختر الصنف</option>'+stockItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — الرصيد '+Number(x.stock||0)+' '+esc(x.unit||'')+'</option>').join('');
- const purchasePick=document.getElementById('purchaseInventoryPick');if(purchasePick){const old=purchasePick.value;const q=normalizeSalesSearch(document.getElementById('purchaseInventorySearch')?.value||'');const list=data.inventoryItems.filter(x=>!q||normalizeSalesSearch([x.name,x.category,x.sku].join(' ')).includes(q));purchasePick.innerHTML='<option value="">اختر صنفاً موجوداً أو مكوّناً للوصفة ('+list.length+' صنف)</option>'+list.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — '+esc(x.category||'')+' — '+esc(x.unit||'')+(x.recipeOnly?' — مكوّن وصفة لم يُشترَ بعد':' — الرصيد '+Number(x.stock||0))+'</option>').join('');if(data.inventoryItems.some(x=>x.id===old)&&[...purchasePick.options].some(o=>o.value===old))purchasePick.value=old;}
- ['movementItem','wasteItem'].forEach(id=>{const el=document.getElementById(id);if(el){const old=el.value;el.innerHTML=opts;if(data.inventoryItems.some(x=>x.id===old))el.value=old;}});
- const dl=document.getElementById('inventoryItemNames');if(dl)dl.innerHTML=stockItems.map(x=>'<option value="'+esc(x.name)+'">').join('');
+function setOpsReportToday(){const input=document.getElementById('opsReportDate');if(!input)return;const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const date=Object.fromEntries(parts.map(part=>[part.type,part.value]));input.value=date.year+'-'+date.month+'-'+date.day;const range=document.getElementById('opsReportRange');if(range)range.textContent='التاريخ المحدد: '+input.value;input.dispatchEvent(new Event('change',{bubbles:true}));}\nfunction renderReportDueNotices(){
+ const el=document.getElementById('reportDueNotices');if(!el)return;
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),v=Object.fromEntries(parts.map(p=>[p.type,p.value]));
+ const y=+v.year,m=+v.month,d=+v.day,lastDay=new Date(Date.UTC(y,m,0)).getUTCDate();
+ const boundaries=[7,14,21,lastDay].filter((n,i,a)=>n<=lastDay&&a.indexOf(n)===i);
+ const weeklyDue=boundaries.includes(d),monthlyDue=d===lastDay;
+ const nextWeeklyDay=boundaries.find(n=>n>d);
+ const nextWeekly=nextWeeklyDay?new Date(Date.UTC(y,m-1,nextWeeklyDay)):new Date(Date.UTC(y,m,7));
+ const nextMonthly=new Date(Date.UTC(y,m,new Date(Date.UTC(y,m+1,0)).getUTCDate()));
+ const fmt=date=>date.toLocaleDateString('ar-SA-u-ca-gregory',{timeZone:'UTC',year:'numeric',month:'long',day:'numeric'});
+ const card=(due,title,desc,date)=>'<div class="rounded-xl border p-4 '+(due?'border-rose-300 bg-rose-50':'border-slate-200 bg-slate-50')+'"><div class="font-black '+(due?'text-rose-800':'text-slate-700')+'">'+(due?'🔔 ':'🗓️ ')+title+'</div><p class="text-sm mt-1">'+(due?'اليوم موعد إعداد التقرير وتسليمه للإدارة.':desc+' '+fmt(date)+'.')+'</p></div>';
+ el.innerHTML=card(weeklyDue,'التقرير الأسبوعي','موعد التقرير الأسبوعي القادم:',nextWeekly)+card(monthlyDue,'التقرير الشهري','موعد التقرير الشهري القادم:',nextMonthly);
 }
 function setPurchaseToday(){const today=opsToday();document.getElementById("purchaseFrom").value=today;document.getElementById("purchaseTo").value=today;renderPurchases();}
 function setSalesToday(){const today=opsToday();document.getElementById("salesFrom").value=today;document.getElementById("salesTo").value=today;render();}
@@ -1776,7 +1789,7 @@ async function deleteCashierAuditRecord(orderId, invoiceNo){
   await renderCashierAudit();
  }catch(error){toast(error.message||'تعذر حذف سجل الطلب');}
 }
-function render(){ensureOpsData();const dashboardMonth=document.getElementById('dashboardMonth')?.value||new Date().toISOString().slice(0,7);let t=totals(dashboardMonth),today=new Date().toISOString().slice(0,10);document.getElementById('today').textContent=new Date().toLocaleDateString('ar-SA-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+function renderCore(){ensureOpsData();const dashboardMonth=document.getElementById('dashboardMonth')?.value||new Date().toISOString().slice(0,7);let t=totals(dashboardMonth),today=new Date().toISOString().slice(0,10);document.getElementById('today').textContent=new Date().toLocaleDateString('ar-SA-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const monthTx=data.transactions.filter(x=>String(x.date||'').startsWith(dashboardMonth)),dashboardSalesTotal=monthTx.filter(x=>x.type==='income').reduce((a,x)=>a+Number(x.amount||0),0),expenseTotal=monthTx.filter(x=>x.type==='expense'&&!x.purchaseId&&x.category!=='مشتريات مخزون').reduce((a,x)=>a+Number(x.amount||0),0),purchaseTotal=monthTx.filter(x=>x.type==='expense'&&(x.purchaseId||x.category==='مشتريات مخزون')).reduce((a,x)=>a+Number(x.amount||0),0);
 let stats=[['المبيعات',dashboardSalesTotal,'↗','green','إجمالي فواتير البيع المسجلة'],['المشتريات',purchaseTotal,'▤','','المشتريات المسجلة والمستلمة'],['المصروفات',expenseTotal,'▣','red','المصروفات التشغيلية المسجلة'],['الرواتب',t.payroll,'♙','','صافي مسير الرواتب للشهر المختار']];
 document.getElementById('stats').innerHTML=stats.map(s=>'<div class="panel stat '+s[3]+'"><div><div class="text-sm font-bold muted">'+s[0]+'</div><div class="value mt-3">'+money(s[1])+'</div><small class="block mt-2">'+s[4]+'</small></div><div class="ico">'+s[2]+'</div></div>').join('');
@@ -1843,6 +1856,18 @@ attendanceHost.innerHTML=kpiHtml+'<div class="panel attendance-register"><div cl
 const selectedMonth=document.getElementById('payrollMonth')?.value||new Date().toISOString().slice(0,7),payrollSummary=payrollTotals(selectedMonth);
 document.getElementById('payrollSummary').innerHTML=[['إجمالي المستحق قبل الخصومات',payrollSummary.gross],['إجمالي الخصومات',payrollSummary.deductions],['صافي مسير الرواتب',payrollSummary.net]].map((v,i)=>'<div class="panel p-4"><div class="muted text-sm">'+v[0]+'</div><div class="text-xl font-black mt-2 '+(i===2?'text-emerald-700':'')+'">'+money(v[1])+'</div></div>').join('');
 document.getElementById('payrollTable').innerHTML=table(['اختيار','الموظف','الراتب الشهري','أيام الدوام حتى تاريخ الاستحقاق','أيام الحضور المحتسبة','إجازة مدفوعة','إجازة بدون راتب','أيام الغياب','أيام بلا تسجيل','المستحق بالحضور والإجازة المدفوعة','خصم التأخير','خصومات / سلف','الصافي','تقرير'],data.staff.map(x=>{const r=payrollForEmployee(x,selectedMonth);return '<tr><td><input type="checkbox" class="payroll-employee-check" value="'+esc(x.id)+'" checked onchange="updatePayrollSelectionCount()"></td><td><b>'+esc(x.name)+'</b><div class="text-xs muted">'+esc(x.job||'')+'</div></td><td>'+money(r.gross)+'</td><td>'+r.scheduledToDate+' يوم</td><td>'+r.attendedDays+' يوم</td><td>'+r.paidLeaveDays+' يوم</td><td>'+r.unpaidLeaveDays+' يوم</td><td>'+r.absences+' يوم</td><td>'+r.unrecordedDays+' يوم</td><td>'+money(r.prorated)+'</td><td>'+money(r.lateDeduction)+'</td><td>'+money(r.fixedDeduction)+'</td><td class="font-black text-emerald-700">'+money(r.net)+'</td><td><button class="btn soft text-xs" type="button" title="طباعة المسير التفصيلي" onclick="printEmployeePayroll(&quot;'+esc(x.id)+'&quot;)">🖨 مسير الموظف</button></td></tr>'}));updatePayrollSelectionCount();renderManagerPlan();renderPurchases();renderSuppliers();renderInventory()}
+function render(){
+ try{return renderCore();}
+ catch(error){
+  console.error('Bella ERP main render failed:',error);
+  setCloudStatus('تم الاتصال، لكن تعذر تحديث بعض الشاشات. يمكنك التنقل بين الأقسام والمحاولة مجددًا.',false);
+  const dashboard=document.getElementById('dashboard');
+  if(dashboard)dashboard.classList.remove('hiddenpage');
+  document.querySelectorAll('.page').forEach(page=>{if(page.id!=='dashboard')page.classList.add('hiddenpage');});
+  document.querySelectorAll('.navbtn').forEach(btn=>btn.classList.toggle('active',btn.dataset.page==='dashboard'));
+  return false;
+ }
+}
 function drawCharts(){
  const period=document.getElementById('dashboardMonth')?.value||new Date().toISOString().slice(0,7),t=totals(period);
  if(window.fc)fc.destroy();
@@ -2400,10 +2425,15 @@ function renderImprovementActions(){ensureManagerOpsData();const el=document.get
 function updateImprovementStatus(id,status){ensureManagerOpsData();const x=data.improvementActions.find(a=>a.id===id);if(!x)return;x.status=status;save();renderImprovementActions();}
 function deleteImprovementAction(id){if(!confirm('حذف الإجراء التصحيحي؟'))return;ensureManagerOpsData();data.improvementActions=data.improvementActions.filter(x=>x.id!==id);save();renderImprovementActions();}
 function reportRangeForPeriod(period){
- const raw=document.getElementById('opsReportDate')?.value||opsToday(),d=new Date(raw+'T12:00:00');let start,end;
+ const raw=document.getElementById('opsReportDate')?.value||opsToday();
+ const year=Number(raw.slice(0,4)),month=Number(raw.slice(5,7)),day=Number(raw.slice(8,10));
+ const pad=n=>String(n).padStart(2,'0'),prefix=raw.slice(0,7);
+ let start,end;
  if(period==='daily')start=end=raw;
- else if(period==='weekly'){const offset=(d.getDay()+6)%7;d.setDate(d.getDate()-offset);start=d.toISOString().slice(0,10);d.setDate(d.getDate()+6);end=d.toISOString().slice(0,10);}
- else{start=raw.slice(0,7)+'-01';end=new Date(Number(raw.slice(0,4)),Number(raw.slice(5,7)),0).toISOString().slice(0,10);}
+ else if(period==='weekly'){
+  const first=Math.floor((day-1)/7)*7+1,lastDay=new Date(year,month,0).getDate();
+  start=prefix+'-'+pad(first);end=prefix+'-'+pad(Math.min(first+6,lastDay));
+ }else{start=prefix+'-01';end=prefix+'-'+pad(new Date(year,month,0).getDate());}
  return{start,end};
 }
 function printDetailedRegister(kind){
