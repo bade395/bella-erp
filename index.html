@@ -2738,8 +2738,7 @@ function printManagerPlanReport(){
  const notes=section.querySelector('#managerPlanNotes');
  if(notes){const note=document.createElement('div');note.className='note';note.textContent=data.managerPlan?.notes||'';notes.replaceWith(note);}
  const w=window.open('','_blank');if(!w){toast('اسمح بالنوافذ المنبثقة لتصدير الخطة');return;}
- w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>خطة عمل مدير Bella Roses</title><style>body{font-family:Tahoma,Arial;color:#351923;padding:24px;line-height:1.8}h1,h2{color:#81243e}h1{border-bottom:3px solid #d7b64c;padding-bottom:12px}.panel{border:1px solid #eadde2;border-radius:12px;padding:16px;margin:12px 0;break-inside:avoid}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.muted{color:#77666d;font-size:12px}li{margin:5px 0}.note{white-space:pre-wrap;border:1px solid #eadde2;padding:14px;border-radius:10px;min-height:70px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #eadde2;padding:8px;text-align:right}th{background:#f8e9eb}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-</style><h1>BELLA ROSES — خطة عمل مدير الكافيه</h1>'+section.innerHTML+'</html>');
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>خطة عمل مدير Bella Roses</title><style>body{font-family:Tahoma,Arial;color:#351923;padding:24px;line-height:1.8}h1,h2{color:#81243e}h1{border-bottom:3px solid #d7b64c;padding-bottom:12px}.panel{border:1px solid #eadde2;border-radius:12px;padding:16px;margin:12px 0;break-inside:avoid}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.muted{color:#77666d;font-size:12px}li{margin:5px 0}.note{white-space:pre-wrap;border:1px solid #eadde2;padding:14px;border-radius:10px;min-height:70px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #eadde2;padding:8px;text-align:right}th{background:#f8e9eb}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}\n</style><h1>BELLA ROSES — خطة عمل مدير الكافيه</h1>'+section.innerHTML+'</html>');
  w.document.close();fixRiyalSymbolsInWindow(w);w.focus();setTimeout(()=>w.print(),300);
 }
 
@@ -2800,7 +2799,7 @@ initCloud();
 </script><script src="/hr-adjustments.js"></script>
 <script src="/leave-management.js"></script>
 <script src="/identity-ocr-enhancements.js"></script>
-<scr\x69pt>
+<script>
 (()=> {
  const DIGITS={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
  const latinize=value=>String(value??'').replace(/[٠-٩۰-۹]/g,ch=>DIGITS[ch]).replace(/[٫]/g,'.').replace(/[٬،,]/g,'');
