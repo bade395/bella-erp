@@ -2415,6 +2415,7 @@ function summarizeOpsRange(start,end){
 }
 function renderOperationsReport(){
  ensureOpsData();ensureManagerOpsData();const date=document.getElementById('opsReportDate');if(date&&!date.value)date.value=opsToday();
+ const weekSelect=document.getElementById('opsReportWeek');if(weekSelect&&!weekSelect.dataset.initialized){updateOpsWeeklyRangeLabel(true);weekSelect.dataset.initialized='true';}else updateOpsWeeklyRangeLabel(false);
  const r=operationsRange(),c=summarizeOpsRange(r.start,r.end),p=summarizeOpsRange(r.prevStart,r.prevEnd),delta=(a,b)=>{const d=a-b,rate=b?((d/Math.abs(b))*100):null;return (d>0?'+':'')+money(d)+(rate===null?'':' ('+(rate>0?'+':'')+rate.toFixed(1)+'%)');};
  const range=document.getElementById('opsReportRange');if(range)range.textContent='الفترة: '+r.start+' إلى '+r.end+' | المقارنة: '+r.prevStart+' إلى '+r.prevEnd;
  const cards=[['إجمالي المبيعات',money(c.revenue)],['المصروفات التشغيلية',money(c.expense)],['مشتريات المخزون المستلمة',money(c.purchase)],['صافي التشغيل بعد تقدير الرواتب',money(c.revenue-c.expense-c.purchase-c.payroll)]];
