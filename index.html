@@ -2683,6 +2683,43 @@ initCloud();
  else schedule(document.body);
 })();
 
+</script>
+<script id="bella-startup-recovery">
+(function(){
+  if(window.__bellaStartupRecoveryInstalled)return;
+  window.__bellaStartupRecoveryInstalled=true;
+  window.addEventListener('error',function(event){
+    console.error('Bella ERP startup error:',event.message,event.filename,event.lineno,event.colno);
+    const status=document.getElementById('cloudStatus');
+    if(status){
+      status.textContent='تعذر تشغيل بعض وظائف الواجهة — تم تسجيل الخطأ ويمكنك إعادة المحاولة.';
+      status.style.color='#fecaca';
+    }
+    const retry=document.getElementById('cloudRetry');
+    if(retry)retry.style.display='inline-flex';
+  });
+  document.addEventListener('click',function(event){
+    const button=event.target.closest&&event.target.closest('.navbtn');
+    if(!button)return;
+    const page=button.dataset.page;
+    const target=page&&document.getElementById(page);
+    if(!target||!target.classList.contains('page'))return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if(typeof window.nav==='function'){
+      try{window.nav(page);return;}catch(error){console.error('Bella ERP navigation recovery failed:',error);}
+    }
+    document.querySelectorAll('.page').forEach(section=>section.classList.toggle('hiddenpage',section!==target));
+    document.querySelectorAll('.navbtn').forEach(item=>item.classList.toggle('active',item===button));
+    if(location.hash!=='#'+page)history.pushState({bellaPage:page},'', '#'+page);
+  },true);
+  setTimeout(function(){
+    const status=document.getElementById('cloudStatus');
+    if(status&&status.textContent.trim()==='جارٍ الاتصال...'&&typeof window.initCloud==='function'){
+      try{window.initCloud();}catch(error){console.error('Bella ERP cloud bootstrap recovery failed:',error);}
+    }
+  },0);
+})();
 </script><script src="/hr-adjustments.js"></script>
 <script src="/leave-management.js"></script>
 <script src="/identity-ocr-enhancements.js"></script>
