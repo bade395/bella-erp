@@ -1066,7 +1066,30 @@ function copyShortEmployeeLink(id){
  const e=employeePortalCache.find(x=>String(x.id)===String(id));if(!e?.shortCode||!e.active){toast('رابط الموظف غير مفعّل');return;}
  const url=location.origin+'/p/'+e.shortCode;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>toast('تم نسخ الرابط المختصر')).catch(()=>prompt('انسخ رابط الموظف:',url));else prompt('انسخ رابط الموظف:',url);
 }
-function nav(page,updateHistory=true){if(page==='employeePortals')renderEmployeePortals();const target=document.getElementById(page);if(!target||!target.classList.contains('page'))page='dashboard';if(updateHistory&&location.hash!=='#'+page)history.pushState({bellaPage:page},'', '#'+page);document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hiddenpage',x.id!==page));document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.page===page));if(page==='recipes'){ensureOpsData();ensureRecipeData();renderRecipes();}if(page==='menuManagement')renderMenuManagement();if(page==='shiftHandover')renderShiftHandovers();if(page==='development')renderImprovementActions();if(page==='suppliers')renderSuppliers();if(page==='purchases')renderPurchases();if(page==='finance')renderFinance();if(page==='cashierAudit')renderCashierAudit();}
+function nav(page,updateHistory=true){
+ const targetCandidate=document.getElementById(page);
+ if(!targetCandidate||!targetCandidate.classList.contains('page'))page='dashboard';
+ const target=document.getElementById(page);
+ if(updateHistory&&location.hash!=='#'+page)history.pushState({bellaPage:page},'', '#'+page);
+ document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hiddenpage',x.id!==page));
+ document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
+ try{
+  if(page==='employeePortals')renderEmployeePortals();
+  if(page==='recipes'){ensureOpsData();ensureRecipeData();renderRecipes();}
+  if(page==='menuManagement')renderMenuManagement();
+  if(page==='shiftHandover')renderShiftHandovers();
+  if(page==='development')renderImprovementActions();
+  if(page==='suppliers')renderSuppliers();
+  if(page==='purchases')renderPurchases();
+  if(page==='finance')renderFinance();
+  if(page==='cashierAudit')renderCashierAudit();
+ }catch(error){
+  console.error('Bella section render failed:',page,error);
+  const oldNotice=target?.querySelector('[data-bella-render-error]');
+  if(!oldNotice&&target){const notice=document.createElement('div');notice.dataset.bellaRenderError='true';notice.className='panel p-4 mb-4 border border-rose-300 text-rose-800';notice.textContent='تعذر تحديث بيانات هذا القسم حاليًا. باقي النظام يظل متاحًا، ويمكنك إعادة فتح القسم بعد قليل.';target.prepend(notice);}
+  toast('تعذر تحديث هذا القسم فقط؛ النظام ما زال يعمل.');
+ }
+}
 function restoreActivePage(){const page=(location.hash||'').slice(1);nav(page||'dashboard',false);}
 window.addEventListener('popstate',restoreActivePage);
 window.addEventListener('hashchange',restoreActivePage);
@@ -1775,7 +1798,8 @@ async function deleteCashierAuditRecord(orderId, invoiceNo){
   await renderCashierAudit();
  }catch(error){toast(error.message||'تعذر حذف سجل الطلب');}
 }
-function render(){ensureOpsData();const dashboardMonth=document.getElementById('dashboardMonth')?.value||new Date().toISOString().slice(0,7);let t=totals(dashboardMonth),today=new Date().toISOString().slice(0,10);document.getElementById('today').textContent=new Date().toLocaleDateString('ar-SA-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+function render(){
+ try{ensureOpsData();const dashboardMonth=document.getElementById('dashboardMonth')?.value||new Date().toISOString().slice(0,7);let t=totals(dashboardMonth),today=new Date().toISOString().slice(0,10);document.getElementById('today').textContent=new Date().toLocaleDateString('ar-SA-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const monthTx=data.transactions.filter(x=>String(x.date||'').startsWith(dashboardMonth)),dashboardSalesTotal=monthTx.filter(x=>x.type==='income').reduce((a,x)=>a+Number(x.amount||0),0),expenseTotal=monthTx.filter(x=>x.type==='expense'&&!x.purchaseId&&x.category!=='مشتريات مخزون').reduce((a,x)=>a+Number(x.amount||0),0),purchaseTotal=monthTx.filter(x=>x.type==='expense'&&(x.purchaseId||x.category==='مشتريات مخزون')).reduce((a,x)=>a+Number(x.amount||0),0);
 let stats=[['المبيعات',dashboardSalesTotal,'↗','green','إجمالي فواتير البيع المسجلة'],['المشتريات',purchaseTotal,'▤','','المشتريات المسجلة والمستلمة'],['المصروفات',expenseTotal,'▣','red','المصروفات التشغيلية المسجلة'],['الرواتب',t.payroll,'♙','','صافي مسير الرواتب للشهر المختار']];
 document.getElementById('stats').innerHTML=stats.map(s=>'<div class="panel stat '+s[3]+'"><div><div class="text-sm font-bold muted">'+s[0]+'</div><div class="value mt-3">'+money(s[1])+'</div><small class="block mt-2">'+s[4]+'</small></div><div class="ico">'+s[2]+'</div></div>').join('');
@@ -1841,7 +1865,13 @@ const cards=activeRows.map(row=>{
 attendanceHost.innerHTML=kpiHtml+'<div class="panel attendance-register"><div class="attendance-register-head"><div><b>سجل الموظفين</b><p class="muted text-xs mt-1">اضغط على الموظف لعرض وتعديل تفاصيل كل يوم</p></div><span class="attendance-result-count">'+activeRows.length+' من '+data.staff.length+' موظف</span></div>'+(cards||'<div class="p-8 text-center muted">لا توجد نتائج مطابقة للفلاتر المحددة</div>')+'</div>';
 const selectedMonth=document.getElementById('payrollMonth')?.value||new Date().toISOString().slice(0,7),payrollSummary=payrollTotals(selectedMonth);
 document.getElementById('payrollSummary').innerHTML=[['إجمالي المستحق قبل الخصومات',payrollSummary.gross],['إجمالي الخصومات',payrollSummary.deductions],['صافي مسير الرواتب',payrollSummary.net]].map((v,i)=>'<div class="panel p-4"><div class="muted text-sm">'+v[0]+'</div><div class="text-xl font-black mt-2 '+(i===2?'text-emerald-700':'')+'">'+money(v[1])+'</div></div>').join('');
-document.getElementById('payrollTable').innerHTML=table(['اختيار','الموظف','الراتب الشهري','أيام الدوام حتى تاريخ الاستحقاق','أيام الحضور المحتسبة','إجازة مدفوعة','إجازة بدون راتب','أيام الغياب','أيام بلا تسجيل','المستحق بالحضور والإجازة المدفوعة','خصم التأخير','خصومات / سلف','الصافي','تقرير'],data.staff.map(x=>{const r=payrollForEmployee(x,selectedMonth);return '<tr><td><input type="checkbox" class="payroll-employee-check" value="'+esc(x.id)+'" checked onchange="updatePayrollSelectionCount()"></td><td><b>'+esc(x.name)+'</b><div class="text-xs muted">'+esc(x.job||'')+'</div></td><td>'+money(r.gross)+'</td><td>'+r.scheduledToDate+' يوم</td><td>'+r.attendedDays+' يوم</td><td>'+r.paidLeaveDays+' يوم</td><td>'+r.unpaidLeaveDays+' يوم</td><td>'+r.absences+' يوم</td><td>'+r.unrecordedDays+' يوم</td><td>'+money(r.prorated)+'</td><td>'+money(r.lateDeduction)+'</td><td>'+money(r.fixedDeduction)+'</td><td class="font-black text-emerald-700">'+money(r.net)+'</td><td><button class="btn soft text-xs" type="button" title="طباعة المسير التفصيلي" onclick="printEmployeePayroll(&quot;'+esc(x.id)+'&quot;)">🖨 مسير الموظف</button></td></tr>'}));updatePayrollSelectionCount();renderManagerPlan();renderPurchases();renderSuppliers();renderInventory()}
+document.getElementById('payrollTable').innerHTML=table(['اختيار','الموظف','الراتب الشهري','أيام الدوام حتى تاريخ الاستحقاق','أيام الحضور المحتسبة','إجازة مدفوعة','إجازة بدون راتب','أيام الغياب','أيام بلا تسجيل','المستحق بالحضور والإجازة المدفوعة','خصم التأخير','خصومات / سلف','الصافي','تقرير'],data.staff.map(x=>{const r=payrollForEmployee(x,selectedMonth);return '<tr><td><input type="checkbox" class="payroll-employee-check" value="'+esc(x.id)+'" checked onchange="updatePayrollSelectionCount()"></td><td><b>'+esc(x.name)+'</b><div class="text-xs muted">'+esc(x.job||'')+'</div></td><td>'+money(r.gross)+'</td><td>'+r.scheduledToDate+' يوم</td><td>'+r.attendedDays+' يوم</td><td>'+r.paidLeaveDays+' يوم</td><td>'+r.unpaidLeaveDays+' يوم</td><td>'+r.absences+' يوم</td><td>'+r.unrecordedDays+' يوم</td><td>'+money(r.prorated)+'</td><td>'+money(r.lateDeduction)+'</td><td>'+money(r.fixedDeduction)+'</td><td class="font-black text-emerald-700">'+money(r.net)+'</td><td><button class="btn soft text-xs" type="button" title="طباعة المسير التفصيلي" onclick="printEmployeePayroll(&quot;'+esc(x.id)+'&quot;)">🖨 مسير الموظف</button></td></tr>'}));updatePayrollSelectionCount();renderManagerPlan();renderPurchases();renderSuppliers();renderInventory()
+ }catch(error){
+  console.error('Bella dashboard render failed; cloud data remains available:',error);
+  try{setCloudStatus('✓ متصل بقاعدة Neon');}catch{}
+  try{toast('تم الاتصال بالنظام، لكن تعذر تحديث جزء من الشاشة. لم يتم حذف البيانات.');}catch{}
+ }
+}
 function drawCharts(){
  const period=document.getElementById('dashboardMonth')?.value||new Date().toISOString().slice(0,7),t=totals(period);
  if(window.fc)fc.destroy();
