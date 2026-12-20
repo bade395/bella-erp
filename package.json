@@ -7,5 +7,8 @@
   },
   "dependencies": {
     "pg": "^8.16.3"
+  },
+  "scripts": {
+    "build": "node scripts/check-inline-js.js"
   }
 }
