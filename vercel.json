@@ -4,5 +4,7 @@
       "source": "/p/:code",
       "destination": "/employee-portal.html?code=:code"
     }
-  ]
+  ],
+  "buildCommand": "npm run build",
+  "outputDirectory": "."
 }
