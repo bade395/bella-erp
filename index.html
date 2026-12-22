@@ -1716,7 +1716,15 @@ function renderFinance(){
    dialog.classList.remove('hidden');dialog.classList.add('flex');
   }));
  }
- const cards=[['إجمالي المبيعات',salesTotal,'↗','green'],['إجمالي المشتريات',purchaseTotal,'▤','gold'],['المصروفات',expenseTotal,'▣','red'],['صرف السلف',advanceTotal,'↘','red'],['صرف البقشيش',tipTotal,'✦','red'],['صافي التدفق التشغيلي',net,'◈',net>=0?'green':'red']];
+ 
+  const tipHost=document.getElementById('tipPayoutTable');
+  if(tipHost){
+   const tipRows=(data.transactions||[]).filter(x=>x.type==='expense'&&x.category==='صرف بقشيش'&&String(x.date||'')>=from&&String(x.date||'')<=to).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+   const tipSum=tipRows.reduce((n,x)=>n+Number(x.amount||0),0);
+   const totalEl=document.getElementById('tipPayoutTotal'),countEl=document.getElementById('tipPayoutCount');if(totalEl)totalEl.textContent=money(tipSum);if(countEl)countEl.textContent=tipRows.length+' عملية صرف';
+   tipHost.innerHTML=tipRows.length?table(['التاريخ','المستلم','المبلغ','البيان','طريقة الصرف','إجراء'],tipRows.map(x=>'<tr><td>'+recordDateCell(x)+'</td><td class="font-bold">'+esc(x.tipRecipient||'—')+'</td><td class="font-black">'+money(x.amount)+'</td><td>'+esc(x.notes||'—')+'</td><td>نقدي</td><td><div class="flex gap-2"><button class="btn soft text-xs" type="button" onclick="editTipPayout(\''+esc(x.id)+'\')">تعديل</button><button class="text-red-600 text-xs font-bold" type="button" onclick="deleteTipPayout(\''+esc(x.id)+'\')">حذف</button></div></td></tr>')):'<div class="muted text-sm py-5 text-center">لا توجد عمليات صرف بقشيش خلال الفترة المحددة.</div>';
+  }
+const cards=[['إجمالي المبيعات',salesTotal,'↗','green'],['إجمالي المشتريات',purchaseTotal,'▤','gold'],['المصروفات',expenseTotal,'▣','red'],['صرف السلف',advanceTotal,'↘','red'],['صرف البقشيش',tipTotal,'✦','red'],['صافي التدفق التشغيلي',net,'◈',net>=0?'green':'red']];
  document.getElementById('financeSummary').innerHTML=cards.map(c=>'<div class="panel p-4 finance-kpi '+c[3]+'"><div class="flex justify-between items-center gap-2"><span class="text-xs muted font-bold">'+c[0]+'</span><span class="finance-kpi-icon">'+c[2]+'</span></div><div class="text-xl sm:text-2xl font-black mt-3">'+money(c[1])+'</div></div>').join('');
  const methods=['نقدي','مدى','تحويل بنكي','بطاقة ائتمانية','تطبيق توصيل','غير محدد'];
  const methodRows=methods.map(m=>({name:m,total:sum(rows.filter(x=>x._financeMethod===m)),count:rows.filter(x=>x._financeMethod===m).length})).filter(x=>x.count);
@@ -1729,6 +1737,17 @@ function renderFinance(){
  const label=x=>x._financeType==='income'?'مبيعات':x._financeType==='purchase'?'مشتريات':x._financeType==='capital'?'إيداع رأس مال':x._financeType==='advance'?'صرف سلفة':x._financeType==='tip'?'صرف بقشيش':'مصروفات';
  const detail=x=>x._financeType==='income'?(x.invoiceNo||x.desc||x.category||'فاتورة بيع'):(x.tipRecipient||x.purchaseOrderNo||x.desc||x.category||'—');
  document.getElementById('financeTable').innerHTML=table(['التاريخ','نوع الحركة','المرجع / البيان','التصنيف','طريقة الدفع','مصدر التمويل','المبلغ','الاتجاه'],rows.map(x=>'<tr><td>'+recordDateCell(x)+'</td><td><span class="finance-type '+(x._financeType==='capital'?'income':x._financeType)+'">'+label(x)+'</span></td><td class="font-bold">'+esc(detail(x))+'</td><td>'+esc(x.category||'—')+'</td><td>'+esc(x._financeMethod)+'</td><td>'+esc(x.fundingSource||'غير محدد')+'</td><td class="font-black">'+money(x.amount)+'</td><td>'+(x._financeType==='income'||x._financeType==='capital'?'<span class="text-emerald-600 font-bold">وارد</span>':'<span class="text-rose-600 font-bold">صادر</span>')+'</td></tr>'));
+}
+
+function resetTipPayoutForm(){const form=document.getElementById('tipPayoutForm');if(!form)return;form.reset();form.elements.id.value='';form.elements.date.value=opsToday();form.elements.paymentMethod.value='نقدي';document.getElementById('tipPayoutSubmit').textContent='＋ تسجيل الصرف';document.getElementById('tipPayoutCancel').hidden=true;}
+function editTipPayout(id){const x=data.transactions.find(t=>String(t.id)===String(id)&&t.category==='صرف بقشيش');if(!x)return;const f=document.getElementById('tipPayoutForm');f.elements.id.value=x.id;f.elements.date.value=x.date||opsToday();f.elements.amount.value=Number(x.amount||0);f.elements.recipient.value=x.tipRecipient||'';f.elements.notes.value=x.notes||'';document.getElementById('tipPayoutSubmit').textContent='حفظ تعديل الصرف';document.getElementById('tipPayoutCancel').hidden=false;f.scrollIntoView({behavior:'smooth',block:'center'});}
+function deleteTipPayout(id){const index=data.transactions.findIndex(t=>String(t.id)===String(id)&&t.category==='صرف بقشيش');if(index<0)return;const x=data.transactions[index];if(!confirm('تأكيد حذف صرف البقشيش للمستفيد '+(x.tipRecipient||'—')+' بمبلغ '+money(x.amount)+'؟ سيتم تحديث رصيد النقدي.'))return;data.transactions.splice(index,1);save();render();renderFinance();toast('تم حذف حركة صرف البقشيش');}
+
+const tipForm=document.getElementById('tipPayoutForm');
+if(tipForm){
+ tipForm.elements.date.value=opsToday();
+ tipForm.addEventListener('submit',event=>{event.preventDefault();const fd=new FormData(tipForm),id=String(fd.get('id')||''),date=String(fd.get('date')||''),amount=Number(fd.get('amount')||0),recipient=String(fd.get('recipient')||'').trim(),notes=String(fd.get('notes')||'').trim();if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!(amount>0)||!Number.isFinite(amount)||!recipient){toast('أكمل تاريخ الصرف والمبلغ واسم المستلم بصورة صحيحة');return;}const old=id?data.transactions.find(x=>String(x.id)===id&&x.category==='صرف بقشيش'):null;if(id&&!old){toast('تعذر العثور على حركة البقشيش');return;}const record={...(old||{}),id:id||crypto.randomUUID(),type:'expense',category:'صرف بقشيش',date,amount:Math.round(amount*100)/100,tipRecipient:recipient,desc:'صرف بقشيش — '+recipient,notes,paymentMethod:'نقدي',fundingSource:'إيراد المبيعات',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};if(old)Object.assign(old,record);else data.transactions.push(record);save();resetTipPayoutForm();render();renderFinance();toast(old?'تم تحديث صرف البقشيش':'تم تسجيل صرف البقشيش وخصمه من النقدي');});
+ document.getElementById('tipPayoutCancel')?.addEventListener('click',resetTipPayoutForm);
 }
 function resetFinanceFilters(){const t=new Date().toISOString().slice(0,10);document.getElementById('financeFrom').value=t.slice(0,8)+'01';document.getElementById('financeTo').value=t;document.getElementById('financeType').value='all';document.getElementById('financeMethod').value='all';renderFinance();}
 let pendingCapitalDepositDeleteId='';
