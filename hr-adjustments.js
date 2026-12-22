@@ -45,7 +45,7 @@ if(typeof originalPayrollForEmployee==='function'&&!window.__bellaPayrollWrapped
   const manualLateMinutes=data.staffAdjustments.filter(r=>r.kind==='deduction'&&r.status==='active'&&String(r.employeeId)===String(employee.id)&&r.deductionType==='تأخير'&&r.calculationType&&String(r.date||'').slice(0,7)===period).reduce((sum,r)=>sum+Math.max(0,Number(r.lateHours)||0)*60+Math.max(0,Number(r.lateMinutes)||0),0);
   const autoLate=Number(base.lateDeduction||0),remainingAutoLate=base.lateMinutes>0?round2(autoLate*Math.max(0,base.lateMinutes-manualLateMinutes)/base.lateMinutes):autoLate,lateRelief=round2(autoLate-remainingAutoLate);
   const totalExtra=extra;
-  return{...base,lateDeduction:remainingAutoLate,fixedDeduction:round2(Number(base.fixedDeduction||0)+totalExtra),totalDeductions:round2(Number(base.totalDeductions||0)-lateRelief+totalExtra),net:round2(Math.max(0,Number(base.net||0)+lateRelief-totalExtra)),adjustmentDeductions:totalExtra,advanceDeductions,directDeductions,manualLateMinutes};
+  return{...base,lateDeduction:remainingAutoLate,fixedDeduction:round2(Number(base.fixedDeduction||0)+totalExtra),otherFixedDeductions:round2(Number(base.fixedDeduction||0)),totalDeductions:round2(Number(base.totalDeductions||0)-lateRelief+totalExtra),net:round2(Math.max(0,Number(base.net||0)+lateRelief-totalExtra)),adjustmentDeductions:totalExtra,advanceDeductions,directDeductions,manualLateMinutes};
  };
 }
 function ensurePanel(){
