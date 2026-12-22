@@ -1668,7 +1668,7 @@ function renderFinance(){
  const from=fromEl.value||'0000-00-00',to=toEl.value||'9999-99-99';
  const type=document.getElementById('financeType').value||'all',method=document.getElementById('financeMethod').value||'all';
  const deposits=(data.capitalDeposits||[]).map(x=>({...x,type:'capital_deposit',category:'تمويل رأس مال',desc:x.notes||'إيداع من صاحب رأس المال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي'}));
- const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance').map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',desc:'صرف سلفة للموظف '+((data.staff||[]).find(e=>String(e.id)===String(x.employeeId))?.name||'موظف'),fundingSource:x.fundingSource||'غير محدد',paymentMethod:'نقدي',_staffAdvance:true}));
+ const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance'&&!['pending','rejected'].includes(x.status)).map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',desc:'صرف سلفة للموظف '+((data.staff||[]).find(e=>String(e.id)===String(x.employeeId))?.name||'موظف'),fundingSource:x.fundingSource||'غير محدد',paymentMethod:'نقدي',_staffAdvance:true}));
  const all=(data.transactions||[]).filter(x=>['income','expense'].includes(x.type)).flatMap(x=>{if(x.type!=='income'||!x.paymentBreakdown)return[x];const parts=[];const cash=Number(x.paymentBreakdown.cash||0),mada=Number(x.paymentBreakdown.mada||0);if(cash>0)parts.push({...x,id:x.id+'-cash',amount:cash,paymentMethod:'نقدي',_splitPayment:true});if(mada>0)parts.push({...x,id:x.id+'-mada',amount:mada,paymentMethod:'مدى',_splitPayment:true});return parts;}).concat(deposits,advances).map(x=>({...x,fundingSource:x.type==='income'?'إيراد المبيعات':(x.fundingSource||'غير محدد'),_financeType:financeClass(x),_financeMethod:financeMethod(x)}));
  const rows=all.filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to&&(type==='all'||x._financeType===type)&&(method==='all'||x._financeMethod===method)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
  const sum=list=>list.reduce((a,x)=>a+Number(x.amount||0),0);
@@ -2474,7 +2474,7 @@ function shiftCashSystemTotal(){
   if(x.fundingSource!=='إيراد المبيعات'||String(x.paymentMethod||'').trim()!=='نقدي')return[];
   return[x];
  });
- const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance'&&x.fundingSource==='إيراد المبيعات'&&String(x.paymentMethod||'نقدي').trim()==='نقدي').map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',fundingSource:'إيراد المبيعات',paymentMethod:'نقدي',_staffAdvance:true}));
+ const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance'&&!['pending','rejected'].includes(x.status)&&x.fundingSource==='إيراد المبيعات'&&String(x.paymentMethod||'نقدي').trim()==='نقدي').map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',fundingSource:'إيراد المبيعات',paymentMethod:'نقدي',_staffAdvance:true}));
  return movements.concat(advances).reduce((total,x)=>{
   const kind=financeClass(x),amount=Number(x.amount||0);
   return total+(kind==='income'?amount:['purchase','expense','advance','tip'].includes(kind)?-amount:0);
@@ -2597,7 +2597,7 @@ function printOperationsReport(period='monthly'){
    const tips=(data.transactions||[]).filter(x=>x.type==='expense'&&x.category==='صرف بقشيش'&&inRange(x));
   const purchases=(data.purchases||[]).filter(inRange);
   const deposits=(data.capitalDeposits||[]).filter(inRange).map(x=>({...x,type:'capital_deposit',category:'تمويل رأس مال',desc:x.notes||'إيداع من صاحب رأس المال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي',amount:Number(x.amount||0)}));
-  const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance'&&inRange(x)).map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',desc:'صرف سلفة للموظف '+((data.staff||[]).find(e=>String(e.id)===String(x.employeeId))?.name||'موظف'),fundingSource:x.fundingSource||'غير محدد',paymentMethod:'نقدي',_staffAdvance:true}));
+  const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance'&&!['pending','rejected'].includes(x.status)&&inRange(x)).map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',desc:'صرف سلفة للموظف '+((data.staff||[]).find(e=>String(e.id)===String(x.employeeId))?.name||'موظف'),fundingSource:x.fundingSource||'غير محدد',paymentMethod:'نقدي',_staffAdvance:true}));
   const rows=[];
   sales.forEach(x=>{
    if(x.paymentBreakdown){
