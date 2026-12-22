@@ -1725,7 +1725,15 @@ function renderFinance(){
    tipHost.innerHTML=tipRows.length?table(['التاريخ','المستلم','المبلغ','البيان','طريقة الصرف','إجراء'],tipRows.map(x=>'<tr><td>'+recordDateCell(x)+'</td><td class="font-bold">'+esc(x.tipRecipient||'—')+'</td><td class="font-black">'+money(x.amount)+'</td><td>'+esc(x.notes||'—')+'</td><td>نقدي</td><td><div class="flex gap-2"><button class="btn soft text-xs" type="button" onclick="editTipPayout(\''+esc(x.id)+'\')">تعديل</button><button class="text-red-600 text-xs font-bold" type="button" onclick="deleteTipPayout(\''+esc(x.id)+'\')">حذف</button></div></td></tr>')):'<div class="muted text-sm py-5 text-center">لا توجد عمليات صرف بقشيش خلال الفترة المحددة.</div>';
   }
 
-  const cards=[['إجمالي المبيعات',salesTotal,'↗','green'],['إجمالي المشتريات',purchaseTotal,'▤','gold'],['المصروفات',expenseTotal,'▣','red'],['صرف السلف',advanceTotal,'↘','red'],['صرف البقشيش',tipTotal,'✦','red'],['صافي التدفق التشغيلي',net,'◈',net>=0?'green':'red']];
+  // صافي النقدي حسب النظام: تراكمي حتى تاريخ نهاية الفلتر، مستقل عن بداية الفترة وفلاتر الحركة/الدفع.
+ const cashLedger=all.filter(x=>String(x.date||'')<=to&&x._financeMethod==='نقدي');
+ const cashSales=sum(cashLedger.filter(x=>x._financeType==='income'));
+ const salesFundedOut= cashLedger.filter(x=>x.fundingSource==='إيراد المبيعات');
+ const cashPurchases=sum(salesFundedOut.filter(x=>x._financeType==='purchase'));
+ const cashExpenses=sum(salesFundedOut.filter(x=>x._financeType==='expense'));
+ const cashAdvances=sum(salesFundedOut.filter(x=>x._financeType==='advance'));
+ const systemCashNet=cashSales-cashPurchases-cashExpenses-cashAdvances;
+ const cards=[['إجمالي المبيعات',salesTotal,'↗','green'],['إجمالي المشتريات',purchaseTotal,'▤','gold'],['المصروفات',expenseTotal,'▣','red'],['صرف السلف',advanceTotal,'↘','red'],['صرف البقشيش',tipTotal,'✦','red'],['صافي التدفق التشغيلي',net,'◈',net>=0?'green':'red'],['صافي النقدي حسب النظام',systemCashNet,'💵',systemCashNet>=0?'green':'red']];
  document.getElementById('financeSummary').innerHTML=cards.map(c=>'<div class="panel p-4 finance-kpi '+c[3]+'"><div class="flex justify-between items-center gap-2"><span class="text-xs muted font-bold">'+c[0]+'</span><span class="finance-kpi-icon">'+c[2]+'</span></div><div class="text-xl sm:text-2xl font-black mt-3">'+money(c[1])+'</div></div>').join('');
  const methods=['نقدي','مدى','تحويل بنكي','بطاقة ائتمانية','تطبيق توصيل','غير محدد'];
  const methodRows=methods.map(m=>({name:m,total:sum(rows.filter(x=>x._financeMethod===m)),count:rows.filter(x=>x._financeMethod===m).length})).filter(x=>x.count);
