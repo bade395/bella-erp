@@ -2491,10 +2491,10 @@ function shiftCashSystemTotal(){
   if(x.fundingSource!=='إيراد المبيعات'||String(x.paymentMethod||'').trim()!=='نقدي')return[];
   return[x];
  });
- const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance'&&x.fundingSource==='إيراد المبيعات'&&String(x.paymentMethod||'نقدي').trim()==='نقدي').map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',fundingSource:'إيراد المبيعات',paymentMethod:'نقدي'}));
+ const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance'&&x.fundingSource==='إيراد المبيعات'&&String(x.paymentMethod||'نقدي').trim()==='نقدي').map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',fundingSource:'إيراد المبيعات',paymentMethod:'نقدي',_staffAdvance:true}));
  return movements.concat(advances).reduce((total,x)=>{
   const kind=financeClass(x),amount=Number(x.amount||0);
-  return total+(kind==='income'?amount:kind==='purchase'||kind==='expense'?-amount:0);
+  return total+(kind==='income'?amount:['purchase','expense','advance','tip'].includes(kind)?-amount:0);
  },0);
 }
 function shiftAutoShortages(){return (data.inventoryItems||[]).filter(x=>Number(x.minStock||0)>0&&Number(x.stock||0)<=Number(x.minStock||0)).map(x=>(x.name||x.itemName||'صنف')+' (الرصيد '+Number(x.stock||0)+')').join('، ');}
