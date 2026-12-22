@@ -5,6 +5,8 @@ window.__bellaHrAdjustmentsLoaded=true;
 const monthNow=()=>new Date().toISOString().slice(0,7);
 const monthDiff=(a,b)=>{const x=String(a||'').split('-').map(Number),y=String(b||'').split('-').map(Number);return (y[0]-x[0])*12+(y[1]-x[1]);};
 const round2=n=>Math.round((Number(n)||0)*100)/100;
+const BELLA_STANDARD_HOURS=10;
+const BELLA_MONTH_DAYS=30;
 const safe=v=>typeof esc==='function'?esc(v):String(v??'');
 const moneyText=n=>typeof money==='function'?money(n):new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(round2(n))+' ⃁';
 function ensureStore(){if(!Array.isArray(data.staffAdjustments))data.staffAdjustments=[];}
@@ -40,7 +42,10 @@ if(typeof originalPayrollForEmployee==='function'&&!window.__bellaPayrollWrapped
  window.__bellaPayrollWrapped=true;
  window.payrollForEmployee=function(employee,period){
   const base=originalPayrollForEmployee(employee,period),extra=adjustmentForEmployee(employee.id,period).total;
-  return{...base,fixedDeduction:round2(Number(base.fixedDeduction||0)+extra),totalDeductions:round2(Number(base.totalDeductions||0)+extra),net:round2(Math.max(0,Number(base.net||0)-extra)),adjustmentDeductions:extra};
+  const manualLateMinutes=data.staffAdjustments.filter(r=>r.kind==='deduction'&&r.status==='active'&&String(r.employeeId)===String(employee.id)&&r.deductionType==='تأخير'&&r.calculationType&&String(r.date||'').slice(0,7)===period).reduce((sum,r)=>sum+Math.max(0,Number(r.lateHours)||0)*60+Math.max(0,Number(r.lateMinutes)||0),0);
+  const autoLate=Number(base.lateDeduction||0),remainingAutoLate=base.lateMinutes>0?round2(autoLate*Math.max(0,base.lateMinutes-manualLateMinutes)/base.lateMinutes):autoLate,lateRelief=round2(autoLate-remainingAutoLate);
+  const totalExtra=extra;
+  return{...base,lateDeduction:remainingAutoLate,fixedDeduction:round2(Number(base.fixedDeduction||0)+totalExtra),totalDeductions:round2(Number(base.totalDeductions||0)-lateRelief+totalExtra),net:round2(Math.max(0,Number(base.net||0)+lateRelief-totalExtra)),adjustmentDeductions:totalExtra,manualLateMinutes};
  };
 }
 function ensurePanel(){
@@ -84,6 +89,8 @@ function ensureModal(){
  '<label class="text-sm font-bold">التاريخ<input class="field mt-1" type="date" name="date" required></label>'+
  '<div id="advanceFields" class="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3"><label class="text-sm font-bold">مصدر التمويل<select class="field mt-1" name="fundingSource" required><option value="إيراد المبيعات">إيراد المبيعات</option><option value="صاحب رأس المال">صاحب رأس المال</option></select></label><label class="text-sm font-bold">عدد الأقساط<input class="field mt-1" type="number" name="installments" min="1" max="120" step="1" value="1"></label><label class="text-sm font-bold">قيمة القسط<input class="field mt-1" type="number" name="installmentAmount" min="0.01" step="0.01" required></label><label class="text-sm font-bold">بداية الخصم (الشهر)<input class="field mt-1" type="month" name="startMonth" required></label></div>'+
  '<label class="text-sm font-bold" id="deductionTypeField">نوع الخصم<select class="field mt-1" name="deductionType"><option value="جزاء إداري">جزاء إداري</option><option value="تأخير">تأخير</option><option value="غياب">غياب</option><option value="تلف / عهدة">تلف / عهدة</option><option value="خصم آخر">خصم آخر</option></select></label>'+
+ '<div id="deductionCalculationFields" class="md:col-span-2 hidden rounded-xl border border-rose-100 bg-rose-50/40 p-4 space-y-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-sm font-bold">طريقة الاحتساب<select class="field mt-1" name="calculationType"><option value="actual">حسب مدة الغياب / التأخير الفعلية</option><option value="quarter_day">خصم ربع يوم</option><option value="half_day">خصم نصف يوم</option><option value="full_day">خصم يوم كامل</option><option value="quarter_plus_late">ربع يوم + ساعات التأخير</option><option value="half_plus_late">نصف يوم + ساعات التأخير</option></select></label><label id="absenceDurationField" class="text-sm font-bold hidden">مدة الغياب (بالأيام)<input class="field mt-1" name="durationDays" type="number" min="0" step="0.25" value="1"></label></div><div id="lateDurationFields" class="grid grid-cols-2 gap-3"><label class="text-sm font-bold">ساعات التأخير<input class="field mt-1" name="lateHours" type="number" min="0" max="10" step="0.25" value="0"></label><label class="text-sm font-bold">دقائق إضافية<input class="field mt-1" name="lateMinutes" type="number" min="0" max="59" step="1" value="0"></label></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"><div class="rounded-lg bg-white p-3"><span class="muted">أجر اليوم</span><b id="deductionDailyRate" class="block mt-1">—</b></div><div class="rounded-lg bg-white p-3"><span class="muted">أجر الساعة (10 ساعات)</span><b id="deductionHourlyRate" class="block mt-1">—</b></div><div class="rounded-lg bg-white p-3"><span class="muted">أجر الدقيقة</span><b id="deductionMinuteRate" class="block mt-1">—</b></div></div><div class="rounded-lg bg-white border border-rose-100 p-3 flex items-center justify-between gap-3"><div><b class="block text-sm">قيمة الخصم المحسوبة</b><span id="deductionCalculationBreakdown" class="muted text-xs">اختر الموظف وطريقة الاحتساب</span></div><b id="deductionCalculatedTotal" class="text-lg text-rose-800">0.00</b></div><p class="text-xs text-rose-900">الحساب للمدة المسجلة: الراتب الشهري ÷ 30 ÷ 10 ساعات. حسم مدة الغياب/التأخير منفصل عن الجزاء التأديبي، ويجب أن يستند الجزاء إلى لائحة تنظيم العمل المعتمدة.</p></div>'+
+ '<label class="text-sm font-bold" id="adjustmentAmountField">المبلغ (⃁)<input class="field mt-1" type="number" name="amount" min="0.01" step="0.01" required></label>'+
  '<label class="text-sm font-bold md:col-span-2">السبب / الغرض<input class="field mt-1" name="reason" maxlength="180" placeholder="اكتب سبب السلفة أو تفاصيل الخصم..." required></label>'+
  '<label class="text-sm font-bold md:col-span-2">ملاحظات<textarea class="field mt-1" name="notes" rows="2" maxlength="1000" placeholder="تفاصيل إضافية (اختياري)"></textarea></label>'+
  '<div class="md:col-span-2 flex justify-end gap-2"><button type="button" class="btn soft" id="cancelStaffAdjustment">إلغاء</button><button class="btn primary" type="submit">حفظ العملية</button></div></form></div>';
@@ -93,6 +100,10 @@ function ensureModal(){
  document.getElementById('cancelStaffAdjustment').addEventListener('click',close);
  const form=document.getElementById('staffAdjustmentForm');
  form.elements.kind.addEventListener('change',toggleAdvanceFields);
+ form.elements.employeeId.addEventListener('change',refreshDeductionCalculation);
+ form.elements.deductionType.addEventListener('change',refreshDeductionCalculation);
+ form.elements.calculationType.addEventListener('change',refreshDeductionCalculation);
+ ['durationDays','lateHours','lateMinutes'].forEach(name=>form.elements[name].addEventListener('input',refreshDeductionCalculation));
  form.elements.amount.addEventListener('input',()=>{if(form.elements.kind.value==='advance')recalcInstallment();});
  form.elements.installments.addEventListener('input',recalcInstallment);
  form.addEventListener('submit',saveAdjustment);
@@ -100,8 +111,47 @@ function ensureModal(){
 function toggleAdvanceFields(){
  const form=document.getElementById('staffAdjustmentForm'),advance=form.elements.kind.value==='advance';
  document.getElementById('advanceFields').classList.toggle('hidden',!advance);
- form.elements.fundingSource.required=advance;form.elements.installments.required=advance;form.elements.installmentAmount.required=advance;form.elements.startMonth.required=advance;form.elements.deductionType.required=!advance;document.getElementById('deductionTypeField').classList.toggle('hidden',advance);if(advance&&!form.elements.installmentAmount.value)recalcInstallment();
+ form.elements.fundingSource.required=advance;form.elements.installments.required=advance;form.elements.installmentAmount.required=advance;form.elements.startMonth.required=advance;form.elements.deductionType.required=!advance;document.getElementById('deductionTypeField').classList.toggle('hidden',advance);
+ document.getElementById('deductionCalculationFields').classList.toggle('hidden',advance||!['غياب','تأخير'].includes(form.elements.deductionType.value));
+ if(advance&&!form.elements.installmentAmount.value)recalcInstallment();
+ refreshDeductionCalculation();
 }
+function getDeductionCalculation(form){
+ const employee=data.staff.find(x=>String(x.id)===String(form.elements.employeeId.value));
+ if(!employee)return{amount:0,daily:0,hourly:0,minute:0,minutes:0,details:'اختر الموظف'};
+ const gross=typeof employeeGross==='function'?Number(employeeGross(employee)||0):Number(employee.basicSalary??employee.salary??0)+Number(employee.housingAllowance||0)+Number(employee.transportAllowance||0)+Number(employee.otherAllowance||0);
+ const daily=round2(gross/BELLA_MONTH_DAYS),hourly=round2(daily/BELLA_STANDARD_HOURS),minute=hourly/60;
+ const type=String(form.elements.deductionType.value),mode=String(form.elements.calculationType.value||'actual');
+ const days=Math.max(0,Number(form.elements.durationDays.value)||0),hours=Math.max(0,Number(form.elements.lateHours.value)||0),mins=Math.max(0,Number(form.elements.lateMinutes.value)||0);
+ const lateMinutes=hours*60+mins;
+ let dayFraction=0,latePart=0,amount=0,details='';
+ if(mode==='actual'){
+  if(type==='غياب'){dayFraction=days;amount=daily*days;details=days+' يوم غياب × '+moneyText(daily);}
+  else{latePart=lateMinutes*minute;amount=latePart;details=lateMinutes+' دقيقة تأخير × '+moneyText(minute);}
+ }else{
+  const fractions={quarter_day:.25,half_day:.5,full_day:1,quarter_plus_late:.25,half_plus_late:.5};
+  dayFraction=fractions[mode]||0;amount=daily*dayFraction;
+  const plus=mode==='quarter_plus_late'||mode==='half_plus_late';
+  if(plus){latePart=lateMinutes*minute;amount+=latePart;}
+  details=(dayFraction*100)+'% من أجر اليوم'+(plus?' + '+lateMinutes+' دقيقة تأخير':'');
+ }
+ return{amount:round2(amount),daily,hourly,minute,minutes:mode==='actual'&&type==='تأخير'?lateMinutes:(mode==='quarter_plus_late'||mode==='half_plus_late'?lateMinutes:0),details};
+}
+function refreshDeductionCalculation(){
+ const form=document.getElementById('staffAdjustmentForm');if(!form||!form.elements.amount)return;
+ const isCalc=form.elements.kind.value==='deduction'&&['غياب','تأخير'].includes(form.elements.deductionType.value);
+ const box=document.getElementById('deductionCalculationFields'),amountInput=form.elements.amount;
+ if(box)box.classList.toggle('hidden',!isCalc);
+ const mode=form.elements.calculationType?.value||'actual',type=form.elements.deductionType?.value||'';
+ document.getElementById('absenceDurationField')?.classList.toggle('hidden',!isCalc||type!=='غياب'||mode!=='actual');
+ document.getElementById('lateDurationFields')?.classList.toggle('hidden',!isCalc||!(type==='تأخير'&&mode==='actual'||mode==='quarter_plus_late'||mode==='half_plus_late'));
+ const calc=getDeductionCalculation(form);
+ if(isCalc){amountInput.value=calc.amount.toFixed(2);amountInput.readOnly=true;amountInput.classList.add('bg-rose-50','font-black');}
+ else{amountInput.readOnly=false;amountInput.classList.remove('bg-rose-50','font-black');}
+ const daily=document.getElementById('deductionDailyRate'),hourly=document.getElementById('deductionHourlyRate'),minute=document.getElementById('deductionMinuteRate'),breakdown=document.getElementById('deductionCalculationBreakdown'),total=document.getElementById('deductionCalculatedTotal');
+ if(daily)daily.textContent=moneyText(calc.daily);if(hourly)hourly.textContent=moneyText(calc.hourly);if(minute)minute.textContent=moneyText(calc.minute);if(breakdown)breakdown.textContent=calc.details;if(total)total.textContent=moneyText(calc.amount);
+}
+
 function recalcInstallment(){
  const form=document.getElementById('staffAdjustmentForm'),amount=Number(form.elements.amount.value)||0,count=Math.max(1,Number(form.elements.installments.value)||1);
  if(form.elements.kind.value==='advance'&&amount>0)form.elements.installmentAmount.value=(amount/count).toFixed(2);
@@ -113,7 +163,7 @@ function openAdjustmentForm(id){
  document.getElementById('staffAdjustmentModalTitle').textContent=id?'تعديل عملية مالية':'تسجيل سلفة أو خصم';
  const old=data.staffAdjustments.find(x=>String(x.id)===String(id));
  if(old){Object.entries(old).forEach(([k,v])=>{if(form.elements[k]&&['id','employeeId','kind','amount','date','fundingSource','installments','installmentAmount','startMonth','deductionType','reason','notes'].includes(k))form.elements[k].value=v??'';});}
- toggleAdvanceFields();document.getElementById('staffAdjustmentModal').classList.remove('hidden');document.getElementById('staffAdjustmentModal').classList.add('flex');
+ toggleAdvanceFields();refreshDeductionCalculation();document.getElementById('staffAdjustmentModal').classList.remove('hidden');document.getElementById('staffAdjustmentModal').classList.add('flex');
 }
 function saveAdjustment(event){
  event.preventDefault();const form=event.currentTarget,fd=new FormData(form),id=String(fd.get('id')||''),kind=String(fd.get('kind')),amount=round2(fd.get('amount')),employeeId=String(fd.get('employeeId')||''),date=String(fd.get('date')||'');
@@ -122,12 +172,20 @@ function saveAdjustment(event){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast('أدخل تاريخًا صحيحًا');return;}
  const old=id?data.staffAdjustments.find(x=>String(x.id)===id):null;
  if(id&&!old){toast('تعذر العثور على العملية المراد تعديلها');return;}
+ const deductionType=kind==='deduction'?String(fd.get('deductionType')||'خصم آخر'):'';
+ const calculationType=kind==='deduction'&&['غياب','تأخير'].includes(deductionType)?String(fd.get('calculationType')||'actual'):'';
+ const calculation=calculationType?getDeductionCalculation(form):null;
+ if(calculationType&&(!(calculation.amount>0)||!Number.isFinite(calculation.amount))){toast('أدخل مدة صحيحة ليتم حساب الخصم');return;}
+ if(calculationType&&calculationType==='actual'&&deductionType==='غياب'&&!(Number(fd.get('durationDays'))>0)){toast('أدخل عدد أيام الغياب');return;}
+ if(calculationType&&calculationType==='actual'&&deductionType==='تأخير'&&!(calculation.minutes>0)){toast('أدخل ساعات أو دقائق التأخير');return;}
+ if(calculationType&&['quarter_plus_late','half_plus_late'].includes(calculationType)&&!(calculation.minutes>0)){toast('أدخل مدة التأخير الإضافية');return;}
  const installments=kind==='advance'?Math.max(1,Math.min(120,Number(fd.get('installments'))||1)):1;
+ const finalAmount=calculation?calculation.amount:amount;
  const fundingSource=kind==='advance'?String(fd.get('fundingSource')||''):'';if(kind==='advance'&&!['إيراد المبيعات','صاحب رأس المال'].includes(fundingSource)){toast('اختر مصدر تمويل السلفة');return;}const installmentAmount=kind==='advance'?round2(fd.get('installmentAmount')||amount/installments):0;
  if(kind==='advance'&&(!(installmentAmount>0)||installmentAmount>amount||installmentAmount*(installments-1)>=amount||installmentAmount*installments+0.01<amount)){toast('قيمة القسط لا تغطي مبلغ السلفة أو تتجاوز المبلغ بصورة غير منطقية');return;}
- const snapshot=old?{...old}:null,record={...(old||{}),id:id||crypto.randomUUID(),employeeId,kind,amount,date,fundingSource,installments,installmentAmount,startMonth:kind==='advance'?(String(fd.get('startMonth')||date.slice(0,7))):'',deductionType:kind==='deduction'?String(fd.get('deductionType')||'خصم آخر'):'',reason:String(fd.get('reason')||'').trim(),notes:String(fd.get('notes')||'').trim(),status:old?.status||'active',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+ const snapshot=old?{...old}:null,record={...(old||{}),id:id||crypto.randomUUID(),employeeId,kind,amount:finalAmount,date,fundingSource,installments,installmentAmount,startMonth:kind==='advance'?(String(fd.get('startMonth')||date.slice(0,7))):'',deductionType,calculationType,durationDays:calculationType?Math.max(0,Number(fd.get('durationDays'))||0):0,lateHours:calculationType?Math.max(0,Number(fd.get('lateHours'))||0):0,lateMinutes:calculationType?Math.max(0,Number(fd.get('lateMinutes'))||0):0,workHoursPerDay:calculationType?BELLA_STANDARD_HOURS:null,dailyRateAtEntry:calculation?.daily||null,hourlyRateAtEntry:calculation?.hourly||null,calculationDetails:calculation?.details||'',reason:String(fd.get('reason')||'').trim(),notes:String(fd.get('notes')||'').trim(),status:old?.status||'active',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
  record.audit=Array.isArray(old?.audit)?old.audit.slice():[];
- record.audit.push({action:old?'تعديل':'إنشاء',at:new Date().toISOString(),before:snapshot,after:{employeeId,kind,amount,date,fundingSource,installments,installmentAmount,startMonth:record.startMonth,deductionType:record.deductionType,reason:record.reason,notes:record.notes}});
+ record.audit.push({action:old?'تعديل':'إنشاء',at:new Date().toISOString(),before:snapshot,after:{employeeId,kind,amount:finalAmount,date,fundingSource,installments,installmentAmount,startMonth:record.startMonth,deductionType:record.deductionType,calculationType,durationDays:record.durationDays,lateHours:record.lateHours,lateMinutes:record.lateMinutes,workHoursPerDay:record.workHoursPerDay,dailyRateAtEntry:record.dailyRateAtEntry,hourlyRateAtEntry:record.hourlyRateAtEntry,calculationDetails:record.calculationDetails,reason:record.reason,notes:record.notes}});
  if(old)Object.assign(old,record);else data.staffAdjustments.push(record);
  save();render();renderAdjustmentPanel();document.getElementById('staffAdjustmentModal').classList.add('hidden');document.getElementById('staffAdjustmentModal').classList.remove('flex');toast(old?'تم تحديث العملية وحفظ سجل التعديل':'تم تسجيل العملية وربطها بمسير الرواتب');
 }
