@@ -63,16 +63,31 @@ module.exports = async function handler(req, res) {
       const existing = current.rows[0]?.payload || {};
       const clientVersion = Number(req.headers["x-bella-state-version"]);
       const currentVersion = Number(current.rows[0]?.version || 0);
-      if (Number.isFinite(clientVersion) && clientVersion < currentVersion) {
-        const incomingTransactions = Array.isArray(payload.transactions) ? payload.transactions : [];
-        const incomingIds = new Set(incomingTransactions.map(item => String(item?.id || "")).filter(Boolean));
-        const existingTransactions = Array.isArray(existing.transactions) ? existing.transactions : [];
-        const cashierSalesMissingFromSnapshot = existingTransactions.filter(item => {
-          const fromCashier = item?.cashierOrder === true ||
-            (String(item?.invoiceNo || "").startsWith("BR-") && String(item?.desc || "").startsWith("فاتورة بيع عبر رابط الكاشير"));
-          return fromCashier && item?.id && !incomingIds.has(String(item.id));
-        });
-        if (cashierSalesMissingFromSnapshot.length) payload.transactions = [...incomingTransactions, ...cashierSalesMissingFromSnapshot];
+      // Cashier sales are committed by api/cashier-sales.js and must survive every full-state
+      // browser save, including snapshots with a missing, equal, or apparently current version.
+      // The Sales UI has no direct-delete action for cashier invoices; the audit ledger remains
+      // the source of truth if an invoice ever needs an explicit correction.
+      const incomingTransactions = Array.isArray(payload.transactions) ? payload.transactions : [];
+      const incomingIds = new Set(incomingTransactions.map(item => String(item?.id || "")).filter(Boolean));
+      const incomingInvoiceNos = new Set(incomingTransactions.map(item => String(item?.invoiceNo || "").toUpperCase()).filter(Boolean));
+      const existingTransactions = Array.isArray(existing.transactions) ? existing.transactions : [];
+      const cashierSalesMissingFromSnapshot = existingTransactions.filter(item => {
+        const fromCashier = item?.cashierOrder === true ||
+          (String(item?.invoiceNo || "").startsWith("BR-") && String(item?.desc || "").startsWith("فاتورة بيع عبر رابط الكاشير"));
+        const id = String(item?.id || "");
+        const invoiceNo = String(item?.invoiceNo || "").toUpperCase();
+        return fromCashier && ((id && !incomingIds.has(id)) || (invoiceNo && !incomingInvoiceNos.has(invoiceNo)));
+      });
+      if (cashierSalesMissingFromSnapshot.length) {
+        const missingIds = new Set(cashierSalesMissingFromSnapshot.map(item => String(item?.id || "")).filter(Boolean));
+        const missingInvoices = new Set(cashierSalesMissingFromSnapshot.map(item => String(item?.invoiceNo || "").toUpperCase()).filter(Boolean));
+        payload.transactions = [
+          ...incomingTransactions.filter(item =>
+            !missingIds.has(String(item?.id || "")) &&
+            !missingInvoices.has(String(item?.invoiceNo || "").toUpperCase())
+          ),
+          ...cashierSalesMissingFromSnapshot
+        ];
       }
       // Older browser versions do not know about staffAdjustments; never let their full-state saves erase the new ledger.
       if (!Array.isArray(payload.staffAdjustments)) payload.staffAdjustments = Array.isArray(existing.staffAdjustments) ? existing.staffAdjustments : [];
