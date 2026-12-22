@@ -64,10 +64,21 @@ module.exports = async function handler(req, res) {
 
   const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
   if (!body || typeof body !== "object" || Array.isArray(body)) return res.status(400).json({ error: "بيانات الفاتورة غير صحيحة." });
-  const date = String(body.date || "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00Z"))) {
-    return res.status(400).json({ error: "تاريخ البيع غير صحيح." });
-  }
+  // Business date follows the active Bella shift in Riyadh time.
+  // Thu/Fri/Sat shifts end at 04:00; all other shifts end at 02:00.
+  const riyadh = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date()).reduce((parts, part) => {
+    parts[part.type] = part.value; return parts;
+  }, {});
+  const today = riyadh.year + "-" + riyadh.month + "-" + riyadh.day;
+  const [year, month, day] = today.split("-").map(Number);
+  const previousDay = new Date(Date.UTC(year, month - 1, day - 1));
+  const shiftEndHour = [4, 5, 6].includes(previousDay.getUTCDay()) ? 4 : 2;
+  const date = Number(riyadh.hour) < shiftEndHour
+    ? previousDay.getUTCFullYear() + "-" + String(previousDay.getUTCMonth() + 1).padStart(2, "0") + "-" + String(previousDay.getUTCDate()).padStart(2, "0")
+    : today;
   const status = String(body.status || "completed");
   const paymentMethod = String(body.paymentMethod || "");
   if (!allowedPayments.has(paymentMethod) && !(status === "open" && paymentMethod === "بانتظار الكاشير")) {
