@@ -2,7 +2,7 @@ const crypto = require("crypto");
 const { getPool } = require("../lib/db");
 
 const attempts = new Map();
-const allowedPayments = new Set(["نقدي", "مدى", "تحويل بنكي", "بطاقة ائتمانية", "تطبيق توصيل"]);
+const allowedPayments = new Set(["مدى", "فيزا", "نقدي", "نقدي + مدى"]);
 const orderFingerprint = value => JSON.stringify({
   date: String(value?.date || ""),
   paymentMethod: String(value?.paymentMethod || ""),
