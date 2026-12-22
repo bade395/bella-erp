@@ -123,18 +123,18 @@ function getDeductionCalculation(form){
  const type=String(form.elements.deductionType.value),mode=String(form.elements.calculationType.value||'actual');
  const days=Math.max(0,Number(form.elements.durationDays.value)||0),hours=Math.max(0,Number(form.elements.lateHours.value)||0),mins=Math.max(0,Number(form.elements.lateMinutes.value)||0);
  const lateMinutes=hours*60+mins;
- let dayFraction=0,latePart=0,amount=0,details='';
+ let dayFraction=0,latePart=0,fixedPart=0,amount=0,details='';
  if(mode==='actual'){
-  if(type==='غياب'){dayFraction=days;amount=daily*days;details=days+' يوم غياب × '+moneyText(daily);}
-  else{latePart=lateMinutes*minute;amount=latePart;details=lateMinutes+' دقيقة تأخير × '+moneyText(minute);}
+  if(type==='غياب'){dayFraction=days;latePart=daily*days;amount=latePart;details=days+' يوم غياب × '+moneyText(daily)+' = '+moneyText(latePart);}
+  else{latePart=lateMinutes*minute;amount=latePart;details=lateMinutes+' دقيقة تأخير × '+moneyText(minute)+' = '+moneyText(latePart);}
  }else{
   const fractions={quarter_day:.25,half_day:.5,full_day:1,quarter_plus_late:.25,half_plus_late:.5};
-  dayFraction=fractions[mode]||0;amount=daily*dayFraction;
+  dayFraction=fractions[mode]||0;fixedPart=daily*dayFraction;amount=fixedPart;
   const plus=mode==='quarter_plus_late'||mode==='half_plus_late';
   if(plus){latePart=lateMinutes*minute;amount+=latePart;}
-  details=(dayFraction*100)+'% من أجر اليوم'+(plus?' + '+lateMinutes+' دقيقة تأخير':'');
+  details=(dayFraction*100)+'% من أجر اليوم ('+moneyText(fixedPart)+')'+(plus?' + '+lateMinutes+' دقيقة تأخير ('+moneyText(latePart)+')':'');
  }
- return{amount:round2(amount),daily,hourly,minute,minutes:mode==='actual'&&type==='تأخير'?lateMinutes:(mode==='quarter_plus_late'||mode==='half_plus_late'?lateMinutes:0),details};
+ return{amount:round2(amount),daily,hourly,minute,minutes:mode==='actual'&&type==='تأخير'?lateMinutes:(mode==='quarter_plus_late'||mode==='half_plus_late'?lateMinutes:0),fixedPart:round2(fixedPart),durationPart:round2(latePart),details};
 }
 function refreshDeductionCalculation(){
  const form=document.getElementById('staffAdjustmentForm');if(!form||!form.elements.amount)return;
@@ -182,9 +182,9 @@ function saveAdjustment(event){
  const finalAmount=calculation?calculation.amount:amount;
  const fundingSource=kind==='advance'?String(fd.get('fundingSource')||''):'';if(kind==='advance'&&!['إيراد المبيعات','صاحب رأس المال'].includes(fundingSource)){toast('اختر مصدر تمويل السلفة');return;}const installmentAmount=kind==='advance'?round2(fd.get('installmentAmount')||amount/installments):0;
  if(kind==='advance'&&(!(installmentAmount>0)||installmentAmount>amount||installmentAmount*(installments-1)>=amount||installmentAmount*installments+0.01<amount)){toast('قيمة القسط لا تغطي مبلغ السلفة أو تتجاوز المبلغ بصورة غير منطقية');return;}
- const snapshot=old?{...old}:null,record={...(old||{}),id:id||crypto.randomUUID(),employeeId,kind,amount:finalAmount,date,fundingSource,installments,installmentAmount,startMonth:kind==='advance'?(String(fd.get('startMonth')||date.slice(0,7))):'',deductionType,calculationType,durationDays:calculationType?Math.max(0,Number(fd.get('durationDays'))||0):0,lateHours:calculationType?Math.max(0,Number(fd.get('lateHours'))||0):0,lateMinutes:calculationType?Math.max(0,Number(fd.get('lateMinutes'))||0):0,workHoursPerDay:calculationType?BELLA_STANDARD_HOURS:null,dailyRateAtEntry:calculation?.daily||null,hourlyRateAtEntry:calculation?.hourly||null,calculationDetails:calculation?.details||'',reason:String(fd.get('reason')||'').trim(),notes:String(fd.get('notes')||'').trim(),status:old?.status||'active',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+ const snapshot=old?{...old}:null,record={...(old||{}),id:id||crypto.randomUUID(),employeeId,kind,amount:finalAmount,date,fundingSource,installments,installmentAmount,startMonth:kind==='advance'?(String(fd.get('startMonth')||date.slice(0,7))):'',deductionType,calculationType,durationDays:calculationType?Math.max(0,Number(fd.get('durationDays'))||0):0,lateHours:calculationType?Math.max(0,Number(fd.get('lateHours'))||0):0,lateMinutes:calculationType?Math.max(0,Number(fd.get('lateMinutes'))||0):0,workHoursPerDay:calculationType?BELLA_STANDARD_HOURS:null,dailyRateAtEntry:calculation?.daily||null,hourlyRateAtEntry:calculation?.hourly||null,fixedDayPartAtEntry:calculation?.fixedPart||0,actualDurationPartAtEntry:calculation?.durationPart||0,deductionBasis:calculationType==='actual'?'حسم مدة فعلية':calculationType?'مبلغ يوم/جزء يوم وفق الاختيار':'خصم يدوي',calculationDetails:calculation?.details||'',reason:String(fd.get('reason')||'').trim(),notes:String(fd.get('notes')||'').trim(),status:old?.status||'active',createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
  record.audit=Array.isArray(old?.audit)?old.audit.slice():[];
- record.audit.push({action:old?'تعديل':'إنشاء',at:new Date().toISOString(),before:snapshot,after:{employeeId,kind,amount:finalAmount,date,fundingSource,installments,installmentAmount,startMonth:record.startMonth,deductionType:record.deductionType,calculationType,durationDays:record.durationDays,lateHours:record.lateHours,lateMinutes:record.lateMinutes,workHoursPerDay:record.workHoursPerDay,dailyRateAtEntry:record.dailyRateAtEntry,hourlyRateAtEntry:record.hourlyRateAtEntry,calculationDetails:record.calculationDetails,reason:record.reason,notes:record.notes}});
+ record.audit.push({action:old?'تعديل':'إنشاء',at:new Date().toISOString(),before:snapshot,after:{employeeId,kind,amount:finalAmount,date,fundingSource,installments,installmentAmount,startMonth:record.startMonth,deductionType:record.deductionType,calculationType,durationDays:record.durationDays,lateHours:record.lateHours,lateMinutes:record.lateMinutes,workHoursPerDay:record.workHoursPerDay,dailyRateAtEntry:record.dailyRateAtEntry,hourlyRateAtEntry:record.hourlyRateAtEntry,fixedDayPartAtEntry:record.fixedDayPartAtEntry,actualDurationPartAtEntry:record.actualDurationPartAtEntry,deductionBasis:record.deductionBasis,calculationDetails:record.calculationDetails,reason:record.reason,notes:record.notes}});
  if(old)Object.assign(old,record);else data.staffAdjustments.push(record);
  save();render();renderAdjustmentPanel();document.getElementById('staffAdjustmentModal').classList.add('hidden');document.getElementById('staffAdjustmentModal').classList.remove('flex');toast(old?'تم تحديث العملية وحفظ سجل التعديل':'تم تسجيل العملية وربطها بمسير الرواتب');
 }
