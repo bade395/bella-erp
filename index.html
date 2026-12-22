@@ -1993,19 +1993,26 @@ function expenseLineMarkup(line={}){
  const foods=(data.menuItems||[]).filter(x=>getMenuSection(x)==='foods');
  const match=line.menuItemId?foods.find(x=>String(x.id)===String(line.menuItemId)):foods.find(x=>normalizeSalesSearch(x.name)===normalizeSalesSearch(line.description||''));
  const menuMode=isWeshnaExpense();
+ const listId='expense-foods-'+crypto.randomUUID();
+ const initialName=match?.name||line.description||'';
  const field=menuMode
-  ?'<label class="text-xs font-bold">الصنف من منيو الماكولات<select class="field mt-1 expense-line-menu" required><option value="">اختر صنفاً من المنيو</option>'+foods.map(x=>'<option value="'+esc(x.id)+'" '+(match&&String(match.id)===String(x.id)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><input type="hidden" class="expense-line-desc" value="'+esc(match?.name||line.description||'')+'"></label>'
+  ?'<label class="text-xs font-bold">الصنف (ابحث في المنيو أو اكتب يدويًا)<input class="field mt-1 expense-line-menu-search" list="'+listId+'" placeholder="ابحث عن صنف أو اكتب اسمًا جديدًا" value="'+esc(initialName)+'" autocomplete="off" required><datalist id="'+listId+'">'+foods.map(x=>'<option value="'+esc(x.name)+'"></option>').join('')+'</datalist><input type="hidden" class="expense-line-menu-id" value="'+esc(match?.id||'')+'"></label>'
   :'<label class="text-xs font-bold">وصف البند<input class="field mt-1 expense-line-desc" placeholder="مثال: وجبات للموظفين" value="'+esc(line.description||'')+'" required></label>';
  row.innerHTML=field+'<label class="text-xs font-bold">الكمية<input class="field mt-1 expense-line-qty" type="number" min="0.01" step="0.01" value="'+(Number(line.quantity)||1)+'" required></label><label class="text-xs font-bold">سعر الوحدة<input class="field mt-1 expense-line-price" type="number" min="0" step="0.01" value="'+(Number(line.unitPrice)||Number(match?.price)||0)+'" required></label><label class="text-xs font-bold">الإجمالي<input class="field mt-1 expense-line-total bg-stone-50" readonly value="'+(Number(line.total)||Number(line.quantity||1)*Number(line.unitPrice||match?.price||0)).toFixed(2)+'"></label><button type="button" class="btn soft !px-2 !py-2 text-red-700" title="حذف البند" onclick="this.closest(\'.expense-line\').remove();updateExpenseInvoiceTotal()">×</button>';
- const menu=row.querySelector('.expense-line-menu');
- if(menu)menu.addEventListener('change',()=>{const item=foods.find(x=>String(x.id)===String(menu.value));row.querySelector('.expense-line-desc').value=item?.name||'';if(item)row.querySelector('.expense-line-price').value=Number(item.price||0).toFixed(2);recalcExpenseLine(row);});
+ const search=row.querySelector('.expense-line-menu-search');
+ if(search)search.addEventListener('input',()=>{
+  const item=foods.find(x=>normalizeSalesSearch(x.name)===normalizeSalesSearch(search.value.trim()));
+  row.querySelector('.expense-line-menu-id').value=item?.id||'';
+  if(item)row.querySelector('.expense-line-price').value=Number(item.price||0).toFixed(2);
+  recalcExpenseLine(row);
+ });
  row.querySelectorAll('.expense-line-qty,.expense-line-price').forEach(el=>el.addEventListener('input',()=>recalcExpenseLine(row)));
  return row;
 }
 function recalcExpenseLine(row){const q=Number(row.querySelector('.expense-line-qty').value)||0,p=Number(row.querySelector('.expense-line-price').value)||0;row.querySelector('.expense-line-total').value=(q*p).toFixed(2);updateExpenseInvoiceTotal();}
 function addExpenseLine(line={}){document.getElementById('expenseLines').appendChild(expenseLineMarkup(line));updateExpenseInvoiceTotal();}
 function rebuildExpenseLines(){const lines=readExpenseLines(),host=document.getElementById('expenseLines');host.innerHTML='';(lines.length?lines:[{}]).forEach(addExpenseLine);}
-function readExpenseLines(){return [...document.querySelectorAll('#expenseLines .expense-line')].map(row=>{const q=Number(row.querySelector('.expense-line-qty').value),p=Number(row.querySelector('.expense-line-price').value),menu=row.querySelector('.expense-line-menu'),selected=menu?.selectedOptions?.[0],description=menu?(menu.value?selected.textContent.trim():''):row.querySelector('.expense-line-desc').value.trim(),item={description,quantity:q,unitPrice:p,total:q*p};if(menu?.value)item.menuItemId=menu.value;return item;});}
+function readExpenseLines(){return [...document.querySelectorAll('#expenseLines .expense-line')].map(row=>{const q=Number(row.querySelector('.expense-line-qty').value),p=Number(row.querySelector('.expense-line-price').value),search=row.querySelector('.expense-line-menu-search'),description=search?search.value.trim():row.querySelector('.expense-line-desc').value.trim(),item={description,quantity:q,unitPrice:p,total:q*p},menuId=row.querySelector('.expense-line-menu-id')?.value;if(menuId)item.menuItemId=menuId;return item;});}
 function updateExpenseInvoiceTotal(){const subtotal=readExpenseLines().reduce((n,x)=>n+(Number(x.total)||0),0),discount=Math.max(0,Number(document.getElementById('expenseDiscount')?.value)||0),net=Math.max(0,subtotal-discount);document.getElementById('expenseSubtotal').textContent=money(subtotal);document.getElementById('expenseInvoiceTotal').textContent=money(net);const input=document.getElementById('expenseDiscount');if(input)input.max=subtotal.toFixed(2);}
 function resetExpenseForm(){const f=document.getElementById('expensesForm');f.reset();f.elements.id.value='';f.elements.discountAmount.value='0';document.getElementById('expenseLines').innerHTML='';addExpenseLine();f.elements.date.value=opsToday();document.getElementById('expensesModalTitle').textContent='تسجيل فاتورة مصروفات';document.getElementById('expenseSaveBtn').textContent='حفظ الفاتورة';toggleExpenseRestaurant();}
 function editExpense(id){
