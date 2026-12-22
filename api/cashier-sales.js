@@ -158,7 +158,7 @@ module.exports = async function handler(req, res) {
     }
     const createdAt = linkedDraft?.createdAt || new Date().toISOString();
     const sale = {
-      id, type: "income", status: "مكتملة", cashierOrder: true, date, createdAt, paymentMethod: String(body.paymentMethod),
+      id, type: "income", status: "مكتملة", cashierOrder: true, date, createdAt, completedAt: new Date().toISOString(), paymentMethod: String(body.paymentMethod),
       desc: String(body.desc || "فاتورة بيع عبر رابط الكاشير").trim().slice(0, 240),
       tableNumber: String(body.tableNumber || "").trim().slice(0, 20),
       category: items.length === 1 ? items[0].itemName : "فاتورة متعددة الأصناف",
