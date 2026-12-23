@@ -1891,8 +1891,9 @@ function toggleAllCashierAuditSelection(checked){
  const rows=[...document.querySelectorAll('#cashierAuditTable input[aria-label^="تحديد الطلب"]')].filter(el=>!el.disabled);
  rows.forEach(el=>{
   el.checked=checked;
-  const match=el.getAttribute('onchange')?.match(/toggleCashierAuditSelection\\('([^']+)'/);
-  if(match)toggleCashierAuditSelection(match[1],checked);
+  const handler=el.getAttribute('onchange')||'';
+  const orderId=handler.split("'")[1]||'';
+  if(orderId)toggleCashierAuditSelection(orderId,checked);
  });
  const header=document.querySelector('#cashierAuditTable input[aria-label="تحديد الكل"]');
  if(header)header.checked=checked;
