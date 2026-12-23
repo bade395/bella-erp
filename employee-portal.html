@@ -18,7 +18,7 @@
 <script>
 const $=id=>document.getElementById(id);let portalData=null,attendanceFrame=null;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const dateFmt=s=>s?new Date(s+"T00:00:00").toLocaleDateString("ar-SA-u-nu-latn"):"—";
+const dateFmt=s=>{if(!s)return"—";const d=new Date(String(s).slice(0,10)+"T00:00:00");return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn");};
 const typeNames={annual:"سنوية",sick:"مرضية",maternity:"ولادة",marriage:"زواج",bereavement:"وفاة",iddah:"عدة وفاة الزوج",newborn:"مولود جديد / أبوة",hajj:"حج",exam:"اختبارات",unpaid:"بدون راتب",extra:"إجازة إضافية",chairman:"ممنوحة من رئيس مجلس الإدارة"};
 const statusNames={pending:"بانتظار الاعتماد",approved:"معتمد",rejected:"مرفوض",cancelled:"ملغى",active:"معتمدة / نشطة"};
 async function api(action,body={}){const r=await fetch("/api/auth?portal=1"+(action?"&action="+encodeURIComponent(action):""),{method:body&&Object.keys(body).length?"POST":"GET",headers:body&&Object.keys(body).length?{"Content-Type":"application/json"}:{},credentials:"same-origin",cache:"no-store",body:body&&Object.keys(body).length?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"تعذر تنفيذ العملية");return d}
