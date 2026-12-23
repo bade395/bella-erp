@@ -1083,7 +1083,7 @@ async function renderEmployeePortals(){
 function filterEmployeePortals(){
  const host=document.getElementById('employeePortalList');if(!host)return;const q=(document.getElementById('employeePortalSearch')?.value||'').trim().toLowerCase();
  const rows=employeePortalCache.filter(x=>(x.name+' '+x.username+' '+x.job).toLowerCase().includes(q));
- host.innerHTML=rows.length?'<table><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>اسم المستخدم</th><th>حالة الحساب</th><th>الرابط المختصر</th><th>الإجراءات</th></tr></thead><tbody>'+rows.map(x=>'<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.job||'—')+'</td><td>'+esc(x.username||'—')+'</td><td><span class="badge">'+(x.hasAccount?(x.active?'مفعّل':'موقوف'):'غير منشأ')+'</span></td><td class="font-mono text-rose-800">'+(x.shortCode?'/p/'+esc(x.shortCode):'—')+'</td><td><div class="flex flex-wrap gap-1"><button type="button" class="btn primary !px-2 !py-1 text-xs" onclick="openEmployeePortalEditor(\''+esc(x.id)+'\')">'+(x.hasAccount?'تعديل بيانات الدخول':'إنشاء حساب')+'</button>'+(x.hasAccount?'<button type="button" class="btn soft !px-2 !py-1 text-xs" onclick="copyShortEmployeeLink(\''+esc(x.id)+'\')">نسخ الرابط</button><button type="button" class="btn soft !px-2 !py-1 text-xs text-red-700" onclick="deleteEmployeePortal(\''+esc(x.id)+'\')">حذف الرابط</button>':'')+'</div></td></tr>').join('')+'</tbody></table>':'<div class="muted text-sm p-5 text-center">لا توجد نتائج مطابقة.</div>';
+ host.innerHTML=rows.length?'<table><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>اسم المستخدم</th><th>حالة الحساب</th><th>الرابط المختصر</th><th>الإجراءات</th></tr></thead><tbody>'+rows.map(x=>'<tr><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.job||'—')+'</td><td>'+esc(x.username||'—')+'</td><td><span class="badge">'+(x.hasAccount?(x.active?'مفعّل':'موقوف'):'غير منشأ')+'</span></td><td class="font-mono text-rose-800">'+(x.shortCode?'/p/'+esc(x.shortCode):'—')+'</td><td><div class="flex flex-wrap gap-1"><button type="button" class="btn primary !px-2 !py-1 text-xs" onclick="openEmployeePortalEditor(\''+esc(x.id)+'\')">'+(x.hasAccount?'تعديل بيانات الدخول':'إنشاء حساب')+'</button>'+(x.hasAccount?'<button type="button" class="btn soft !px-2 !py-1 text-xs" onclick="copyShortEmployeeLink(\''+esc(x.id)+'\')">نسخ الرابط</button>'+(x.shortCode&&x.active?'<button type="button" class="btn greenbtn !px-2 !py-1 text-xs" onclick="openEmployeeWhatsApp(\\''+esc(x.id)+'\\')">واتساب</button>':'')+'<button type="button" class="btn soft !px-2 !py-1 text-xs text-red-700" onclick="deleteEmployeePortal(\''+esc(x.id)+'\')">حذف الرابط</button>':'')+'</div></td></tr>').join('')+'</tbody></table>':'<div class="muted text-sm p-5 text-center">لا توجد نتائج مطابقة.</div>';
 }
 function openEmployeePortalEditor(id){
  const e=employeePortalCache.find(x=>String(x.id)===String(id));if(!e)return;
@@ -1106,6 +1106,15 @@ async function deleteEmployeePortal(id){
 function copyShortEmployeeLink(id){
  const e=employeePortalCache.find(x=>String(x.id)===String(id));if(!e?.shortCode||!e.active){toast('رابط الموظف غير مفعّل');return;}
  const url=location.origin+'/p/'+e.shortCode;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>toast('تم نسخ الرابط المختصر')).catch(()=>prompt('انسخ رابط الموظف:',url));else prompt('انسخ رابط الموظف:',url);
+}
+function openEmployeeWhatsApp(id){
+ const e=employeePortalCache.find(x=>String(x.id)===String(id));if(!e?.shortCode||!e.active){toast('رابط الموظف غير مفعّل');return;}
+ const digits=String(e.phone||'').replace(/[٠-٩۰-۹]/g,ch=>({'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'}[ch])).replace(/[^0-9]/g,'');
+ let phone=digits;if(phone.startsWith('00'))phone=phone.slice(2);if(phone.startsWith('05'))phone='966'+phone.slice(1);else if(phone.startsWith('5')&&phone.length===9)phone='966'+phone;
+ if(phone.length<10){toast('رقم جوال الموظف غير مسجل أو غير صحيح في ملفه');return;}
+ const url=location.origin+'/p/'+e.shortCode;
+ const message='مرحباً '+e.name+'،\\nهذا رابط بوابة الموظف الخاصة بك في Bella Roses:\\n'+url+'\\nيرجى الاحتفاظ بالرابط وعدم مشاركته مع الآخرين.';
+ window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener');
 }
 function nav(page,updateHistory=true){
  const targetCandidate=document.getElementById(page);
