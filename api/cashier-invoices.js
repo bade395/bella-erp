@@ -33,6 +33,19 @@ module.exports = async function handler(req, res) {
     }
     if (req.method === "DELETE" && String(req.query?.audit || "") === "1") {
       if (!verifySession(req)) return res.status(401).json({ error: "Unauthorized" });
+      const ids = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids.map(value => String(value || "")))] : [];
+      if (ids.length) {
+        if (ids.length > 200 || ids.some(id => !/^[0-9a-f-]{36}$/i.test(id))) {
+          return res.status(400).json({ error: "قائمة السجلات المحددة غير صحيحة." });
+        }
+        const deleted = await db.query(
+          "DELETE FROM bella_cashier_order_audit WHERE order_id = ANY($1::uuid[]) AND payload->>'status' <> 'open' RETURNING order_id",
+          [ids]
+        );
+        return res.status(200).json({ ok: true, deletedCount: deleted.rowCount, deletedIds: deleted.rows.map(row => row.order_id) });
+      }
+
+      if (!verifySession(req)) return res.status(401).json({ error: "Unauthorized" });
       const auditId = String(req.query?.id || "");
       if (!/^[0-9a-f-]{36}$/i.test(auditId)) {
         return res.status(400).json({ error: "رقم سجل الطلب غير صحيح." });
