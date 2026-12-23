@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#3b101e"><title>بوابة الموظف | Bella Rose</title><script src="https://cdn.tailwindcss.com"></script><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}body{font-family:Cairo,sans-serif;background:linear-gradient(145deg,#fff 0%,#fbf3f4 55%,#f3e6e9 100%);color:#351923}.panel{background:#fff;border:1px solid #eadde1;border-radius:22px;box-shadow:0 12px 35px #4813260c}.btn{border-radius:13px;padding:11px 16px;font-weight:900}.primary{background:linear-gradient(110deg,#6f1c38,#982f53);color:white}.soft{background:#f8e9ed;color:#81243e}.field{width:100%;border:1px solid #eadde2;border-radius:12px;padding:11px;background:white}.tab.active{background:#81243e;color:#fff}.muted{color:#92858a}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid #f0e8eb;text-align:right}th{font-size:12px;color:#92858a;background:#fcf8f9}.stat{background:linear-gradient(135deg,#fff,#fff7f8);border:1px solid #f0e1e5;border-radius:17px;padding:16px}.stat b{font-size:25px;color:#81243e;display:block}.hide{display:none!important}
+*{box-sizing:border-box}body{font-family:Cairo,sans-serif;background:linear-gradient(145deg,#fff 0%,#fbf3f4 55%,#f3e6e9 100%);color:#351923}.panel{background:#fff;border:1px solid #eadde1;border-radius:22px;box-shadow:0 12px 35px #4813260c}.btn{border-radius:13px;padding:11px 16px;font-weight:900}.primary{background:linear-gradient(110deg,#6f1c38,#982f53);color:white}.soft{background:#f8e9ed;color:#81243e}.field{width:100%;border:1px solid #eadde2;border-radius:12px;padding:11px;background:white}.tab.active{background:#81243e;color:#fff}.muted{color:#92858a}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid #f0e8eb;text-align:right}th{font-size:12px;color:#92858a;background:#fcf8f9}.stat{background:linear-gradient(135deg,#fff,#fff7f8);border:1px solid #f0e1e5;border-radius:17px;padding:16px}.stat b{font-size:25px;color:#81243e;display:block}.hide{display:none!important}[dir="ltr"] td,[dir="ltr"] th{text-align:left}[dir="ltr"] #logout{margin-right:0;margin-left:auto}[dir="ltr"] #employeeHeader{text-align:right!important}[dir="ltr"] .text-left{text-align:right}
 </style></head>
 <body class="min-h-screen p-3 sm:p-6">
 <main class="max-w-6xl mx-auto space-y-4">
@@ -47,7 +47,14 @@ const translations={
 "جارٍ إرسال الطلب...":"Submitting request...","تم إرسال طلب السلفة للإدارة.":"Advance request sent to management.",
 "أيام الحضور هذا الشهر":"Attendance days this month","أيام التأخير":"Late days","أيام الغياب":"Absent days",
 "أيام الإجازة هذا الشهر":"Leave days this month","رصيد الإجازة السنوية":"Annual Leave Balance","طلبات إجازة معلقة":"Pending Leave Requests",
-"سلفة":"Advance","خصم مباشر":"Direct Deduction","تبديل اللغة":"Switch language"
+"سلفة":"Advance","خصم مباشر":"Direct Deduction","تبديل اللغة":"Switch language",
+"ولادة":"Maternity","عدة وفاة الزوج":"Widowhood Leave","وقت الحضور":"Clock-in Time","وقت الانصراف":"Clock-out Time",
+"حاضر":"Present","متأخر":"Late","غائب":"Absent","إجازة":"On Leave","مكتمل":"Completed","غير مكتمل":"Incomplete",
+"معلق":"Pending","معلقة":"Pending","مقبول":"Approved","تم":"Done","لم يتم":"Not Done",
+"لا يوجد":"None","غير محدد":"Not specified","غير مسجل":"Not recorded","مستحق":"Due","مسدد":"Paid","متبقي":"Remaining",
+"صباحي":"Morning","مسائي":"Evening","دوام صباحي":"Morning Shift","دوام مسائي":"Evening Shift",
+"خطأ في تسجيل الدخول":"Login error","بيانات الدخول غير صحيحة":"Invalid login details","انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى":"Session expired. Please sign in again.",
+"يوم":"day","أيام":"days","إجازة · ":"Leave · ","خصم · ":"Deduction · "
 };
 const reverseTranslations=Object.fromEntries(Object.entries(translations).map(([ar,en])=>[en,ar]));
 let currentLanguage="ar";
@@ -79,7 +86,7 @@ $("languageToggle").addEventListener("click",()=>{
 });
 new MutationObserver(()=>applyLanguage()).observe(document.body,{childList:true,subtree:true});
 
-const dateFmt=s=>{if(!s)return"—";const d=new Date(String(s).slice(0,10)+"T00:00:00");return Number.isNaN(d.getTime())?"—":d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn");};
+const dateFmt=s=>{if(!s)return"—";const d=new Date(String(s).slice(0,10)+"T00:00:00");return Number.isNaN(d.getTime())?"—":d.toLocaleDateString(currentLanguage==="en"?"en-GB":"ar-SA-u-ca-gregory-nu-latn");};
 const typeNames={annual:"سنوية",sick:"مرضية",maternity:"ولادة",marriage:"زواج",bereavement:"وفاة",iddah:"عدة وفاة الزوج",newborn:"مولود جديد / أبوة",hajj:"حج",exam:"اختبارات",unpaid:"بدون راتب",extra:"إجازة إضافية",chairman:"ممنوحة من رئيس مجلس الإدارة"};
 const statusNames={pending:"بانتظار الاعتماد",approved:"معتمد",rejected:"مرفوض",cancelled:"ملغى",active:"معتمدة / نشطة"};
 async function api(action,body={}){const r=await fetch("/api/auth?portal=1"+(action?"&action="+encodeURIComponent(action):""),{method:body&&Object.keys(body).length?"POST":"GET",headers:body&&Object.keys(body).length?{"Content-Type":"application/json"}:{},credentials:"same-origin",cache:"no-store",body:body&&Object.keys(body).length?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"تعذر تنفيذ العملية");return d}
@@ -100,7 +107,7 @@ function render(){
   const deductionRows=adjust.filter(x=>x.kind==="deduction").map(x=>"<tr><td>"+dateFmt(x.date)+"</td><td>"+esc(x.deductionType||"خصم مباشر")+"</td><td>"+esc(x.calculationDetails||x.deductionBasis||"—")+"</td><td>"+Number(x.amount||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ⃁</td><td>"+esc(statusNames[x.status]||x.status||"—")+"</td><td>"+esc(x.reason||x.notes||"—")+"</td></tr>");
   $("deductionTable").innerHTML=table(["التاريخ","نوع الخصم","تفاصيل الاحتساب","قيمة الخصم","الحالة","السبب"],deductionRows);
  const labels={employeeNo:"الرقم الوظيفي",nationalId:"رقم الهوية",nationality:"الجنسية",phone:"الجوال",email:"البريد الإلكتروني",department:"القسم",job:"المسمى الوظيفي",hireDate:"تاريخ التعيين",startDate:"تاريخ المباشرة",basicSalary:"الراتب الأساسي",housingAllowance:"بدل السكن",transportAllowance:"بدل النقل",otherAllowance:"بدلات أخرى"};
- $("profileDetails").innerHTML=Object.entries(labels).map(([k,v])=>"<div class='rounded-xl bg-rose-50 p-3'><div class='text-xs muted'>"+v+"</div><b class='block mt-1'>"+(k.toLowerCase().includes("salary")||k.toLowerCase().includes("allowance")?Number(e[k]||0).toLocaleString("en-US")+" ⃁":esc(e[k]||"—"))+"</b></div>").join("");
+ $("profileDetails").innerHTML=Object.entries(labels).map(([k,v])=>"<div class='rounded-xl bg-rose-50 p-3'><div class='text-xs muted'>"+v+"</div><b class='block mt-1'>"+(k.toLowerCase().includes("salary")||k.toLowerCase().includes("allowance")?Number(e[k]||0).toLocaleString("en-US")+" ⃁":esc(e[k]||"—"))+"</b></div>").join(""); applyLanguage();
 }
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>{x.classList.toggle("active",x===b);x.classList.toggle("soft",x!==b)});["home","attendance","leaves","loans","profile"].forEach(t=>$("tab-"+t).classList.toggle("hide",t!==b.dataset.tab));}));
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="جارٍ تسجيل الدخول...";try{await api("login",{username:$("username").value,password:$("password").value,code:new URLSearchParams(location.search).get("code")||""});await loadProfile()}catch(err){$("loginError").textContent=err.message}});
