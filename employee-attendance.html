@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#3b101e">
-<title>الحضور والانصراف | Bella Rose</title>
+<title>Attendance | Bella Rose</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -51,6 +51,16 @@ canvas{display:none}.step{display:flex;align-items:center;gap:10px;padding:12px;
 </div>
 </main>
 <script>
+const translations={"بوابة الحضور والانصراف":"Attendance Portal","جارٍ التحقق من رابط الموظف...":"Verifying employee link...","تسجيل الحضور":"Clock In","صورة عند بداية الدوام":"Photo at shift start","تسجيل الانصراف":"Clock Out","صورة عند المغادرة":"Photo when leaving","جارٍ التحقق من الرابط...":"Verifying link...","جاهز لتسجيل حضورك":"Ready to clock in","ابدأ بتحديد موقعك ثم التقط صورة مباشرة.":"Start by verifying your location, then take a live photo.","بدء تسجيل الحضور":"Start Clock In","صورة إثبات الحضور":"Clock-in Verification Photo","تم تسجيل حضورك بنجاح":"Your clock-in was recorded successfully","وقت الحضور: ":"Clock-in time: ","تم اعتماد صورة الحضور. لن تتمكن من التقاط صورة أخرى للحضور. عند مغادرتك اضغط زر تسجيل الانصراف لتفعيل الكاميرا مرة واحدة.":"Your clock-in photo has been accepted. You cannot take another clock-in photo. When leaving, press Clock Out to activate the camera once.","أنا الآن في وقت الانصراف — تسجيل الانصراف":"I'm leaving now — Clock Out","صورة إثبات الانصراف":"Clock-out Verification Photo","اكتمل تسجيل حضورك وانصرافك لهذا اليوم":"Your clock-in and clock-out are complete for today","الحضور: ":"Clock-in: "," · الانصراف: ":" · Clock-out: ","تم إغلاق التسجيل لهذا اليوم. شكرًا لك، نتمنى لك يومًا سعيدًا.":"Today's attendance is complete. Thank you, and have a great day.","رابط الموظف غير مكتمل":"Employee link is incomplete","تعذر التحقق من الرابط":"Unable to verify the link","تأكد من استخدام رابطك الشخصي الصحيح.":"Make sure you are using your correct personal link.","اسمح بالوصول إلى الموقع لتسجيل الحركة":"Allow location access to record attendance","المتصفح لا يدعم تحديد الموقع":"Your browser does not support geolocation","أنت خارج نطاق الكافيه المحدد. المسافة الحالية ":"You are outside the café's allowed area. Current distance: "," متر.":" meters.","افتح الرابط من متصفح يدعم الكاميرا وباتصال آمن HTTPS.":"Open this link in a browser that supports the camera over a secure HTTPS connection.","جارٍ التحقق من موقعك...":"Verifying your location...","الكاميرا جاهزة — التقط صورة الحضور":"Camera ready — take your clock-in photo","الكاميرا جاهزة — التقط صورة الانصراف":"Camera ready — take your clock-out photo","تم تسجيل هذه الحركة مسبقًا. حدّث الصفحة للتحقق من الحالة.":"This action has already been recorded. Refresh the page to check the status.","جارٍ حفظ الصورة وتسجيل ":"Saving photo and recording ","الحضور":"clock-in","الانصراف":"clock-out","تعذر حفظ التسجيل":"Unable to save attendance","تعذر تشغيل الكاميرا أو الموقع":"Unable to access the camera or location","التقط صورة مباشرة بالكاميرا الأمامية":"Take a live photo using the front camera","قف في مكان واضح وانظر إلى الكاميرا. سيتم التقاط صورة مباشرة بالكاميرا الأمامية، ولا يمكن استخدام صورة من الاستوديو.":"Stand in a well-lit place and look at the camera. A live photo will be taken using the front camera; gallery photos are not allowed.","التقاط الصورة وتأكيد التسجيل":"Take Photo & Confirm","إلغاء والعودة":"Cancel and Return","تعليمات مهمة":"Important Instructions","يجب السماح بالوصول إلى الكاميرا والموقع.":"Camera and location access must be allowed.","التسجيل متاح داخل نطاق الكافيه المحدد (50 مترًا).":"Attendance is available within the café's designated 50-meter radius.","بعد تسجيل الحضور تُقفل صورة الحضور، ولا تتاح صورة أخرى إلا لتسجيل الانصراف.":"After clocking in, the clock-in photo is locked. Another photo is only available for clocking out.","وقت التسجيل يعتمد على توقيت الخادم في الرياض.":"Recording time is based on the server's Riyadh time."};
+const currentLanguage=new URLSearchParams(location.search).get("lang")==="en"?"en":"ar";
+function translatePage(){
+ const dict=currentLanguage==="en"?translations:Object.fromEntries(Object.entries(translations).map(([ar,en])=>[en,ar]));
+ document.documentElement.lang=currentLanguage;document.documentElement.dir=currentLanguage==="en"?"ltr":"rtl";
+ document.body.style.fontFamily=currentLanguage==="en"?"Arial,sans-serif":"Cairo,sans-serif";
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+ while((n=walker.nextNode())){if(!n.nodeValue.trim())continue;let v=n.nodeValue;for(const k of Object.keys(dict).sort((a,b)=>b.length-a.length)){if(v.includes(k))v=v.split(k).join(dict[k]);}if(v!==n.nodeValue)n.nodeValue=v;}
+}
+new MutationObserver(()=>translatePage()).observe(document.body,{childList:true,subtree:true});
 const token=new URLSearchParams(location.search).get("t");
 let state=null,stream=null,coords=null,busy=false;
 const $=id=>document.getElementById(id),statusEl=$("status"),startBtn=$("start"),wrap=$("cameraWrap"),video=$("video");
@@ -106,6 +116,6 @@ async function capture(){
  finally{$("capture").disabled=false;busy=false;startBtn.disabled=false}
 }
 startBtn.addEventListener("click",start);$("capture").addEventListener("click",capture);$("cancelCamera").addEventListener("click",()=>{stopCamera();paint()});
-load();addEventListener("pagehide",stopCamera);
+translatePage();load();addEventListener("pagehide",stopCamera);
 </script>
 </body></html>
