@@ -70,7 +70,7 @@ function applyLanguage(){
   ["placeholder","aria-label","title"].forEach(attr=>{const v=el.getAttribute(attr);if(v&&dict[v])el.setAttribute(attr,dict[v]);});
  });
  const toggle=$("languageToggle");
- if(toggle)toggle.textContent=currentLanguage==="ar"?"English 🌐":"العربية 🌐";
+ if(toggle){const label=currentLanguage==="ar"?"English 🌐":"العربية 🌐";if(toggle.textContent!==label)toggle.textContent=label;}
 }
 $("languageToggle").addEventListener("click",()=>{
  currentLanguage=currentLanguage==="ar"?"en":"ar";
