@@ -60,9 +60,11 @@ function applyLanguage(){
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
  let node;
  while((node=walker.nextNode())){
-  const raw=node.nodeValue,trimmed=raw.trim();
-  if(!trimmed)continue;
-  if(dict[trimmed])node.nodeValue=raw.replace(trimmed,dict[trimmed]);
+  const raw=node.nodeValue;
+  if(!raw.trim())continue;
+  let translated=raw;
+  Object.keys(dict).sort((a,b)=>b.length-a.length).forEach(key=>{if(translated.includes(key))translated=translated.split(key).join(dict[key]);});
+  if(translated!==raw)node.nodeValue=translated;
  }
  document.querySelectorAll("[placeholder],[aria-label],[title]").forEach(el=>{
   ["placeholder","aria-label","title"].forEach(attr=>{const v=el.getAttribute(attr);if(v&&dict[v])el.setAttribute(attr,dict[v]);});
@@ -108,5 +110,6 @@ $("advanceForm").addEventListener("submit",async e=>{e.preventDefault();const ms
 $("logout").addEventListener("click",async()=>{try{await fetch("/api/auth?portal=1&action=logout",{method:"POST",credentials:"same-origin"})}catch{}portalData=null;$("portal").classList.add("hide");$("loginPanel").classList.remove("hide");$("password").value=""});
 const params=new URLSearchParams(location.search),preset=params.get("u"),shortCode=params.get("code");if(preset)$("username").value=preset;if(shortCode){$("username").required=false;$("username").closest("label").classList.add("hidden");}
 $("leaveStart").value=new Date().toISOString().slice(0,10);$("leaveEnd").value=$("leaveStart").value;
+applyLanguage();
 loadProfile();
 </script></body></html>
