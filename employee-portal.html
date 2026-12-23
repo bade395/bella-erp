@@ -54,7 +54,25 @@ const translations={
 "لا يوجد":"None","غير محدد":"Not specified","غير مسجل":"Not recorded","مستحق":"Due","مسدد":"Paid","متبقي":"Remaining",
 "صباحي":"Morning","مسائي":"Evening","دوام صباحي":"Morning Shift","دوام مسائي":"Evening Shift",
 "خطأ في تسجيل الدخول":"Login error","بيانات الدخول غير صحيحة":"Invalid login details","انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى":"Session expired. Please sign in again.",
-"يوم":"day","أيام":"days","إجازة · ":"Leave · ","خصم · ":"Deduction · "
+"يوم":"day","أيام":"days","إجازة · ":"Leave · ","خصم · ":"Deduction · ",
+"تاريخ الطلب":"Request Date","تاريخ التسجيل":"Record Date","وقت التسجيل":"Record Time","الحالة":"Status","التاريخ":"Date",
+"بانتظار المراجعة":"Pending Review","قيد الانتظار":"Pending","مرفوضة":"Rejected","مرفوض":"Rejected","مقبول":"Accepted",
+"مقبولة":"Accepted","معتمد":"Approved","معتمدة":"Approved","ملغي":"Cancelled","ملغى":"Cancelled",
+"حاضر":"Present","متأخر":"Late","غائب":"Absent","إجازة":"Leave","إجازة معتمدة":"Approved Leave",
+"إجازة · سنوية":"Leave · Annual","إجازة · مرضية":"Leave · Sick","إجازة · زواج":"Leave · Marriage",
+"إجازة · وفاة":"Leave · Bereavement","إجازة · مولود جديد / أبوة":"Leave · Newborn / Paternity",
+"إجازة · حج":"Leave · Hajj","إجازة · اختبارات":"Leave · Exams","إجازة · بدون راتب":"Leave · Unpaid",
+"إجازة · إجازة إضافية":"Leave · Additional Leave","إجازة · ممنوحة من رئيس مجلس الإدارة":"Leave · Chairman Granted",
+"خصم مباشر":"Direct Deduction","سلفة":"Advance","اليوم":"Today","لا توجد بيانات مسجلة.":"No records found.",
+"لا يوجد":"None","لا يوجد سجل":"No records","—":"—","موظف":"Employee","موظفة":"Employee",
+"خصم":"Deduction","سلف":"Advances","الراتب":"Salary","يوم":"day","أيام":"days",
+"ملاحظات":"Notes","سبب":"Reason","قيد الاعتماد":"Pending Approval","تم الاعتماد":"Approved",
+"جارٍ تحميل البيانات...":"Loading data...","جارٍ تسجيل الدخول...":"Signing in...",
+"جارٍ إرسال الطلب...":"Submitting request...","تم إرسال طلب الإجازة للإدارة.":"Leave request sent to management.",
+"تم إرسال طلب السلفة للإدارة.":"Advance request sent to management.",
+"تعذر تنفيذ العملية":"Unable to complete the action","حدث خطأ غير متوقع":"An unexpected error occurred",
+"أنت":"You","الموظف":"Employee","رابط الحضور غير متاح. تواصل مع الموارد البشرية.":"Attendance link is unavailable. Contact Human Resources."
+
 };
 const reverseTranslations=Object.fromEntries(Object.entries(translations).map(([ar,en])=>[en,ar]));
 let currentLanguage="ar";
@@ -76,6 +94,8 @@ function applyLanguage(){
  document.querySelectorAll("[placeholder],[aria-label],[title]").forEach(el=>{
   ["placeholder","aria-label","title"].forEach(attr=>{const v=el.getAttribute(attr);if(v&&dict[v])el.setAttribute(attr,dict[v]);});
  });
+ const attendanceFrame=$("attendanceLinkWrap")?.querySelector("iframe");
+ if(attendanceFrame){try{const u=new URL(attendanceFrame.src,location.href);if(u.searchParams.get("lang")!==currentLanguage){u.searchParams.set("lang",currentLanguage);attendanceFrame.src=u.toString();}}catch{}}
  const toggle=$("languageToggle");
  if(toggle){const label=currentLanguage==="ar"?"English 🌐":"العربية 🌐";if(toggle.textContent!==label)toggle.textContent=label;}
 }
@@ -100,7 +120,8 @@ function render(){
  const requests=[...leaves.map(x=>({kind:"إجازة · "+(typeNames[x.type]||x.type),date:x.start,status:x.status})),...adjust.filter(x=>x.kind==="advance").map(x=>({kind:"سلفة",date:x.date,status:x.status})),...adjust.filter(x=>x.kind==="deduction").map(x=>({kind:"خصم · "+(x.deductionType||"خصم مباشر"),date:x.date,status:x.status}))].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,8);
  $("homeRequests").innerHTML=table(["الطلب","التاريخ","الحالة"],requests.map(x=>"<tr><td>"+esc(x.kind)+"</td><td>"+dateFmt(x.date)+"</td><td>"+esc(statusNames[x.status]||x.status||"—")+"</td></tr>"));
  $("attendanceTable").innerHTML=table(["التاريخ","الحالة","وقت الحضور","وقت الانصراف"],att.map(x=>"<tr><td>"+dateFmt(x.date)+"</td><td>"+esc(x.status||"—")+"</td><td>"+esc(x.checkIn||"—")+"</td><td>"+esc(x.checkOut||"—")+"</td></tr>"));
- $("attendanceLinkWrap").innerHTML=d.attendanceUrl?"<iframe title='تسجيل الحضور والانصراف' src='"+esc(d.attendanceUrl)+"' class='w-full rounded-2xl border border-rose-100 bg-white' style='height:780px' allow='camera; geolocation' loading='lazy'></iframe>":"<p class='text-sm muted'>رابط الحضور غير متاح. تواصل مع الموارد البشرية.</p>";
+ const attendanceUrl=d.attendanceUrl?(d.attendanceUrl+(d.attendanceUrl.includes("?")?"&":"?")+"lang="+currentLanguage):null;
+ $("attendanceLinkWrap").innerHTML=attendanceUrl?"<iframe title='تسجيل الحضور والانصراف' src='"+esc(attendanceUrl)+"' class='w-full rounded-2xl border border-rose-100 bg-white' style='height:900px' allow='camera; geolocation' loading='lazy'></iframe>":"<p class='text-sm muted'>رابط الحضور غير متاح. تواصل مع الموارد البشرية.</p>";
  $("leaveTable").innerHTML=table(["نوع الإجازة","الفترة","الأيام","الحالة","ملاحظات"],leaves.map(x=>"<tr><td>"+esc(typeNames[x.type]||x.type)+"</td><td>"+dateFmt(x.start)+" – "+dateFmt(x.end)+"</td><td>"+Number(x.days||0)+"</td><td>"+esc(statusNames[x.status]||x.status)+"</td><td>"+esc(x.notes||"—")+"</td></tr>"));
  const advanceRows=adjust.filter(x=>x.kind==="advance").map(x=>"<tr><td>"+dateFmt(x.date)+"</td><td>"+Number(x.amount||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ⃁</td><td>"+Number(x.installments||1)+"</td><td>"+Number(x.installmentAmount||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ⃁</td><td>"+esc(statusNames[x.status]||x.status||"—")+"</td><td>"+esc(x.reason||x.notes||"—")+"</td></tr>");
   $("advanceTable").innerHTML=table(["تاريخ الطلب","قيمة السلفة","عدد الأقساط","قيمة القسط","الحالة","السبب"],advanceRows);
