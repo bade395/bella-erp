@@ -1109,13 +1109,19 @@ function copyShortEmployeeLink(id){
 }
 function openEmployeeWhatsApp(id){
  const e=employeePortalCache.find(x=>String(x.id)===String(id));if(!e?.shortCode||!e.active){toast('رابط الموظف غير مفعّل');return;}
- if(!e.password){toast('كلمة المرور الحالية غير قابلة للاسترجاع؛ حدّث كلمة المرور أولاً');openEmployeePortalEditor(id);return;}
  const digits=String(e.phone||'').replace(/[٠-٩۰-۹]/g,ch=>({'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'}[ch])).replace(/[^0-9]/g,'');
  let phone=digits;if(phone.startsWith('00'))phone=phone.slice(2);if(phone.startsWith('05'))phone='966'+phone.slice(1);else if(phone.startsWith('5')&&phone.length===9)phone='966'+phone;
  if(phone.length<10){toast('رقم جوال الموظف غير مسجل أو غير صحيح في ملفه');return;}
- const url=location.origin+'/p/'+e.shortCode;
- const message='مرحباً '+e.name+'،\\nبيانات دخولك إلى بوابة الموظف في Bella Roses:\\nرابط الدخول: '+url+'\\nاسم المستخدم: '+e.username+'\\nكلمة المرور: '+e.password+'\\nيرجى الاحتفاظ بالبيانات وعدم مشاركتها مع الآخرين.';
- window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener');
+ const whatsappWindow=window.open('about:blank','_blank');if(!whatsappWindow){toast('اسمح بفتح النوافذ المنبثقة لإرسال الواتساب');return;}
+ toast('جارٍ تجهيز رسالة بيانات الدخول...');
+ fetch('/api/auth?portal=1&action=whatsappCredentials',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({employeeId:id})})
+ .then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر تجهيز بيانات الدخول');return d;})
+ .then(d=>{
+  const url=location.origin+'/p/'+d.shortCode;
+  const message='مرحباً '+d.name+'،\\nبيانات دخولك إلى بوابة الموظف في Bella Roses:\\nرابط الدخول: '+url+'\\nاسم المستخدم: '+d.username+'\\nكلمة المرور: '+d.password+'\\nيرجى الاحتفاظ بالبيانات وعدم مشاركتها مع الآخرين.';
+  whatsappWindow.location.href='https://wa.me/'+phone+'?text='+encodeURIComponent(message);
+ })
+ .catch(err=>{whatsappWindow.close();toast(err.message||'تعذر فتح الواتساب');});
 }
 
 function nav(page,updateHistory=true){
