@@ -69,3 +69,5 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ error: "تعذر تحميل المنيو." });
   }
 };
+
+module.exports.config = { api: { bodyParser: { sizeLimit: "5.8mb" } } };
