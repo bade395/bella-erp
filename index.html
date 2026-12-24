@@ -874,6 +874,12 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
   <p id="menuExcelStatus" class="text-sm muted" aria-live="polite">الاستيراد يضيف الأصناف الجديدة فقط، ولا يغيّر الأصناف أو الأسعار الموجودة.</p>
  </div>
  <div class="panel p-5 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-black text-lg">استيراد الأصناف من صفحة HTML</h2><p class="muted text-xs mt-1">اختر ملف HTML يحتوي على جدول أصناف بعناوين واضحة، ثم راجع المعاينة وحدد ما تريد إضافته.</p></div></div>
+  <label class="text-sm font-bold block">ملف صفحة HTML (.html أو .htm)<input id="menuHtmlFile" class="field mt-1" type="file" accept=".html,.htm,text/html" onchange="previewMenuHtmlImport(event)"></label>
+  <p id="menuHtmlStatus" class="text-sm muted" aria-live="polite">يدعم جدولًا يحتوي على أعمدة اسم المنتج والتصنيف والسعر، والقسم اختياري.</p>
+  <div id="menuHtmlPreview" class="hidden space-y-3"></div>
+ </div>
+ <div class="panel p-5 space-y-4">
   <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-black text-lg">أقسام المنيو</h2><p class="muted text-xs mt-1">بيلا روز هو القسم الأساسي، ويمكنك إدارة أصناف المأكولات بشكل مستقل.</p></div></div>
   <div class="flex flex-wrap gap-2" role="tablist" aria-label="أقسام المنيو">
    <button id="menuSectionBellaRose" class="btn primary" type="button" role="tab" aria-selected="true" onclick="setMenuSection('bellaRose')">بيلا روز · القسم الأساسي</button>
@@ -1196,7 +1202,7 @@ function renderMenuManagement(){
  const filtered=sectionItems.filter(x=>!query||normalizeSalesSearch(x.name).includes(query)||normalizeSalesSearch(x.category).includes(query));
  const count=document.getElementById('menuManagementCount');if(count)count.textContent=sectionItems.length;
  const host=document.getElementById('menuManagementTable');if(!host)return;
- host.innerHTML=table(['تحديد','الصنف','التصنيف','السعر الحالي (⃁)','السعر الجديد (⃁)'],filtered.map(x=>'<tr><td><input type="checkbox" data-menu-select-id="'+esc(x.id)+'" aria-label="تحديد '+esc(x.name)+'" onchange="updateMenuSelectionCount()"></td><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category||'—')+'</td><td>'+money(x.price)+'</td><td><input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(x.id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'"></td></tr>'));
+ host.innerHTML=table(['تحديد','الصورة','الصنف','التصنيف','السعر الحالي (⃁)','السعر الجديد (⃁)'],filtered.map(x=>'<tr><td><input type="checkbox" data-menu-select-id="'+esc(x.id)+'" aria-label="تحديد '+esc(x.name)+'" onchange="updateMenuSelectionCount()"></td><td><div class="flex items-center gap-2 min-w-44">'+(x.imageUrl||x.image?'<img src="'+esc(x.imageUrl||x.image)+'" alt="" class="w-14 h-14 rounded-xl object-cover border">':'<span class="w-14 h-14 rounded-xl grid place-items-center bg-rose-50 text-2xl">🌹</span>')+'<label class="btn soft text-xs cursor-pointer whitespace-nowrap">'+(x.imageUrl||x.image?'تغيير الصورة':'رفع صورة')+'<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" class="hidden" onchange="uploadMenuItemImage(event,\''+esc(x.id)+'\')"></label>'+(x.imageFileId?'<button type="button" class="text-xs text-red-600" onclick="removeMenuItemImage(\''+esc(x.id)+'\')">حذف</button>':'')+'</div></td><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category||'—')+'</td><td>'+money(x.price)+'</td><td><input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(x.id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'"></td></tr>'));
  const all=document.getElementById('menuSelectAll');if(all)all.checked=false;
  updateMenuSelectionCount();
 }
@@ -1298,6 +1304,85 @@ function saveMenuPrices(){
  }
  save();renderMenuManagement();renderSalesMenuOptions();
  toast(changed?'تم حفظ '+changed+' سعر جديد وسيُستخدم في الفواتير الجديدة وعند تعديل الفواتير':'لا توجد تغييرات جديدة في الأسعار');
+}
+let pendingHtmlMenuItems=[];
+async function prepareMenuImage(file){
+ if(!file||!/^image\\/(jpeg|png|webp|avif)$/i.test(file.type))throw new Error('اختر صورة JPG أو PNG أو WEBP أو AVIF.');
+ if(file.size>12*1024*1024)throw new Error('حجم الصورة الأصلية أكبر من 12 ميجابايت.');
+ const bitmap=await createImageBitmap(file),scale=Math.min(1,1400/bitmap.width,1200/bitmap.height);
+ const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+ canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.82));
+ if(!blob)throw new Error('تعذر ضغط الصورة.');
+ if(blob.size>4*1024*1024)throw new Error('الصورة ما زالت كبيرة بعد الضغط؛ اختر صورة أصغر.');
+ const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('تعذرت قراءة الصورة.'));reader.readAsDataURL(blob);});
+ return {data,mimeType:'image/webp',fileName:(file.name||'menu-item').replace(/\\.[^.]+$/,'')+'.webp'};
+}
+async function uploadMenuItemImage(event,id){
+ const input=event.currentTarget,file=input.files?.[0];if(!file)return;
+ const item=data.menuItems.find(x=>String(x.id)===String(id));if(!item){toast('تعذر العثور على الصنف');input.value='';return;}
+ try{
+  const image=await prepareMenuImage(file);
+  const response=await fetch('/api/menu-images',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({...image,itemId:String(id),oldFileId:item.imageFileId||''})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||'تعذر رفع الصورة.');
+  item.imageUrl=result.imageUrl;item.image=result.imageUrl;item.imageFileId=result.fileId;save();renderMenuManagement();toast('تم رفع صورة '+item.name+' بنجاح');
+ }catch(error){toast(error.message||'تعذر رفع الصورة');}finally{input.value='';}
+}
+async function removeMenuItemImage(id){
+ const item=data.menuItems.find(x=>String(x.id)===String(id));if(!item||!item.imageFileId){toast('لا توجد صورة مرفوعة لهذا الصنف');return;}
+ if(!confirm('حذف صورة «'+item.name+'» من المنيو؟'))return;
+ try{
+  const response=await fetch('/api/menu-images',{method:'DELETE',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({fileId:item.imageFileId})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||'تعذر حذف الصورة.');
+  delete item.imageFileId;delete item.imageUrl;delete item.image;save();renderMenuManagement();toast('تم حذف صورة الصنف');
+ }catch(error){toast(error.message||'تعذر حذف الصورة');}
+}
+function previewMenuHtmlImport(event){
+ const input=event.currentTarget,file=input.files?.[0],status=document.getElementById('menuHtmlStatus'),host=document.getElementById('menuHtmlPreview');
+ if(!file)return;pendingHtmlMenuItems=[];
+ const report=(message,ok=false)=>{status.textContent=message;status.className='text-sm '+(ok?'text-emerald-700':'text-rose-700');};
+ try{
+  if(file.size>5*1024*1024)throw new Error('حجم ملف HTML أكبر من 5 ميجابايت.');
+  const reader=new FileReader();reader.onload=()=>{
+   try{
+    const doc=new DOMParser().parseFromString(String(reader.result||''),'text/html'),tables=[...doc.querySelectorAll('table')];if(!tables.length)throw new Error('لم يتم العثور على جدول أصناف داخل صفحة HTML.');
+    const parsed=[];
+    for(const tableEl of tables){
+     const rows=[...tableEl.querySelectorAll('tr')];if(rows.length<2)continue;
+     const first=[...rows[0].querySelectorAll('th,td')].map(c=>normalizeSalesSearch(c.textContent));
+     const find=tests=>first.findIndex(h=>tests.some(t=>h===t||h.includes(t)));
+     const ni=find(['اسم المنتج','اسم الصنف','الصنف','المنتج','الاسم','item name','product name','product']);
+     const ci=find(['التصنيف','الفئة','القسم الفرعي','category']),pi=find(['السعر','price']),si=find(['القسم','قسم المنيو','menu section','section']);
+     if(ni<0||ci<0||pi<0)continue;
+     for(const tr of rows.slice(1)){
+      const cells=[...tr.querySelectorAll('td,th')];if(!cells.length)continue;
+      const cellText=i=>String(cells[i]?.textContent||'').trim(),name=cellText(ni),category=cellText(ci);
+      const raw=cellText(pi).replace(/[٠-٩۰-۹]/g,ch=>String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)%10)).replace(/[^0-9.\\-]/g,''),price=Number(raw);
+      if(!name||!category||!Number.isFinite(price)||price<0)continue;
+      const rawSection=si>=0?cellText(si):'',menuSection=rawSection?(['الماكولات','المأكولات','foods','food'].includes(normalizeSalesSearch(rawSection))?'foods':'bellaRose'):activeMenuSection;
+      const img=tr.querySelector('img')?.getAttribute('src')||'',imageUrl=/^https:\\/\\//i.test(img)?img:'';
+      parsed.push({name,category,price,menuSection,...(imageUrl?{imageUrl,image:imageUrl}:{})});
+     }
+    }
+    if(!parsed.length)throw new Error('لم نعثر على جدول بعناوين واضحة: اسم المنتج، التصنيف، السعر.');
+    pendingHtmlMenuItems=parsed;host.classList.remove('hidden');
+    host.innerHTML='<div class="flex flex-wrap items-center justify-between gap-2"><strong>معاينة الأصناف المكتشفة: '+parsed.length+'</strong><button type="button" class="btn primary" onclick="confirmHtmlMenuImport()">＋ إضافة المحدد للمنيو</button></div><div class="tablewrap"><table><thead><tr><th>اختيار</th><th>اسم المنتج</th><th>التصنيف</th><th>القسم</th><th>السعر</th><th>صورة</th></tr></thead><tbody>'+parsed.map((x,i)=>'<tr><td><input type="checkbox" data-html-menu-index="'+i+'" checked></td><td>'+esc(x.name)+'</td><td>'+esc(x.category)+'</td><td>'+(x.menuSection==='foods'?'المأكولات':'بيلا روز')+'</td><td>'+money(x.price)+'</td><td>'+(x.imageUrl?'رابط صورة':'—')+'</td></tr>').join('')+'</tbody></table></div><p class="text-xs muted">الأصناف الموجودة بالفعل لن يتم استبدالها تلقائيًا.</p>';
+    report('تمت قراءة '+parsed.length+' صف. راجع المعاينة وحدد الأصناف قبل الإضافة.',true);
+   }catch(error){host.classList.add('hidden');report(error.message||'تعذر قراءة ملف HTML.');}
+  };reader.onerror=()=>report('تعذرت قراءة ملف HTML.');reader.readAsText(file);
+ }catch(error){host.classList.add('hidden');report(error.message||'تعذر قراءة ملف HTML.');}
+}
+function confirmHtmlMenuImport(){
+ const chosen=[...document.querySelectorAll('[data-html-menu-index]:checked')].map(el=>pendingHtmlMenuItems[Number(el.dataset.htmlMenuIndex)]).filter(Boolean);
+ if(!chosen.length){toast('حدد صنفًا واحدًا على الأقل للاستيراد');return;}
+ if(!Array.isArray(data.menuItems))data.menuItems=[];
+ const seen=new Set(data.menuItems.map(x=>getMenuSection(x)+'|'+normalizeSalesSearch(x.name)+'|'+normalizeSalesSearch(x.category)));
+ const additions=[];let skipped=0;
+ for(const item of chosen){const key=item.menuSection+'|'+normalizeSalesSearch(item.name)+'|'+normalizeSalesSearch(item.category);if(seen.has(key)){skipped++;continue;}seen.add(key);additions.push({id:crypto.randomUUID(),...item});}
+ if(!additions.length){toast('لم تتم إضافة أصناف جديدة؛ كلها مكررة');return;}
+ data.menuItems.push(...additions);save();renderMenuManagement();renderSalesMenuOptions();
+ document.getElementById('menuHtmlPreview')?.classList.add('hidden');document.getElementById('menuHtmlFile').value='';
+ document.getElementById('menuHtmlStatus').textContent='تم استيراد '+additions.length+' صنف. تم تخطي '+skipped+' صنف مكرر.';toast('تم استيراد '+additions.length+' صنف من HTML');
 }
 function normalizeSalesSearch(value){
  return String(value||'').normalize('NFKD').replace(/[\\u064B-\\u065F\\u0670]/g,'').replace(/[أإآٱ]/g,'ا').toLocaleLowerCase('ar').trim();
