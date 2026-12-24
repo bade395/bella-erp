@@ -889,7 +889,7 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
   <div class="flex flex-wrap items-center gap-2 rounded-xl bg-rose-50 p-3">
    <label class="flex items-center gap-2 text-sm font-bold"><input id="menuSelectAll" type="checkbox" onchange="toggleAllMenuItems(this.checked)"> تحديد كل الأصناف الظاهرة</label>
    <span id="menuSelectedCount" class="text-xs muted">لم يتم تحديد أصناف</span>
-   <button type="button" class="btn soft" onclick="moveSelectedMenuItems()">نقل للقسم الآخر</button>
+   <button type="button" class="btn soft" onclick="shareSelectedMenuHtml()">مشاركة المحدد ↗</button><button type="button" class="btn soft" onclick="downloadSelectedMenuHtml()">⬇ تنزيل HTML</button><button type="button" class="btn soft" onclick="moveSelectedMenuItems()">نقل للقسم الآخر</button>
    <button type="button" class="btn !bg-red-600 !text-white" onclick="deleteSelectedMenuItems()">حذف المحدد</button>
   </div>
   <div id="menuManagementTable" class="tablewrap"></div>
@@ -1193,6 +1193,37 @@ function setMenuSection(section){
  renderMenuManagement();
 }
 function getSelectedMenuItemIds(){return [...document.querySelectorAll('[data-menu-select-id]:checked')].map(x=>String(x.dataset.menuSelectId));}
+function buildSelectedMenuHtml(){
+ const ids=getSelectedMenuItemIds();
+ if(!ids.length){toast('حدد صنفاً واحداً على الأقل أولاً');return null;}
+ const selected=new Set(ids),items=(data.menuItems||[]).filter(x=>selected.has(String(x.id)));
+ const cards=items.map(item=>{
+  const rawImage=String(item.imageUrl||item.image||'').trim();
+  const image=/^(https?:\/\/|\/)/i.test(rawImage)?'<img src="'+esc(rawImage)+'" alt="'+esc(item.name)+'">':'';
+  return '<article class="item">'+image+'<div class="details"><h2>'+esc(item.name)+'</h2><p>'+esc(item.category||'')+'</p><strong>'+esc(Number(item.price||0).toFixed(2))+' ⃁</strong></div></article>';
+ }).join('\n');
+ const title='أصناف منيو Bella Roses';
+ const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>*{box-sizing:border-box}body{margin:0;padding:24px;background:#fff8fa;color:#542033;font-family:Tahoma,Arial,sans-serif}.head{text-align:center;margin:0 auto 24px}.head h1{margin:0 0 8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;max-width:1100px;margin:auto}.item{background:#fff;border:1px solid #f0dce2;border-radius:16px;overflow:hidden;box-shadow:0 4px 14px #54203310}.item img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;background:#fff}.details{padding:14px}.details h2{font-size:18px;margin:0 0 7px}.details p{color:#8b6875;margin:0 0 10px}.details strong{color:#9b3158;font-size:17px}@media print{body{background:#fff;padding:8px}.item{break-inside:avoid;box-shadow:none}}</style></head><body><header class="head"><h1>'+title+'</h1><p>'+items.length+' صنف محدد</p></header><main class="grid">'+cards+'</main></body></html>';
+ const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+ return {blob,fileName:'Bella-Roses-Selected-Menu.html',count:items.length};
+}
+function downloadSelectedMenuHtml(){
+ const result=buildSelectedMenuHtml();if(!result)return;
+ const url=URL.createObjectURL(result.blob),a=document.createElement('a');a.href=url;a.download=result.fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ toast('تم تجهيز ملف HTML بعدد '+result.count+' صنف');
+}
+async function shareSelectedMenuHtml(){
+ const result=buildSelectedMenuHtml();if(!result)return;
+ const file=new File([result.blob],result.fileName,{type:'text/html'});
+ try{
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({title:'أصناف منيو Bella Roses',text:'الأصناف المحددة من منيو Bella Roses',files:[file]});
+  }else{
+   downloadSelectedMenuHtml();
+   toast('المشاركة المباشرة غير مدعومة على هذا الجهاز؛ تم تنزيل ملف HTML لمشاركته');
+  }
+ }catch(error){if(error&&error.name==='AbortError')return;toast('تعذرت المشاركة؛ استخدم زر تنزيل HTML');}
+}
 function updateMenuSelectionCount(){const n=getSelectedMenuItemIds().length,el=document.getElementById('menuSelectedCount');if(el)el.textContent=n?'تم تحديد '+n+' صنف':'لم يتم تحديد أصناف';}
 function toggleAllMenuItems(checked){document.querySelectorAll('[data-menu-select-id]').forEach(x=>x.checked=checked);updateMenuSelectionCount();}
 function renderMenuManagement(){
