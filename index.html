@@ -2052,7 +2052,7 @@ async function submitAttendanceUpdates(date,updates){
  if(!updates.length)return false;
  setCloudStatus('جارٍ حفظ تعديلات الحضور...');
  try{
-  const response=await cloudFetch('/api/attendance',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({date,updates})},12000);
+  const response=await cloudFetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({date,updates})},12000);
   const result=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(result.error||('HTTP '+response.status));
   data.attendance[date]=data.attendance[date]||{};
