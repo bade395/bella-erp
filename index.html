@@ -1323,7 +1323,7 @@ async function uploadMenuItemImage(event,id){
  const item=data.menuItems.find(x=>String(x.id)===String(id));if(!item){toast('تعذر العثور على الصنف');input.value='';return;}
  try{
   const image=await prepareMenuImage(file);
-  const response=await fetch('/api/menu-images',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({...image,itemId:String(id),oldFileId:item.imageFileId||''})});
+  const response=await fetch('/api/cashier-menu',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({...image,itemId:String(id),oldFileId:item.imageFileId||''})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'تعذر رفع الصورة.');
   item.imageUrl=result.imageUrl;item.image=result.imageUrl;item.imageFileId=result.fileId;save();renderMenuManagement();toast('تم رفع صورة '+item.name+' بنجاح');
  }catch(error){toast(error.message||'تعذر رفع الصورة');}finally{input.value='';}
@@ -1332,7 +1332,7 @@ async function removeMenuItemImage(id){
  const item=data.menuItems.find(x=>String(x.id)===String(id));if(!item||!item.imageFileId){toast('لا توجد صورة مرفوعة لهذا الصنف');return;}
  if(!confirm('حذف صورة «'+item.name+'» من المنيو؟'))return;
  try{
-  const response=await fetch('/api/menu-images',{method:'DELETE',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({fileId:item.imageFileId})});
+  const response=await fetch('/api/cashier-menu',{method:'DELETE',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({fileId:item.imageFileId})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'تعذر حذف الصورة.');
   delete item.imageFileId;delete item.imageUrl;delete item.image;save();renderMenuManagement();toast('تم حذف صورة الصنف');
  }catch(error){toast(error.message||'تعذر حذف الصورة');}
