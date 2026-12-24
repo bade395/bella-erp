@@ -15,7 +15,13 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({
       items: items
         .filter(item => item && item.id && item.name && Number.isFinite(Number(item.price)) && Number(item.price) >= 0)
-        .map(item => ({ id: String(item.id), name: String(item.name), category: String(item.category || ""), price: Number(item.price), menuSection: item.menuSection === "foods" ? "foods" : "bellaRose" }))
+        .map(item => ({
+          id: String(item.id), name: String(item.name), category: String(item.category || ""),
+          price: Number(item.price), menuSection: item.menuSection === "foods" ? "foods" : "bellaRose",
+          ...(typeof item.description === "string" ? { description: item.description } : {}),
+          ...(typeof item.imageUrl === "string" ? { imageUrl: item.imageUrl } : {}),
+          ...(typeof item.image === "string" ? { image: item.image } : {})
+        }))
     });
   } catch (error) {
     console.error("Bella cashier menu API error:", error);
