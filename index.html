@@ -1307,7 +1307,7 @@ function saveMenuPrices(){
 }
 let pendingHtmlMenuItems=[];
 async function prepareMenuImage(file){
- if(!file||!/^image\\/(jpeg|png|webp|avif)$/i.test(file.type))throw new Error('اختر صورة JPG أو PNG أو WEBP أو AVIF.');
+ if(!file||!['image/jpeg','image/png','image/webp','image/avif'].includes(String(file.type||'').toLowerCase()))throw new Error('اختر صورة JPG أو PNG أو WEBP أو AVIF.');
  if(file.size>12*1024*1024)throw new Error('حجم الصورة الأصلية أكبر من 12 ميجابايت.');
  const bitmap=await createImageBitmap(file),scale=Math.min(1,1400/bitmap.width,1200/bitmap.height);
  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
@@ -1360,7 +1360,7 @@ function previewMenuHtmlImport(event){
       const raw=cellText(pi).replace(/[٠-٩۰-۹]/g,ch=>String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)%10)).replace(/[^0-9.\\-]/g,''),price=Number(raw);
       if(!name||!category||!Number.isFinite(price)||price<0)continue;
       const rawSection=si>=0?cellText(si):'',menuSection=rawSection?(['الماكولات','المأكولات','foods','food'].includes(normalizeSalesSearch(rawSection))?'foods':'bellaRose'):activeMenuSection;
-      const img=tr.querySelector('img')?.getAttribute('src')||'',imageUrl=/^https:\\/\\//i.test(img)?img:'';
+      const img=tr.querySelector('img')?.getAttribute('src')||'',imageUrl=img.toLowerCase().startsWith('https://')?img:'';
       parsed.push({name,category,price,menuSection,...(imageUrl?{imageUrl,image:imageUrl}:{})});
      }
     }
