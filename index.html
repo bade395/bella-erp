@@ -1316,7 +1316,7 @@ async function prepareMenuImage(file){
  if(!blob)throw new Error('تعذر ضغط الصورة.');
  if(blob.size>4*1024*1024)throw new Error('الصورة ما زالت كبيرة بعد الضغط؛ اختر صورة أصغر.');
  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('تعذرت قراءة الصورة.'));reader.readAsDataURL(blob);});
- return {data,mimeType:'image/webp',fileName:(file.name||'menu-item').replace(/\\.[^.]+$/,'')+'.webp'};
+ return {data,mimeType:'image/webp',fileName:(file.name||'menu-item').replace(/\.[^.]+$/,'')+'.webp'};
 }
 async function uploadMenuItemImage(event,id){
  const input=event.currentTarget,file=input.files?.[0];if(!file)return;
