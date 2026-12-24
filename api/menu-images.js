@@ -51,12 +51,6 @@ module.exports = async function handler(req, res) {
       await appwriteRequest("/storage/buckets/" + BUCKET_ID + "/files", { method: "POST", body: form });
 
       const imageUrl = ENDPOINT + "/storage/buckets/" + BUCKET_ID + "/files/" + fileId + "/view?project=" + PROJECT_ID;
-      const oldFileId = String(body?.oldFileId || "").trim();
-      if (oldFileId && oldFileId !== fileId) {
-        try { await appwriteRequest("/storage/buckets/" + BUCKET_ID + "/files/" + encodeURIComponent(oldFileId), { method: "DELETE" }); } catch (error) {
-          console.error("Bella old menu image cleanup warning:", error.message);
-        }
-      }
       return res.status(201).json({ ok: true, fileId, imageUrl });
     }
 
