@@ -2104,10 +2104,13 @@ function attendanceEditAllowed(employeeId,date){
 }
 async function saveDailyAttendanceRow(id,date){
  if(!attendanceEditAllowed(id,date)){toast('لا يمكن تعديل هذا اليوم بسبب الإجازة أو تاريخ المباشرة أو لأنه تاريخ مستقبلي');return;}
- const status=document.getElementById('dailyStatus_'+CSS.escape(String(id)))?.value||'—';
- const checkIn=document.getElementById('dailyCheckIn_'+CSS.escape(String(id)))?.value||'';
- const checkOut=document.getElementById('dailyCheckOut_'+CSS.escape(String(id)))?.value||'';
- const ok=await submitAttendanceUpdates(date,[{employeeId:String(id),status,checkIn:checkIn||null,checkOut:checkOut||null}]);
+ // getElementById accepts the literal ID; CSS.escape here corrupts IDs that begin with digits.
+ const employeeId=String(id);
+ const status=document.getElementById('dailyStatus_'+employeeId)?.value||'—';
+ const checkIn=document.getElementById('dailyCheckIn_'+employeeId)?.value||'';
+ const checkOut=document.getElementById('dailyCheckOut_'+employeeId)?.value||'';
+ if(status==='—'){toast('اختر حالة الحضور قبل الحفظ');return;}
+ const ok=await submitAttendanceUpdates(date,[{employeeId,status,checkIn:checkIn||null,checkOut:checkOut||null}]);
  if(ok){render();toast('تم حفظ الحالة ووقت الحضور والانصراف معًا');}
 }
 function toggleDailyAttendanceSelection(checked){
