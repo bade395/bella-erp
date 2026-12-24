@@ -1373,7 +1373,7 @@ function previewMenuHtmlImport(event){
  if(!file)return;pendingHtmlMenuItems=[];
  const report=(message,ok=false)=>{status.textContent=message;status.className='text-sm '+(ok?'text-emerald-700':'text-rose-700');};
  try{
-  if(file.size>50*1024*1024)throw new Error('حجم ملف HTML أكبر من 50 ميجابايت.');
+  if(file.size>100*1024*1024)throw new Error('حجم ملف HTML أكبر من الحد المسموح (100 ميجابايت).');
   const reader=new FileReader();reader.onload=()=>{
    try{
     const doc=new DOMParser().parseFromString(String(reader.result||''),'text/html'),parsed=[];
