@@ -1345,44 +1345,88 @@ function previewMenuHtmlImport(event){
   if(file.size>50*1024*1024)throw new Error('حجم ملف HTML أكبر من 50 ميجابايت.');
   const reader=new FileReader();reader.onload=()=>{
    try{
-    const doc=new DOMParser().parseFromString(String(reader.result||''),'text/html'),tables=[...doc.querySelectorAll('table')];if(!tables.length)throw new Error('لم يتم العثور على جدول أصناف داخل صفحة HTML.');
-    const parsed=[];
-    for(const tableEl of tables){
-     const rows=[...tableEl.querySelectorAll('tr')];if(rows.length<2)continue;
-     const first=[...rows[0].querySelectorAll('th,td')].map(c=>normalizeSalesSearch(c.textContent));
-     const find=tests=>first.findIndex(h=>tests.some(t=>h===t||h.includes(t)));
-     const ni=find(['اسم المنتج','اسم الصنف','الصنف','المنتج','الاسم','item name','product name','product']);
-     const ci=find(['التصنيف','الفئة','القسم الفرعي','category']),pi=find(['السعر','price']),si=find(['القسم','قسم المنيو','menu section','section']);
-     if(ni<0||ci<0||pi<0)continue;
-     for(const tr of rows.slice(1)){
-      const cells=[...tr.querySelectorAll('td,th')];if(!cells.length)continue;
-      const cellText=i=>String(cells[i]?.textContent||'').trim(),name=cellText(ni),category=cellText(ci);
-      const raw=cellText(pi).replace(/[٠-٩۰-۹]/g,ch=>String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)%10)).replace(/[^0-9.\\-]/g,''),price=Number(raw);
-      if(!name||!category||!Number.isFinite(price)||price<0)continue;
-      const rawSection=si>=0?cellText(si):'',menuSection=rawSection?(['الماكولات','المأكولات','foods','food'].includes(normalizeSalesSearch(rawSection))?'foods':'bellaRose'):activeMenuSection;
-      const img=tr.querySelector('img')?.getAttribute('src')||'',imageUrl=img.toLowerCase().startsWith('https://')?img:'';
-      parsed.push({name,category,price,menuSection,...(imageUrl?{imageUrl,image:imageUrl}:{})});
+    const doc=new DOMParser().parseFromString(String(reader.result||''),'text/html'),parsed=[];
+    const foodCategories=new Set(['العروض','مشروبات غازية','كوكتيلات','عصائر طازجة','مشروبات ساخنة','قهوة مثلجة','ولائم داخلية (بالحجز المسبق)']);
+    const wrappers=[...doc.querySelectorAll('.jvr85G_wrapper')];
+    if(wrappers.length){
+     for(const wrapper of wrappers){
+      const category=String(wrapper.querySelector('.jvr85G_category')?.textContent||'').trim();
+      if(!category||foodCategories.has(category))continue;
+      for(const card of wrapper.querySelectorAll('.fDZMyq_cell')){
+       const name=String(card.querySelector('.fDZMyq_title')?.textContent||'').trim();
+       const rawPrice=String(card.querySelector('.fDZMyq_price')?.textContent||'').trim();
+       const raw=rawPrice.replace(/[٠-٩۰-۹]/g,ch=>String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)%10)).replace(/[^0-9.\\-]/g,'');
+       const price=Number(raw),src=card.querySelector('img')?.getAttribute('src')||'';
+       if(!name||!Number.isFinite(price)||price<0)continue;
+       parsed.push({name,category,price,menuSection:'foods',...(src.startsWith('data:image/')?{imageData:src}:{})});
+      }
+     }
+    }else{
+     const tables=[...doc.querySelectorAll('table')];
+     for(const tableEl of tables){
+      const rows=[...tableEl.querySelectorAll('tr')];if(rows.length<2)continue;
+      const first=[...rows[0].querySelectorAll('th,td')].map(c=>normalizeSalesSearch(c.textContent));
+      const find=tests=>first.findIndex(h=>tests.some(t=>h===t||h.includes(t)));
+      const ni=find(['اسم المنتج','اسم الصنف','الصنف','المنتج','الاسم','item name','product name','product']);
+      const ci=find(['التصنيف','الفئة','القسم الفرعي','category']),pi=find(['السعر','price']),si=find(['القسم','قسم المنيو','menu section','section']);
+      if(ni<0||ci<0||pi<0)continue;
+      for(const tr of rows.slice(1)){
+       const cells=[...tr.querySelectorAll('td,th')];if(!cells.length)continue;
+       const cellText=i=>String(cells[i]?.textContent||'').trim(),name=cellText(ni),category=cellText(ci);
+       const raw=cellText(pi).replace(/[٠-٩۰-۹]/g,ch=>String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)%10)).replace(/[^0-9.\\-]/g,''),price=Number(raw);
+       if(!name||!category||!Number.isFinite(price)||price<0)continue;
+       const rawSection=si>=0?cellText(si):'',menuSection=rawSection?(['الماكولات','المأكولات','foods','food'].includes(normalizeSalesSearch(rawSection))?'foods':'bellaRose'):activeMenuSection;
+       const img=tr.querySelector('img')?.getAttribute('src')||'',imageUrl=img.toLowerCase().startsWith('https://')?img:'';
+       parsed.push({name,category,price,menuSection,...(imageUrl?{imageUrl,image:imageUrl}:{})});
+      }
      }
     }
-    if(!parsed.length)throw new Error('لم نعثر على جدول بعناوين واضحة: اسم المنتج، التصنيف، السعر.');
+    if(!parsed.length)throw new Error('لم نعثر على أصناف قابلة للاستيراد داخل الملف.');
     pendingHtmlMenuItems=parsed;host.classList.remove('hidden');
-    host.innerHTML='<div class="flex flex-wrap items-center justify-between gap-2"><strong>معاينة الأصناف المكتشفة: '+parsed.length+'</strong><button type="button" class="btn primary" onclick="confirmHtmlMenuImport()">＋ إضافة المحدد للمنيو</button></div><div class="tablewrap"><table><thead><tr><th>اختيار</th><th>اسم المنتج</th><th>التصنيف</th><th>القسم</th><th>السعر</th><th>صورة</th></tr></thead><tbody>'+parsed.map((x,i)=>'<tr><td><input type="checkbox" data-html-menu-index="'+i+'" checked></td><td>'+esc(x.name)+'</td><td>'+esc(x.category)+'</td><td>'+(x.menuSection==='foods'?'المأكولات':'بيلا روز')+'</td><td>'+money(x.price)+'</td><td>'+(x.imageUrl?'رابط صورة':'—')+'</td></tr>').join('')+'</tbody></table></div><p class="text-xs muted">الأصناف الموجودة بالفعل لن يتم استبدالها تلقائيًا.</p>';
-    report('تمت قراءة '+parsed.length+' صف. راجع المعاينة وحدد الأصناف قبل الإضافة.',true);
+    host.innerHTML='<div class="flex flex-wrap items-center justify-between gap-2"><strong>معاينة الأصناف المكتشفة: '+parsed.length+'</strong><button type="button" class="btn primary" onclick="confirmHtmlMenuImport()">＋ إضافة المحدد للمنيو مع الصور</button></div><div class="tablewrap"><table><thead><tr><th>اختيار</th><th>اسم المنتج</th><th>التصنيف</th><th>القسم</th><th>السعر</th><th>الصورة</th></tr></thead><tbody>'+parsed.map((x,i)=>'<tr><td><input type="checkbox" data-html-menu-index="'+i+'" checked></td><td>'+esc(x.name)+'</td><td>'+esc(x.category)+'</td><td>'+(x.menuSection==='foods'?'المأكولات':'بيلا روز')+'</td><td>'+money(x.price)+'</td><td>'+(x.imageData||x.imageUrl?'صورة مرفقة':'بدون صورة')+'</td></tr>').join('')+'</tbody></table></div><p class="text-xs muted">سيتم استيراد المأكولات فقط، ورفع الصور إلى مخزن الصور. الأصناف الموجودة لن تُستبدل.</p>';
+    report('تم العثور على '+parsed.length+' صنف. راجع المعاينة ثم اضغط إضافة المحدد مع الصور.',true);
    }catch(error){host.classList.add('hidden');report(error.message||'تعذر قراءة ملف HTML.');}
   };reader.onerror=()=>report('تعذرت قراءة ملف HTML.');reader.readAsText(file);
  }catch(error){host.classList.add('hidden');report(error.message||'تعذر قراءة ملف HTML.');}
 }
-function confirmHtmlMenuImport(){
+async function confirmHtmlMenuImport(){
  const chosen=[...document.querySelectorAll('[data-html-menu-index]:checked')].map(el=>pendingHtmlMenuItems[Number(el.dataset.htmlMenuIndex)]).filter(Boolean);
  if(!chosen.length){toast('حدد صنفًا واحدًا على الأقل للاستيراد');return;}
  if(!Array.isArray(data.menuItems))data.menuItems=[];
  const seen=new Set(data.menuItems.map(x=>getMenuSection(x)+'|'+normalizeSalesSearch(x.name)+'|'+normalizeSalesSearch(x.category)));
- const additions=[];let skipped=0;
- for(const item of chosen){const key=item.menuSection+'|'+normalizeSalesSearch(item.name)+'|'+normalizeSalesSearch(item.category);if(seen.has(key)){skipped++;continue;}seen.add(key);additions.push({id:crypto.randomUUID(),...item});}
- if(!additions.length){toast('لم تتم إضافة أصناف جديدة؛ كلها مكررة');return;}
- data.menuItems.push(...additions);save();renderMenuManagement();renderSalesMenuOptions();
- document.getElementById('menuHtmlPreview')?.classList.add('hidden');document.getElementById('menuHtmlFile').value='';
- document.getElementById('menuHtmlStatus').textContent='تم استيراد '+additions.length+' صنف. تم تخطي '+skipped+' صنف مكرر.';toast('تم استيراد '+additions.length+' صنف من HTML');
+ const additions=[];let skipped=0,failed='';
+ const status=document.getElementById('menuHtmlStatus'),button=document.querySelector('#menuHtmlPreview button');
+ if(button){button.disabled=true;button.textContent='جارٍ استيراد الأصناف ورفع الصور…';}
+ try{
+  for(let i=0;i<chosen.length;i++){
+   const source=chosen[i],key=source.menuSection+'|'+normalizeSalesSearch(source.name)+'|'+normalizeSalesSearch(source.category);
+   if(seen.has(key)){skipped++;continue;}
+   const item={id:crypto.randomUUID(),name:source.name,category:source.category,price:source.price,menuSection:source.menuSection};
+   if(source.imageUrl){item.imageUrl=source.imageUrl;item.image=source.imageUrl;}
+   if(source.imageData){
+    const blob=await (await fetch(source.imageData)).blob();
+    const file=new File([blob],source.name+'.'+(blob.type.split('/')[1]||'avif'),{type:blob.type});
+    const image=await prepareMenuImage(file);
+    const response=await fetch('/api/cashier-menu',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({...image,itemId:String(item.id)})});
+    const result=await response.json();if(!response.ok)throw new Error(result.error||('تعذر رفع صورة '+source.name));
+    item.imageUrl=result.imageUrl;item.image=result.imageUrl;item.imageFileId=result.fileId;
+   }
+   additions.push(item);seen.add(key);
+   if(status)status.textContent='جارٍ استيراد الصور والأصناف: '+(i+1)+' من '+chosen.length;
+  }
+ }catch(error){failed=error.message||'تعذر استيراد بعض الأصناف.';}
+ if(additions.length){
+  data.menuItems.push(...additions);save();renderMenuManagement();renderSalesMenuOptions();
+ }
+ if(button){button.disabled=false;button.textContent='＋ إعادة محاولة استيراد الباقي';}
+ if(!failed){
+  document.getElementById('menuHtmlPreview')?.classList.add('hidden');document.getElementById('menuHtmlFile').value='';
+  if(status)status.textContent='تم استيراد '+additions.length+' صنف بصوره. تم تخطي '+skipped+' صنف مكرر.';
+  toast('تم استيراد '+additions.length+' صنف للمأكولات بصورها');
+ }else{
+  if(status)status.textContent='تم استيراد '+additions.length+' صنف بنجاح. '+failed+' يمكنك إعادة المحاولة لاستكمال الباقي.';
+  toast('تم استيراد '+additions.length+' صنف؛ توقف الاستيراد عند تعذر رفع صورة.');
+ }
 }
 function normalizeSalesSearch(value){
  return String(value||'').normalize('NFKD').replace(/[\\u064B-\\u065F\\u0670]/g,'').replace(/[أإآٱ]/g,'ا').toLocaleLowerCase('ar').trim();
