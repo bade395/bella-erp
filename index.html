@@ -1342,7 +1342,7 @@ function previewMenuHtmlImport(event){
  if(!file)return;pendingHtmlMenuItems=[];
  const report=(message,ok=false)=>{status.textContent=message;status.className='text-sm '+(ok?'text-emerald-700':'text-rose-700');};
  try{
-  if(file.size>5*1024*1024)throw new Error('حجم ملف HTML أكبر من 5 ميجابايت.');
+  if(file.size>50*1024*1024)throw new Error('حجم ملف HTML أكبر من 50 ميجابايت.');
   const reader=new FileReader();reader.onload=()=>{
    try{
     const doc=new DOMParser().parseFromString(String(reader.result||''),'text/html'),tables=[...doc.querySelectorAll('table')];if(!tables.length)throw new Error('لم يتم العثور على جدول أصناف داخل صفحة HTML.');
