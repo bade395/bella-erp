@@ -169,6 +169,17 @@
 }
 
 
+/* Clickable attendance KPI details */
+#attendance .attendance-kpi{appearance:none;text-align:right;font:inherit}
+#attendance .attendance-kpi:focus-visible{outline:3px solid #c7a653;outline-offset:3px}
+#attendance .attendance-kpi-modal{position:fixed;inset:0;z-index:120;align-items:center;justify-content:center;padding:20px}
+#attendance .attendance-kpi-backdrop{position:absolute;inset:0;background:#1c0d14b8;backdrop-filter:blur(4px)}
+#attendance .attendance-kpi-dialog{position:relative;width:min(100%,1050px);max-height:min(82vh,850px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #e8d8de;box-shadow:0 24px 90px #16071055}
+#attendance .attendance-kpi-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 20px;border-bottom:1px solid #eee2e6;background:#fdf8fa}
+#attendance .attendance-kpi-dialog-body{padding:16px 20px;overflow:auto}
+#attendance .attendance-kpi-dialog-body table{min-width:620px}
+.dark #attendance .attendance-kpi-dialog-head{background:#30232b;border-color:#49323c}
+@media(max-width:600px){#attendance .attendance-kpi-modal{padding:8px}#attendance .attendance-kpi-dialog{max-height:90vh}#attendance .attendance-kpi-dialog-head{padding:13px}#attendance .attendance-kpi-dialog-body{padding:10px}}
 /* Premium attendance register */
 #attendance .attendance-kpi{border:1px solid #eee2e6;border-radius:17px;background:linear-gradient(140deg,#fff,#fdf8fa);box-shadow:0 5px 18px #42142608}
 #attendance .attendance-kpi-icon{width:34px;height:34px;border-radius:12px;background:#f8edf1;color:#792d49;display:grid;place-items:center;font-weight:900}
@@ -2019,7 +2030,32 @@ const cards=activeRows.map(row=>{
  const x=row.employee;
  return '<details data-attendance-employee="'+esc(x.id)+'" class="panel attendance-employee-card" '+(openAttendanceIds.has(String(x.id))?'open':'')+'><summary class="attendance-employee-summary"><div class="attendance-avatar">'+esc((x.name||'?').trim().charAt(0))+'</div><div class="attendance-employee-name"><b>'+esc(x.name)+'</b><span>'+esc(x.job||'موظف')+' · '+esc(x.department||'بدون قسم')+'</span></div><div class="attendance-mini-stats"><span class="good"><b>'+row.present+'</b><small>حضور</small></span><span class="warn"><b>'+row.late+'</b><small>تأخير</small></span><span class="bad"><b>'+row.absent+'</b><small>غياب</small></span><span><b>'+row.leave+'</b><small>إجازة</small></span></div><span class="attendance-open-label">تفاصيل الشهر <span>⌄</span></span></summary><div class="attendance-detail-head"><div><b>السجل اليومي</b><p class="muted text-xs mt-1">تعديل الحالة ووقت الحضور والانصراف لكل يوم — يتم الحفظ تلقائياً</p></div><span class="text-xs muted">'+monthInfo.days+' يوم في الشهر</span></div><div class="attendance-days-list">'+detailRows(row)+'</div></details>';
 }).join('');
-attendanceHost.innerHTML=kpiHtml+'<div class="panel attendance-register"><div class="attendance-register-head"><div><b>سجل الموظفين</b><p class="muted text-xs mt-1">اضغط على الموظف لعرض وتعديل تفاصيل كل يوم</p></div><span class="attendance-result-count">'+activeRows.length+' من '+data.staff.length+' موظف</span></div>'+(cards||'<div class="p-8 text-center muted">لا توجد نتائج مطابقة للفلاتر المحددة</div>')+'</div>';
+attendanceHost.innerHTML=kpiHtml+'<div class="panel attendance-register"><div class="attendance-register-head"><div><b>سجل الموظفين</b><p class="muted text-xs mt-1">اضغط على الموظف لعرض وتعديل تفاصيل كل يوم</p></div><span class="attendance-result-count">'+activeRows.length+' من '+data.staff.length+' موظف</span></div>'+(cards||'<div class="p-8 text-center muted">لا توجد نتائج مطابقة للفلاتر المحددة</div>')+'</div>'+attendanceKpiModal;
+const kpiModal=document.getElementById('attendanceKpiModal');
+const kpiCards=document.getElementById('attendanceKpiCards');
+if(kpiCards&&kpiModal){
+ const closeKpiModal=()=>{kpiModal.style.display='none';document.body.style.overflow='';};
+ kpiModal.querySelectorAll('[data-close-attendance-kpi]').forEach(el=>el.addEventListener('click',closeKpiModal));
+ kpiCards.addEventListener('click',event=>{
+  const card=event.target.closest('[data-attendance-kpi]');if(!card)return;
+  const type=card.dataset.attendanceKpi,body=document.getElementById('attendanceKpiModalBody'),title=document.getElementById('attendanceKpiModalTitle'),subtitle=document.getElementById('attendanceKpiModalSubtitle');
+  const monthLabel=new Date(monthInfo.year,monthInfo.month,1).toLocaleDateString('ar-SA-u-nu-latn',{month:'long',year:'numeric'});
+  let rows='';
+  if(type==='employees'){
+   title.textContent='إجمالي الموظفين';subtitle.textContent=attendanceEligibleStaff.length+' موظف — '+monthLabel;
+   rows=attendanceEligibleStaff.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')).map(x=>'<tr><td><b>'+esc(x.name||'—')+'</b></td><td>'+esc(x.department||'—')+'</td><td>'+esc(x.job||'—')+'</td><td>'+esc(x.status||'على رأس العمل')+'</td></tr>').join('');
+   body.innerHTML='<div class="tablewrap"><table><thead><tr><th>الموظف</th><th>القسم</th><th>الوظيفة</th><th>الحالة الوظيفية</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">لا توجد بيانات</td></tr>')+'</tbody></table></div>';
+  }else{
+   const status=type==='present'?'حاضر':type==='late'?'متأخر':'غائب';
+   title.textContent=type==='present'?'سجلات الحضور في الموعد':type==='late'?'سجلات التأخير':'سجلات الغياب';
+   const records=allAttendance.flatMap(row=>row.days.filter(day=>day.status===status).map(day=>({employee:row.employee,...day}))).sort((a,b)=>a.date.localeCompare(b.date)||String(a.employee.name||'').localeCompare(String(b.employee.name||''),'ar'));
+   subtitle.textContent=records.length+' سجل — '+monthLabel;
+   rows=records.map(v=>'<tr><td>'+v.date+'</td><td><b>'+esc(v.employee.name||'—')+'</b></td><td>'+esc(v.employee.department||'—')+'</td><td><span class="attendance-status '+(statusStyle[status]||'att-empty')+'">'+status+'</span></td><td>'+esc(v.rec.checkIn||'—')+'</td><td>'+esc(v.rec.checkOut||'—')+'</td></tr>').join('');
+   body.innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الموظف</th><th>القسم</th><th>الحالة</th><th>وقت الحضور</th><th>وقت الانصراف</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="text-center muted">لا توجد سجلات في هذه الفترة</td></tr>')+'</tbody></table></div>';
+  }
+  kpiModal.style.display='flex';document.body.style.overflow='hidden';
+ });
+}
 const dailyDateInput=document.getElementById('attendanceDailyDate');
 const todayRiyadhKey=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 if(dailyDateInput&&(!dailyDateInput.value||dailyDateInput.dataset.followToday!=='false')){dailyDateInput.value=todayRiyadhKey;dailyDateInput.dataset.followToday='true';}
