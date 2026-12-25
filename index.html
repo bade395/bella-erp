@@ -1175,6 +1175,7 @@ function nav(page,updateHistory=true){
   if(page==='suppliers')renderSuppliers();
   if(page==='purchases')renderPurchases();
   if(page==='finance')renderFinance();
+  if(page==='attendance')loadAttendanceEvents(true);
   if(page==='cashierAudit')renderCashierAudit();
  }catch(error){
   console.error('Bella section render failed:',page,error);
