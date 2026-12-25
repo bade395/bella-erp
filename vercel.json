@@ -6,5 +6,12 @@
     }
   ],
   "buildCommand": "npm run build",
-  "outputDirectory": "."
+  "outputDirectory": ".",
+  "redirects": [
+    {
+      "source": "/attendance-admin.html",
+      "destination": "/#employeePortals",
+      "permanent": true
+    }
+  ]
 }
