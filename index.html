@@ -1609,7 +1609,7 @@ function addSalesLine(){
 function updateSalesInvoiceTotal(){
  let total=0;
  document.querySelectorAll('.sales-line').forEach(row=>{const qty=Number(row.querySelector('.sales-line-qty').value)||0,price=Number(row.querySelector('.sales-line-price').value)||0,line=qty*price;total+=line;row.querySelector('.sales-line-total').textContent=money(line);});
- const form=document.getElementById('salesForm'),discount=Math.max(0,Number(form?.elements.discountAmount?.value)||0),net=Math.max(0,total-discount),subtotalOut=document.getElementById('salesInvoiceSubtotal'),out=document.getElementById('salesInvoiceTotal');if(subtotalOut)subtotalOut.textContent=money(total);if(out)out.textContent=money(net);if(form?.elements.paymentMode?.value!=='تقسيم')applySalesPaymentMode(true);else updateSalesPaymentTotal();
+ const form=document.getElementById('salesForm'),discount=Math.max(0,Number(form?.elements.discountAmount?.value)||0),net=Math.max(0,total-discount),subtotalOut=document.getElementById('salesInvoiceSubtotal'),out=document.getElementById('salesInvoiceTotal');if(subtotalOut)subtotalOut.textContent=money(total);if(out)out.textContent=money(net);if(form?.elements.paymentMode?.value!=='تقسيم')applySalesPaymentMode(true);else{const cash=form.elements.cashAmount,mada=form.elements.madaAmount;if(cash&&mada){const cashValue=Math.min(net,Math.max(0,Number(cash.value)||0));cash.value=cashValue.toFixed(2);mada.value=Math.max(0,net-cashValue).toFixed(2);}updateSalesPaymentTotal();}
 }
 function applySalesPaymentMode(preserveSplit=false){
  const form=document.getElementById('salesForm');if(!form)return;
