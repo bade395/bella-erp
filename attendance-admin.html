@@ -3,7 +3,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 async function api(m,b){const r=await fetch("/api/attendance-admin",{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}),j=await r.json();if(!r.ok)throw Error(j.error||"خطأ");return j}
 let currentEvents=[];
 function dayKey(v){return new Date(v).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"});}
-function dateLabel(v){if(!v)return "—";return new Date(v).toLocaleDateString("ar-SA",{timeZone:"Asia/Riyadh",year:"numeric",month:"long",day:"numeric"});}
+function dateLabel(v){if(!v)return "—";return new Date(new Date(v).getTime()-86400000).toLocaleDateString("ar-SA",{timeZone:"Asia/Riyadh",year:"numeric",month:"long",day:"numeric"});}
 function selectedIds(){return [...document.querySelectorAll(".event-check:checked")].map(x=>x.value);}
 function updateCount(){const n=selectedIds().length;document.getElementById("selectedCount").textContent=n?("تم تحديد "+n+" صورة"):"لم يتم تحديد صور";const checks=[...document.querySelectorAll(".event-check")];document.getElementById("selectAll").checked=checks.length>0&&checks.every(x=>x.checked);}
 function setDay(day,checked){document.querySelectorAll(".event-check").forEach(x=>{if(x.dataset.day===day)x.checked=checked;});const d=document.querySelector('[data-day-select="'+day+'"]');if(d)d.checked=checked;updateCount();}
