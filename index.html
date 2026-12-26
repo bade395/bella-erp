@@ -3052,6 +3052,8 @@ function printOperationsReport(period='monthly'){
     const cash=Number(x.paymentBreakdown.cash||0),mada=Number(x.paymentBreakdown.mada||0);
     if(cash>0)rows.push({...x,amount:cash,paymentMethod:'نقدي',fundingSource:'إيراد المبيعات',_financeType:'income'});
     if(mada>0)rows.push({...x,amount:mada,paymentMethod:'مدى',fundingSource:'إيراد المبيعات',_financeType:'income'});
+    // Keep fully discounted invoices visible even when both payment channels are zero.
+    if(cash===0&&mada===0)rows.push({...x,amount:0,paymentMethod:x.paymentMethod||'غير محدد',fundingSource:'إيراد المبيعات',_financeType:'income',_financeMethod:x.paymentMethod||'غير محدد'});
    }else rows.push({...x,fundingSource:'إيراد المبيعات',_financeType:'income',_financeMethod:financeMethod({...x,fundingSource:'إيراد المبيعات'})});
   });
   expenses.forEach(x=>rows.push({...x,_financeType:'expense',fundingSource:x.fundingSource||'غير محدد'}));
