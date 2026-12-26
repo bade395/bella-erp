@@ -1826,7 +1826,7 @@ function setRecipeMenuSection(section){
  renderRecipes();
 }
 function renderRecipes(){
- ensureRecipeData();const foodDefaults=applyFoodMenuWeshnaDefaults();const seeded=seedBellaStandardRecipes();if(seeded||foodDefaults)save();refreshRecipeSelects();
+ ensureRecipeData();const foodDefaults=applyFoodMenuWeshnaDefaults();const seeded=seedBellaStandardRecipes();const discountedSettlements=syncWeshnaReadySettlementExpenses();if(seeded||foodDefaults||discountedSettlements)save();refreshRecipeSelects();
  const query=(document.getElementById('recipeSearch')?.value||'').trim().toLocaleLowerCase('ar');
  const allIds=new Set([...Object.keys(data.menuRecipes||{}),...Object.keys(data.menuRecipeMeta||{})]);
  const recipes=[...allIds].filter(id=>{const menu=(data.menuItems||[]).find(x=>String(x.id)===String(id)),meta=data.menuRecipeMeta?.[id]||{},parts=data.menuRecipes?.[id]||[];if(!menu||(activeRecipeMenuSection==='foods'?getMenuSection(menu)!=='foods':getMenuSection(menu)==='foods'))return false;return !query||(menu.name||'').toLocaleLowerCase('ar').includes(query)||(menu.category||'').toLocaleLowerCase('ar').includes(query)||(meta.readyItemName||'').toLocaleLowerCase('ar').includes(query)||parts.some(p=>(opsItem(p.inventoryItemId)?.name||'').toLocaleLowerCase('ar').includes(query));});
@@ -1836,7 +1836,7 @@ function renderRecipes(){
  const tableEl=document.getElementById('recipeTable');if(!tableEl)return;const rows=[];
  recipes.forEach(menuId=>{
   const menu=(data.menuItems||[]).find(x=>String(x.id)===String(menuId)),meta=data.menuRecipeMeta?.[menuId]||{},parts=data.menuRecipes?.[menuId]||[],ready=meta.productType==='ready',draft=data.menuRecipeStatus?.[menuId]==='draft';
-  if(ready){const source=meta.readySource==='manual'?'مصدر يدوي':meta.readySource||'—';rows.push('<tr><td class="font-bold">'+esc(menu?.name||'صنف محذوف')+'</td><td>'+esc(source)+' — '+esc(meta.readyItemName||'')+'</td><td>صنف جاهز</td><td>'+money(meta.readyUnitPrice)+'</td><td>مصروف تشغيلي</td><td><span class="text-xs text-emerald-700">جاهز — لا يخصم من المخزون</span><div class="flex gap-1 mt-1"><button class="btn soft text-xs" onclick="editRecipePart(\''+esc(menuId)+'\',0)">تعديل</button><button class="btn soft text-xs" onclick="removeRecipePart(\''+esc(menuId)+'\',0)">حذف</button></div></td></tr>');return;}
+  if(ready){const source=meta.readySource==='manual'?'مصدر يدوي':meta.readySource||'—',expensePrice=readyExpenseUnitPrice(meta),priceLabel=meta.readySource==='مطعم وشنه'?money(expensePrice)+' <small class="muted line-through">'+money(meta.readyUnitPrice)+'</small> (بعد خصم 20%)':money(meta.readyUnitPrice);rows.push('<tr><td class="font-bold">'+esc(menu?.name||'صنف محذوف')+'</td><td>'+esc(source)+' — '+esc(meta.readyItemName||'')+'</td><td>صنف جاهز</td><td>'+priceLabel+'</td><td>مصروف تشغيلي</td><td><span class="text-xs text-emerald-700">جاهز — لا يخصم من المخزون</span><div class="flex gap-1 mt-1"><button class="btn soft text-xs" onclick="editRecipePart(\''+esc(menuId)+'\',0)">تعديل</button><button class="btn soft text-xs" onclick="removeRecipePart(\''+esc(menuId)+'\',0)">حذف</button></div></td></tr>');return;}
   parts.forEach((p,idx)=>{const item=opsItem(p.inventoryItemId),factor=item?recipeUnitFactor(p.unit,item.unit):null,perStock=factor===null?null:Number(p.quantity)*factor*Number(p.unitsPerPack||1),yieldCount=item&&perStock>0?Math.floor(Number(item.stock||0)/perStock):0,packInfo=Number(p.unitsPerPack||1)>1?' × '+Number(p.unitsPerPack).toLocaleString('en-US')+' حبة/عبوة':'';rows.push('<tr><td class="font-bold">'+esc(menu?.name||'صنف محذوف')+'</td><td>'+esc(item?.name||'مكوّن محذوف')+'</td><td>'+Number(p.quantity).toLocaleString('en-US')+' '+esc(p.unit)+packInfo+'</td><td>'+(perStock===null?'—':perStock.toFixed(4)+' '+esc(item.unit))+'</td><td>'+(item?yieldCount.toLocaleString('en-US')+' طلب':'—')+'</td><td><span class="text-xs '+(draft?'text-amber-700':'text-emerald-700')+'">'+(draft?'مبدئية — غير معتمدة':'معتمدة')+'</span><div class="flex gap-1 mt-1"><button class="btn soft text-xs" onclick="editRecipePart(\''+esc(menuId)+'\','+idx+')">تعديل</button><button class="btn soft text-xs" onclick="removeRecipePart(\''+esc(menuId)+'\','+idx+')">حذف</button><button class="btn primary text-xs" onclick="toggleRecipeApproval(\''+esc(menuId)+'\')">'+(draft?'اعتماد':'إلغاء الاعتماد')+'</button></div></td></tr>');});
  });
  tableEl.innerHTML=table(['صنف المنيو','المكوّن / المصدر','الاستهلاك أو النوع','الكمية / السعر','طريقة التسوية','الحالة والإجراء'],rows);renderPendingSettlements();
@@ -1861,16 +1861,42 @@ function settleOneSale(id){const tx=data.transactions.find(t=>t.id===id);if(!tx)
 function editRecipePart(menuId,index){openRecipeEditor(menuId);}
 function toggleRecipeApproval(menuId){ensureRecipeData();data.menuRecipeStatus[menuId]=data.menuRecipeStatus[menuId]==='draft'?'approved':'draft';save();renderInventory();toast(data.menuRecipeStatus[menuId]==='approved'?'تم اعتماد الوصفة':'تم إيقاف اعتماد الوصفة');}
 function removeRecipePart(menuId,index){ensureRecipeData();if(data.menuRecipeMeta?.[menuId]?.productType==='ready'){if(!confirm('سيتم إزالة إعداد الصنف الجاهز من دليل الوصفات فقط. هل تريد المتابعة؟'))return;delete data.menuRecipeMeta[menuId];delete data.menuRecipes[menuId];delete data.menuRecipeStatus[menuId];}else{data.menuRecipes[menuId]?.splice(index,1);if(!data.menuRecipes[menuId]?.length)delete data.menuRecipes[menuId];}save();renderInventory();}
+function readyExpenseUnitPrice(meta){
+ const sourcePrice=Number(meta?.readyUnitPrice||0);
+ return meta?.readySource==='مطعم وشنه'?Math.round(sourcePrice*.8*100)/100:sourcePrice;
+}
+function syncWeshnaReadySettlementExpenses(){
+ let changed=false;
+ (data.transactions||[]).filter(x=>x.type==='expense'&&x.readySettlement===true&&x.sourceSaleId&&x.sourceMenuItemId).forEach(expense=>{
+  const meta=data.menuRecipeMeta?.[String(expense.sourceMenuItemId)]||{};
+  if(meta.productType!=='ready'||meta.readySource!=='مطعم وشنه')return;
+  const sale=(data.transactions||[]).find(x=>x.type==='income'&&String(x.id)===String(expense.sourceSaleId));
+  if(!sale||!Array.isArray(sale.items))return;
+  const quantity=sale.items.filter(line=>String(line.menuItemId)===String(expense.sourceMenuItemId)).reduce((sum,line)=>sum+Number(line.quantity||0),0);
+  const sourceUnitPrice=Number(meta.readyUnitPrice||0),unitPrice=readyExpenseUnitPrice(meta),amount=Math.round(quantity*unitPrice*100)/100;
+  if(!(quantity>0&&sourceUnitPrice>0))return;
+  const description=meta.readyItemName||expense.items?.[0]?.description||'صنف جاهز';
+  const item={description,quantity,unitPrice,total:amount,menuItemId:meta.readyMenuItemId||'',sourceUnitPrice,supplierDiscountPercent:20};
+  if(Number(expense.amount)!==amount||Number(expense.subtotal)!==amount||Number(expense.items?.[0]?.unitPrice)!==unitPrice||Number(expense.items?.[0]?.quantity)!==quantity||Number(expense.supplierDiscountPercent)!==20){
+   expense.amount=amount;expense.subtotal=amount;expense.discountAmount=0;expense.items=[item];expense.supplierDiscountPercent=20;expense.sourceUnitPrice=sourceUnitPrice;
+   expense.restaurantName='مطعم وشنه';expense.desc='تسوية صنف جاهز — '+description+' — خصم مورد 20% — فاتورة '+(sale.invoiceNo||sale.id);
+   changed=true;
+  }
+ });
+ return changed;
+}
 function createReadyExpenseForSale(tx,menuId,line,meta){
  data.transactions=data.transactions||[];tx.readyExpenseSettlements=tx.readyExpenseSettlements||{};
  const settlementId=tx.readyExpenseSettlements[menuId];
- const quantity=Number(line.quantity||0),unitPrice=Number(meta.readyUnitPrice||0),amount=quantity*unitPrice;if(!(quantity>0&&unitPrice>0))return {created:false,error:true};
+ const quantity=Number(line.quantity||0),sourceUnitPrice=Number(meta.readyUnitPrice||0),unitPrice=readyExpenseUnitPrice(meta),amount=Math.round(quantity*unitPrice*100)/100;
+ if(!(quantity>0&&sourceUnitPrice>0&&unitPrice>0))return {created:false,error:true};
  const id=settlementId||'ready-settlement-'+String(tx.id)+'-'+String(menuId);
  const existing=data.transactions.find(x=>x.id===id);
- if(existing){existing.amount=amount;existing.subtotal=amount;existing.discountAmount=0;existing.items=[{description:meta.readyItemName||line.itemName||'صنف جاهز',quantity,unitPrice,total:amount,menuItemId:meta.readyMenuItemId||''}];existing.restaurantName=meta.readySource==='manual'?String(meta.readyVendorName||'مصدر آخر'):meta.readySource;existing.desc='تسوية صنف جاهز — '+(meta.readyItemName||line.itemName||'صنف جاهز')+' — فاتورة '+(tx.invoiceNo||tx.id);tx.readyExpenseSettlements[menuId]=id;return {created:false,exists:true};}
+ const description=meta.readyItemName||line.itemName||'صنف جاهز',item={description,quantity,unitPrice,total:amount,menuItemId:meta.readyMenuItemId||'',sourceUnitPrice,supplierDiscountPercent:meta.readySource==='مطعم وشنه'?20:0};
+ if(existing){existing.amount=amount;existing.subtotal=amount;existing.discountAmount=0;existing.items=[item];existing.supplierDiscountPercent=meta.readySource==='مطعم وشنه'?20:0;existing.sourceUnitPrice=sourceUnitPrice;existing.restaurantName=meta.readySource==='manual'?String(meta.readyVendorName||'مصدر آخر'):meta.readySource;existing.desc='تسوية صنف جاهز — '+description+(meta.readySource==='مطعم وشنه'?' — خصم مورد 20%':'')+' — فاتورة '+(tx.invoiceNo||tx.id);tx.readyExpenseSettlements[menuId]=id;return {created:false,exists:true};}
  if(settlementId)delete tx.readyExpenseSettlements[menuId];
- const source=meta.readySource||'مصدر يدوي',description=meta.readyItemName||line.itemName||'صنف جاهز';
- const expense={id,type:'expense',date:tx.date||settlementDay(tx)||opsToday(),createdAt:new Date().toISOString(),category:'مصروفات تشغيلية – مطاعم متعاونة',paymentMethod:'نقدي',fundingSource:'إيراد المبيعات',desc:'تسوية صنف جاهز — '+description+' — فاتورة '+(tx.invoiceNo||tx.id),restaurantName:source==='manual'?String(meta.readyVendorName||'مصدر آخر'):source,items:[{description,quantity,unitPrice,total:amount,menuItemId:meta.readyMenuItemId||''}],subtotal:amount,discountAmount:0,amount,readySettlement:true,sourceSaleId:tx.id,sourceMenuItemId:menuId};
+ const source=meta.readySource||'مصدر يدوي';
+ const expense={id,type:'expense',date:tx.date||settlementDay(tx)||opsToday(),createdAt:new Date().toISOString(),category:'مصروفات تشغيلية – مطاعم متعاونة',paymentMethod:'نقدي',fundingSource:'إيراد المبيعات',desc:'تسوية صنف جاهز — '+description+(source==='مطعم وشنه'?' — خصم مورد 20%':'')+' — فاتورة '+(tx.invoiceNo||tx.id),restaurantName:source==='manual'?String(meta.readyVendorName||'مصدر آخر'):source,items:[item],subtotal:amount,discountAmount:0,amount,readySettlement:true,sourceSaleId:tx.id,sourceMenuItemId:menuId,supplierDiscountPercent:source==='مطعم وشنه'?20:0,sourceUnitPrice};
  data.transactions.push(expense);tx.readyExpenseSettlements[menuId]=id;return {created:true,exists:false};
 }
 function applyTransactionRecipeConsumption(tx){
