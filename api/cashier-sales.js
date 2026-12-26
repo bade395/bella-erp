@@ -321,11 +321,12 @@ module.exports = async function handler(req, res) {
     for (const [menuId, quantity] of Object.entries(grouped)) {
       const meta = recipeMeta[menuId] || {};
       if (meta.productType !== "ready" || meta.readySource !== "مطعم وشنه" || !(quantity > 0)) continue;
-      const sourceUnitPrice = Number(meta.readyUnitPrice || 0);
+      const sourceLine = items.find(item => String(item.menuItemId || "") === String(menuId));
+      // The supplier's base price is taken from the actual sales invoice line.
+      const sourceUnitPrice = Number(sourceLine?.unitPrice ?? meta.readyUnitPrice ?? 0);
       if (!(sourceUnitPrice > 0)) continue;
       const unitPrice = Math.round(sourceUnitPrice * 0.8 * 100) / 100;
       const lineAmount = Math.round(quantity * unitPrice * 100) / 100;
-      const sourceLine = items.find(item => String(item.menuItemId || "") === String(menuId));
       weshnaLines.push({
         description: String(meta.readyItemName || sourceLine?.itemName || "صنف مأكولات"),
         quantity,
