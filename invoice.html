@@ -40,12 +40,12 @@ async function load(){
   const response=await fetch('/api/cashier-sales?verify='+encodeURIComponent(token),{cache:'no-store'});
   const data=await response.json();if(!response.ok||!data.invoice)throw new Error(data.error||'تعذر العثور على الفاتورة');
   const x=data.invoice,items=Array.isArray(x.items)?x.items:[];
-  const changed=Boolean(x.updatedAt),status=String(x.status||'مكتملة');
+  const changed=Boolean(x.updatedAt),status=String(x.status||'مكتملة');const subtotal=Number(x.subtotal??items.reduce((sum,item)=>sum+Number(item.total||Number(item.quantity||0)*Number(item.unitPrice||0)),0)),discount=Number(x.discountAmount||0),net=Math.max(0,Number(x.amount||0)),vat=Math.round(net*15/115*100)/100,beforeVat=Math.round((net-vat)*100)/100;
   root.className='content';
   root.innerHTML='<div class="status '+(changed?'changed':'')+'">'+(changed?'● تم تعديل الفاتورة':'✓ فاتورة مسجلة بالنظام')+'</div><h1>فاتورة مبيعات '+esc(x.invoiceNo)+'</h1>'+
    '<div class="meta"><div><small>تاريخ البيع</small><strong>'+esc(x.date||'—')+'</strong></div><div><small>وقت الإصدار</small><strong>'+esc(dateTime(x.createdAt))+'</strong></div><div><small>طريقة الدفع</small><strong>'+esc(x.paymentMethod||'—')+'</strong></div><div><small>رقم الطاولة</small><strong>'+esc(x.tableNumber||'—')+'</strong></div></div>'+
    '<table><thead><tr><th>الصنف</th><th class="num">الكمية</th><th class="num">السعر</th><th class="num">الإجمالي</th></tr></thead><tbody>'+items.map(i=>'<tr><td>'+esc(i.itemName)+'</td><td class="num">'+esc(i.quantity)+'</td><td class="num">'+money(i.unitPrice)+'</td><td class="num">'+money(i.total)+'</td></tr>').join('')+'</tbody></table>'+
-   '<div class="summary"><div class="sumrow"><span>إجمالي الأصناف</span><strong>'+money(x.subtotal)+'</strong></div>'+(x.discountAmount>0?'<div class="sumrow"><span>الخصم</span><strong>− '+money(x.discountAmount)+'</strong></div>':'')+'<div class="sumrow grand"><span>الصافي المستحق</span><span>'+money(x.amount)+'</span></div></div>'+
+   '<div class="summary"><div class="sumrow"><span>إجمالي الأصناف</span><strong>'+money(subtotal)+'</strong></div>'+(discount>0?'<div class="sumrow"><span>الخصم</span><strong>− '+money(discount)+'</strong></div>':'')+'<div class="sumrow"><span>المبلغ قبل الضريبة</span><strong>'+money(beforeVat)+'</strong></div><div class="sumrow"><span>ضريبة القيمة المضافة (15%)</span><strong>'+money(vat)+'</strong></div><div class="sumrow grand"><span>الإجمالي شامل الضريبة</span><span>'+money(net)+'</span></div></div>'+
    (x.desc?'<div class="notes"><strong>ملاحظات الفاتورة</strong><br>'+esc(x.desc)+'</div>':'')+
    '<div class="meta"><div><small>حالة الفاتورة</small><strong>'+esc(status)+'</strong></div><div><small>مصدر البيانات</small><strong>Bella Roses ERP</strong></div></div>';
  }catch(error){root.className='error';root.textContent=error.message||'تعذر تحميل الفاتورة.';}
