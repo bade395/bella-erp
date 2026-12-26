@@ -1651,6 +1651,19 @@ function importBellaMenu(){
 }
 
 function ensureRecipeData(){data.menuRecipes=data.menuRecipes&&typeof data.menuRecipes==='object'?data.menuRecipes:{};data.menuRecipeMeta=data.menuRecipeMeta&&typeof data.menuRecipeMeta==='object'?data.menuRecipeMeta:{};data.menuRecipeStatus=data.menuRecipeStatus&&typeof data.menuRecipeStatus==='object'?data.menuRecipeStatus:{ };}
+function applyFoodMenuWeshnaDefaults(){
+ ensureRecipeData();
+ if(data.foodMenuWeshnaDefaultsApplied)return false;
+ let changed=false;
+ (data.menuItems||[]).filter(item=>getMenuSection(item)==='foods').forEach(item=>{
+  const id=String(item.id),previous=data.menuRecipeMeta[id]||{};
+  data.menuRecipes[id]=[];
+  data.menuRecipeMeta[id]={...previous,productType:'ready',readySource:'مطعم وشنه',readyItemName:String(item.name||''),readyVendorName:'مطعم وشنه',readyUnitPrice:Number(item.price||0),readyMenuItemId:id,updatedAt:new Date().toISOString()};
+  data.menuRecipeStatus[id]='approved';changed=true;
+ });
+ data.foodMenuWeshnaDefaultsApplied=true;
+ return changed||true;
+}
 function seedBellaStandardRecipes(){
  ensureOpsData();ensureRecipeData();data.menuRecipeStatus=data.menuRecipeStatus||{};if(!Array.isArray(data.menuItems)||!data.menuItems.length)data.menuItems=BELLA_MENU_CATALOG.map((x,i)=>({id:'bella-menu-'+(i+1),category:x.category,name:x.name,price:x.price}));
  const defs={
@@ -1759,7 +1772,7 @@ function setRecipeMenuSection(section){
  renderRecipes();
 }
 function renderRecipes(){
- ensureRecipeData();const seeded=seedBellaStandardRecipes();if(seeded)save();refreshRecipeSelects();
+ ensureRecipeData();const foodDefaults=applyFoodMenuWeshnaDefaults();const seeded=seedBellaStandardRecipes();if(seeded||foodDefaults)save();refreshRecipeSelects();
  const query=(document.getElementById('recipeSearch')?.value||'').trim().toLocaleLowerCase('ar');
  const allIds=new Set([...Object.keys(data.menuRecipes||{}),...Object.keys(data.menuRecipeMeta||{})]);
  const recipes=[...allIds].filter(id=>{const menu=(data.menuItems||[]).find(x=>String(x.id)===String(id)),meta=data.menuRecipeMeta?.[id]||{},parts=data.menuRecipes?.[id]||[];if(!menu||getMenuSection(menu)!==activeRecipeMenuSection)return false;return !query||(menu.name||'').toLocaleLowerCase('ar').includes(query)||(menu.category||'').toLocaleLowerCase('ar').includes(query)||(meta.readyItemName||'').toLocaleLowerCase('ar').includes(query)||parts.some(p=>(opsItem(p.inventoryItemId)?.name||'').toLocaleLowerCase('ar').includes(query));});
