@@ -1556,7 +1556,7 @@ async function printSalesReceipt(transactionId,mode='print'){
  if(!sale){toast('تعذر العثور على الفاتورة');return;}
  const lines=Array.isArray(sale.items)&&sale.items.length?sale.items:[{itemName:sale.itemName||sale.category||'مبيعات',quantity:1,unitPrice:Number(sale.amount||0),total:Number(sale.amount||0)}];
  let invoiceToken='';
- try{const tokenResponse=await fetch('/api/invoice-verification',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({invoiceId:String(sale.id)})});const tokenData=await tokenResponse.json();if(!tokenResponse.ok||!tokenData.token)throw new Error(tokenData.error||'تعذر تجهيز رمز التحقق');invoiceToken=tokenData.token;}catch(error){toast(error.message||'تعذر إنشاء رمز QR للفاتورة');return;}
+ try{const tokenResponse=await fetch('/api/cashier-sales',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'createInvoiceToken',invoiceId:String(sale.id)})});const tokenData=await tokenResponse.json();if(!tokenResponse.ok||!tokenData.token)throw new Error(tokenData.error||'تعذر تجهيز رمز التحقق');invoiceToken=tokenData.token;}catch(error){toast(error.message||'تعذر إنشاء رمز QR للفاتورة');return;}
  const verifyUrl=location.origin+'/invoice.html?t='+encodeURIComponent(invoiceToken);
  const qrUrl='https://api.qrserver.com/v1/create-qr-code/?size=240x240&format=png&margin=2&data='+encodeURIComponent(verifyUrl);
  const logo=document.querySelector('.brandlogo')?.src||'';
