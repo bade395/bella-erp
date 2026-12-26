@@ -313,6 +313,61 @@ module.exports = async function handler(req, res) {
       }
       sale.stockConsumption[menuId] = true;
     }
+
+    // Automatically create exactly one Weshna expense for this completed cashier invoice.
+    // The expense is grouped by invoice, not by menu item, and is idempotent by sale ID.
+    const recipeMeta = payload.menuRecipeMeta && typeof payload.menuRecipeMeta === "object" ? payload.menuRecipeMeta : {};
+    const weshnaLines = [];
+    for (const [menuId, quantity] of Object.entries(grouped)) {
+      const meta = recipeMeta[menuId] || {};
+      if (meta.productType !== "ready" || meta.readySource !== "مطعم وشنه" || !(quantity > 0)) continue;
+      const sourceUnitPrice = Number(meta.readyUnitPrice || 0);
+      if (!(sourceUnitPrice > 0)) continue;
+      const unitPrice = Math.round(sourceUnitPrice * 0.8 * 100) / 100;
+      const lineAmount = Math.round(quantity * unitPrice * 100) / 100;
+      const sourceLine = items.find(item => String(item.menuItemId || "") === String(menuId));
+      weshnaLines.push({
+        description: String(meta.readyItemName || sourceLine?.itemName || "صنف مأكولات"),
+        quantity,
+        unitPrice,
+        total: lineAmount,
+        menuItemId: String(meta.readyMenuItemId || menuId),
+        sourceMenuItemId: String(menuId),
+        sourceUnitPrice,
+        supplierDiscountPercent: 20
+      });
+    }
+    let readyExpense = null;
+    if (weshnaLines.length) {
+      const expenseId = "ready-settlement-" + String(sale.id) + "-weshna";
+      const expenseAmount = Math.round(weshnaLines.reduce((sum, item) => sum + Number(item.total || 0), 0) * 100) / 100;
+      const priorExpense = (Array.isArray(payload.transactions) ? payload.transactions : []).find(item => String(item?.id || "") === expenseId);
+      readyExpense = {
+        ...(priorExpense || {}),
+        id: expenseId,
+        type: "expense",
+        date,
+        createdAt: priorExpense?.createdAt || new Date().toISOString(),
+        category: "مصروفات تشغيلية – مطاعم متعاونة",
+        paymentMethod: "نقدي",
+        fundingSource: "إيراد المبيعات",
+        restaurantName: "مطعم وشنه",
+        desc: "فاتورة " + invoiceNo + " — طاولة " + (sale.tableNumber || "غير محددة") + " — الطلب " + (sale.desc || invoiceNo) + " — تسوية مأكولات وشنه (خصم مورد 20%)",
+        items: weshnaLines,
+        subtotal: expenseAmount,
+        discountAmount: 0,
+        amount: expenseAmount,
+        readySettlement: true,
+        readySettlementMode: "invoice",
+        sourceSaleId: sale.id,
+        sourceMenuItemIds: weshnaLines.map(item => item.sourceMenuItemId),
+        supplierDiscountPercent: 20
+      };
+      sale.readyExpenseSettlementId = expenseId;
+      sale.readyExpenseSettlements = sale.readyExpenseSettlements || {};
+      weshnaLines.forEach(item => { sale.readyExpenseSettlements[item.sourceMenuItemId] = expenseId; });
+    }
+
     if (body.draftId) await client.query("DELETE FROM bella_cashier_open_invoices WHERE id = $1 AND owner_key = $2", [String(body.draftId), ownerKey]);
     if (body.draftId && linkedDraft) {
       const priorAuditState = await client.query("SELECT has_changes FROM bella_cashier_order_audit WHERE order_id = $1", [String(body.draftId)]);
@@ -320,7 +375,13 @@ module.exports = async function handler(req, res) {
         sale.updatedAt = new Date().toISOString();
       }
     }
-    const updatedPayload = { ...payload, transactions: [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale], inventoryItems, inventoryMovements };
+    const nextTransactions = [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale];
+    if (readyExpense) {
+      const existingExpenseIndex = nextTransactions.findIndex(item => String(item?.id || "") === String(readyExpense.id));
+      if (existingExpenseIndex >= 0) nextTransactions[existingExpenseIndex] = readyExpense;
+      else nextTransactions.push(readyExpense);
+    }
+    const updatedPayload = { ...payload, transactions: nextTransactions, inventoryItems, inventoryMovements };
     await client.query(
       "UPDATE bella_app_state SET payload = $1::jsonb, version = version + 1, updated_at = now() WHERE id = $2",
       [JSON.stringify(updatedPayload), "main"]
