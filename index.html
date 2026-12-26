@@ -2862,7 +2862,7 @@ function toggleExpenseRestaurant(){
  document.getElementById('expenseLines').parentElement.classList.toggle('hidden',tip);document.getElementById('expenseSubtotal').parentElement.parentElement.classList.toggle('hidden',tip);
 }
 function expenseLineMarkup(line={}){
- const row=document.createElement('div');row.className='expense-line grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_110px_140px_140px_42px] gap-2 items-end rounded-xl border border-stone-200 p-3';
+ const row=document.createElement('div');row.className='expense-line grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_90px_115px_115px_115px_115px_42px] gap-2 items-end rounded-xl border border-stone-200 p-3';
  const foods=(data.menuItems||[]).filter(x=>getMenuSection(x)==='foods');
  const match=line.menuItemId?foods.find(x=>String(x.id)===String(line.menuItemId)):foods.find(x=>normalizeSalesSearch(x.name)===normalizeSalesSearch(line.description||''));
  const menuMode=isWeshnaExpense();
