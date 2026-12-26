@@ -10,6 +10,46 @@ module.exports = async function handler(req, res) {
   try {
     const db = getPool();
     if (req.method === "DELETE") {
+      const invoiceId = String(req.query?.invoiceId || "").trim();
+      if (invoiceId) {
+        const client = await db.connect();
+        try {
+          await client.query("BEGIN");
+          const current = await client.query("SELECT payload FROM bella_app_state WHERE id = $1 FOR UPDATE", ["main"]);
+          if (!current.rowCount) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ error: "Invoice not found" });
+          }
+          const payload = current.rows[0].payload || {};
+          const transactions = Array.isArray(payload.transactions) ? payload.transactions : [];
+          const sale = transactions.find(item => String(item?.id || "") === invoiceId && item?.type === "income");
+          if (!sale) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ error: "Invoice not found" });
+          }
+          const linkedExpenseIds = new Set([
+            String(sale.readyExpenseSettlementId || ""),
+            ...transactions.filter(item => item?.readySettlement === true && String(item?.sourceSaleId || "") === invoiceId).map(item => String(item.id || ""))
+          ].filter(Boolean));
+          payload.transactions = transactions.filter(item =>
+            String(item?.id || "") !== invoiceId && !linkedExpenseIds.has(String(item?.id || ""))
+          );
+          const deletedSalesIds = new Set((Array.isArray(payload.deletedSalesIds) ? payload.deletedSalesIds : []).map(String));
+          deletedSalesIds.add(invoiceId);
+          payload.deletedSalesIds = [...deletedSalesIds];
+          const updated = await client.query(
+            "UPDATE bella_app_state SET payload = $1::jsonb, version = version + 1, updated_at = now() WHERE id = $2 RETURNING version",
+            [JSON.stringify(payload), "main"]
+          );
+          await client.query("COMMIT");
+          return res.status(200).json({ ok: true, deletedId: invoiceId, deletedExpenseIds: [...linkedExpenseIds], version: Number(updated.rows[0].version) });
+        } catch (error) {
+          await client.query("ROLLBACK");
+          throw error;
+        } finally {
+          client.release();
+        }
+      }
       const depositId = String(req.query?.depositId || "").trim();
       if (!depositId) return res.status(400).json({ error: "Missing depositId" });
       // Lock the single application-state row, filter deposits in JavaScript, then commit atomically.
@@ -137,7 +177,10 @@ module.exports = async function handler(req, res) {
       // browser save, including snapshots with a missing, equal, or apparently current version.
       // The Sales UI has no direct-delete action for cashier invoices; the audit ledger remains
       // the source of truth if an invoice ever needs an explicit correction.
-      const incomingTransactions = Array.isArray(payload.transactions) ? payload.transactions : [];
+      const incomingTransactionsRaw = Array.isArray(payload.transactions) ? payload.transactions : [];
+      const deletedSalesIds = new Set((Array.isArray(existing.deletedSalesIds) ? existing.deletedSalesIds : []).map(String));
+      payload.deletedSalesIds = [...deletedSalesIds];
+      const incomingTransactions = incomingTransactionsRaw.filter(item => !deletedSalesIds.has(String(item?.id || "")));
       const incomingIds = new Set(incomingTransactions.map(item => String(item?.id || "")).filter(Boolean));
       const incomingInvoiceNos = new Set(incomingTransactions.map(item => String(item?.invoiceNo || "").toUpperCase()).filter(Boolean));
       const existingTransactions = Array.isArray(existing.transactions) ? existing.transactions : [];
