@@ -1715,10 +1715,23 @@ function toggleRecipeReadySource(){
  let old=document.getElementById('recipeWeshnaPick');if(old)old.remove();
  const name=f.elements.readyItemName,price=f.elements.readyUnitPrice,vendor=f.elements.readyVendorName;
  if(weshna){
-  const wrap=document.createElement('label');wrap.id='recipeWeshnaPick';wrap.className='text-sm font-bold';wrap.innerHTML='صنف من منيو المأكولات<select class="field mt-1" name="readyMenuItemId" id="recipeReadyMenuItem" required>'+recipeFoodsOptions()+'</select>';
+  const wrap=document.createElement('div');wrap.id='recipeWeshnaPick';wrap.className='md:col-span-3 space-y-2';
+  wrap.innerHTML='<label class="block text-sm font-bold">بحث عن الصنف في منيو المأكولات<input class="field mt-1" id="recipeReadyMenuSearch" type="search" placeholder="اكتب اسم الصنف للوصول إليه بسرعة..." autocomplete="off"></label><label class="block text-sm font-bold">نتائج الأصناف المطابقة<select class="field mt-1" name="readyMenuItemId" id="recipeReadyMenuItem" required>'+recipeFoodsOptions()+'</select></label>';
   document.getElementById('recipeReadyFields').insertBefore(wrap,document.getElementById('recipeReadyHint'));
-  wrap.querySelector('select').addEventListener('change',()=>{const x=(data.menuItems||[]).find(v=>String(v.id)===wrap.querySelector('select').value);if(x){name.value=x.name;price.value=Number(x.price||0).toFixed(2);}});
-  name.readOnly=true;price.readOnly=true;vendor.required=false;vendor.readOnly=true;vendor.value='مطعم وشنه';const hint=document.getElementById('recipeReadyHint');hint.textContent='السعر مرتبط بمنيو المأكولات ويُحدّث تلقائيًا عند اختيار الصنف.';
+  const search=wrap.querySelector('#recipeReadyMenuSearch'),pick=wrap.querySelector('#recipeReadyMenuItem');
+  const sync=()=>{const x=(data.menuItems||[]).find(v=>String(v.id)===pick.value);if(x){name.value=x.name;price.value=Number(x.price||0).toFixed(2);search.value=x.name;}};
+  search.addEventListener('input',()=>{
+   const q=search.value.trim().toLocaleLowerCase('ar'),all=(data.menuItems||[]).filter(x=>getMenuSection(x)==='foods');
+   const matches=all.filter(x=>(x.name||'').toLocaleLowerCase('ar').includes(q));
+   const exact=all.find(x=>(x.name||'').trim().toLocaleLowerCase('ar')===q);
+   pick.innerHTML='<option value="">'+(q?'اختر الصنف من النتائج':'اختر صنفًا من منيو المأكولات')+'</option>'+matches.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — '+money(x.price)+'</option>').join('');
+   if(exact){pick.value=String(exact.id);sync();}
+   else if(!q){pick.innerHTML=recipeFoodsOptions();pick.value='';}
+   else if(matches.length===1){pick.value=String(matches[0].id);sync();}
+   else{pick.value='';name.value='';price.value='';}
+  });
+  pick.addEventListener('change',sync);
+  name.readOnly=true;price.readOnly=true;vendor.required=false;vendor.readOnly=true;vendor.value='مطعم وشنه';const hint=document.getElementById('recipeReadyHint');hint.textContent='ابحث بجزء من اسم الصنف، ثم اختره من النتائج. عند التطابق التلقائي أو الاختيار اليدوي يتم ربط الاسم والسعر مباشرة بمنيو المأكولات.';
  }else{name.readOnly=false;price.readOnly=false;vendor.readOnly=false;vendor.required=source==='manual';if(source==='مطعم هلا كباب')vendor.value='مطعم هلا كباب';else if(source!=='manual')vendor.value='';document.getElementById('recipeReadyHint').textContent=source==='مطعم هلا كباب'?'هلا كباب: أدخل اسم الصنف والسعر يدويًا لحين إضافة منيو المطعم.':'أدخل اسم المطعم أو المورد واسم الصنف والسعر يدويًا.';}
 }
 function renderRecipePartRows(){
@@ -1733,7 +1746,7 @@ function openRecipeEditor(menuId=''){
  form.elements.readySource.value=meta.readySource||'';form.elements.readyItemName.value=meta.readyItemName||'';form.elements.readyVendorName.value=meta.readyVendorName||'';form.elements.readyUnitPrice.value=meta.readyUnitPrice??'';
  window.recipeDraftParts=menuId?(data.menuRecipes[menuId]||[]).map(p=>({...p})):[];if(!window.recipeDraftParts.length)addRecipePartRow();else renderRecipePartRows();
  toggleRecipeProductType();
- if(isReady&&meta.readySource==='مطعم وشنه'){toggleRecipeReadySource();const pick=document.getElementById('recipeReadyMenuItem');if(pick){pick.value=meta.readyMenuItemId||'';const selected=(data.menuItems||[]).find(x=>String(x.id)===String(pick.value));if(selected){form.elements.readyItemName.value=selected.name;form.elements.readyUnitPrice.value=Number(selected.price||0).toFixed(2);}}}
+ if(isReady&&meta.readySource==='مطعم وشنه'){toggleRecipeReadySource();const pick=document.getElementById('recipeReadyMenuItem');if(pick){pick.value=meta.readyMenuItemId||'';const selected=(data.menuItems||[]).find(x=>String(x.id)===String(pick.value));if(selected){form.elements.readyItemName.value=selected.name;form.elements.readyUnitPrice.value=Number(selected.price||0).toFixed(2);const search=document.getElementById('recipeReadyMenuSearch');if(search)search.value=selected.name;}}}
  document.getElementById('recipeModal').querySelector('h3').textContent=menuId?'تعديل بيانات صنف من المنيو':'إعداد بيانات صنف من المنيو';openModal('recipeModal');
 }
 function renderRecipes(){
