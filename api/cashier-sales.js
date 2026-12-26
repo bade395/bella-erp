@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { getPool } = require("../lib/db");
+const { verifySession } = require("../lib/auth");
 
 const attempts = new Map();
 const allowedPayments = new Set(["مدى", "فيزا", "نقدي", "نقدي + مدى"]);
@@ -50,10 +51,43 @@ const describeOrderChanges = (before, after) => {
   return changes;
 };
 
+
+function publicInvoice(sale) {
+  const items = Array.isArray(sale.items) ? sale.items : [];
+  return {
+    invoiceNo: String(sale.invoiceNo || "—"), date: String(sale.date || ""),
+    createdAt: sale.createdAt || sale.completedAt || null,
+    paymentMethod: String(sale.paymentMethod || "—"), tableNumber: String(sale.tableNumber || ""),
+    desc: String(sale.desc || ""), status: String(sale.status || "مكتملة"),
+    updatedAt: sale.updatedAt || sale.modifiedAt || sale.lastModifiedAt || null,
+    subtotal: Number(sale.subtotal ?? items.reduce((sum, item) => sum + Number(item.total || Number(item.quantity || 0) * Number(item.unitPrice || 0)), 0)),
+    discountAmount: Number(sale.discountAmount || 0), amount: Number(sale.amount || 0),
+    items: items.map(item => ({ itemName: String(item.itemName || "صنف"), quantity: Number(item.quantity || 0), unitPrice: Number(item.unitPrice || 0), total: Number(item.total ?? Number(item.quantity || 0) * Number(item.unitPrice || 0)) }))
+  };
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  if (req.method === "GET" && req.query?.verify) {
+    try {
+      const token = String(req.query.verify || "").trim();
+      if (!/^[a-f0-9]{64}$/.test(token)) return res.status(404).json({ error: "رابط الفاتورة غير صالح أو غير متاح." });
+      const db = getPool();
+      await db.query("CREATE TABLE IF NOT EXISTS bella_public_invoice_tokens (token TEXT PRIMARY KEY, invoice_id TEXT NOT NULL UNIQUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+      const tokenRow = await db.query("SELECT invoice_id FROM bella_public_invoice_tokens WHERE token = $1", [token]);
+      if (!tokenRow.rowCount) return res.status(404).json({ error: "الفاتورة غير متاحة أو تم حذفها." });
+      const state = await db.query("SELECT payload FROM bella_app_state WHERE id = $1", ["main"]);
+      const transactions = Array.isArray(state.rows[0]?.payload?.transactions) ? state.rows[0].payload.transactions : [];
+      const sale = transactions.find(item => String(item?.id || "") === String(tokenRow.rows[0].invoice_id) && item?.type === "income");
+      if (!sale) return res.status(404).json({ error: "الفاتورة غير متاحة أو تم حذفها." });
+      return res.status(200).json({ invoice: publicInvoice(sale) });
+    } catch (error) {
+      console.error("Bella public invoice lookup error:", error);
+      return res.status(500).json({ error: "تعذر تحميل بيانات الفاتورة حالياً." });
+    }
+  }
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   const ip = String(req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim();
@@ -63,6 +97,23 @@ module.exports = async function handler(req, res) {
   if (limit.count >= 60) return res.status(429).json({ error: "تم تجاوز عدد التسجيلات المسموح به مؤقتاً. حاول بعد قليل." });
 
   const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
+  if (body?.action === "createInvoiceToken") {
+    if (!verifySession(req)) return res.status(401).json({ error: "يجب تسجيل الدخول إلى النظام لإنشاء رمز الفاتورة." });
+    const invoiceId = String(body.invoiceId || "").trim();
+    if (!invoiceId || invoiceId.length > 100) return res.status(400).json({ error: "رقم الفاتورة غير صحيح." });
+    const db = getPool();
+    await db.query("CREATE TABLE IF NOT EXISTS bella_public_invoice_tokens (token TEXT PRIMARY KEY, invoice_id TEXT NOT NULL UNIQUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+    const state = await db.query("SELECT payload FROM bella_app_state WHERE id = $1", ["main"]);
+    const transactions = Array.isArray(state.rows[0]?.payload?.transactions) ? state.rows[0].payload.transactions : [];
+    const sale = transactions.find(item => String(item?.id || "") === invoiceId && item?.type === "income");
+    if (!sale) return res.status(404).json({ error: "الفاتورة غير موجودة في سجل المبيعات." });
+    const existing = await db.query("SELECT token FROM bella_public_invoice_tokens WHERE invoice_id = $1", [invoiceId]);
+    if (existing.rowCount) return res.status(200).json({ token: existing.rows[0].token });
+    const token = crypto.randomBytes(32).toString("hex");
+    await db.query("INSERT INTO bella_public_invoice_tokens (token, invoice_id) VALUES ($1, $2) ON CONFLICT (invoice_id) DO NOTHING", [token, invoiceId]);
+    const saved = await db.query("SELECT token FROM bella_public_invoice_tokens WHERE invoice_id = $1", [invoiceId]);
+    return res.status(200).json({ token: saved.rows[0].token });
+  }
   if (!body || typeof body !== "object" || Array.isArray(body)) return res.status(400).json({ error: "بيانات الفاتورة غير صحيحة." });
   // Business date follows the active Bella shift in Riyadh time.
   // Thu/Fri/Sat shifts end at 04:00; all other shifts end at 02:00.
