@@ -1774,11 +1774,12 @@ function toggleRecipeApproval(menuId){ensureRecipeData();data.menuRecipeStatus[m
 function removeRecipePart(menuId,index){ensureRecipeData();if(data.menuRecipeMeta?.[menuId]?.productType==='ready'){if(!confirm('سيتم إزالة إعداد الصنف الجاهز من دليل الوصفات فقط. هل تريد المتابعة؟'))return;delete data.menuRecipeMeta[menuId];delete data.menuRecipes[menuId];delete data.menuRecipeStatus[menuId];}else{data.menuRecipes[menuId]?.splice(index,1);if(!data.menuRecipes[menuId]?.length)delete data.menuRecipes[menuId];}save();renderInventory();}
 function createReadyExpenseForSale(tx,menuId,line,meta){
  data.transactions=data.transactions||[];tx.readyExpenseSettlements=tx.readyExpenseSettlements||{};
- const settlementId=tx.readyExpenseSettlements[menuId];if(settlementId)return {created:false,exists:true};
+ const settlementId=tx.readyExpenseSettlements[menuId];
  const quantity=Number(line.quantity||0),unitPrice=Number(meta.readyUnitPrice||0),amount=quantity*unitPrice;if(!(quantity>0&&unitPrice>0))return {created:false,error:true};
- const id='ready-settlement-'+String(tx.id)+'-'+String(menuId);
+ const id=settlementId||'ready-settlement-'+String(tx.id)+'-'+String(menuId);
  const existing=data.transactions.find(x=>x.id===id);
- if(existing){tx.readyExpenseSettlements[menuId]=id;return {created:false,exists:true};}
+ if(existing){existing.amount=amount;existing.subtotal=amount;existing.discountAmount=0;existing.items=[{description:meta.readyItemName||line.itemName||'صنف جاهز',quantity,unitPrice,total:amount,menuItemId:meta.readyMenuItemId||''}];existing.restaurantName=meta.readySource==='manual'?String(meta.readyVendorName||'مصدر آخر'):meta.readySource;existing.desc='تسوية صنف جاهز — '+(meta.readyItemName||line.itemName||'صنف جاهز')+' — فاتورة '+(tx.invoiceNo||tx.id);tx.readyExpenseSettlements[menuId]=id;return {created:false,exists:true};}
+ if(settlementId)delete tx.readyExpenseSettlements[menuId];
  const source=meta.readySource||'مصدر يدوي',description=meta.readyItemName||line.itemName||'صنف جاهز';
  const expense={id,type:'expense',date:tx.date||settlementDay(tx)||opsToday(),createdAt:new Date().toISOString(),category:'مصروفات تشغيلية – مطاعم متعاونة',paymentMethod:'نقدي',fundingSource:'إيراد المبيعات',desc:'تسوية صنف جاهز — '+description+' — فاتورة '+(tx.invoiceNo||tx.id),restaurantName:source==='manual'?String(meta.readyVendorName||'مصدر آخر'):source,items:[{description,quantity,unitPrice,total:amount,menuItemId:meta.readyMenuItemId||''}],subtotal:amount,discountAmount:0,amount,readySettlement:true,sourceSaleId:tx.id,sourceMenuItemId:menuId};
  data.transactions.push(expense);tx.readyExpenseSettlements[menuId]=id;return {created:true,exists:false};
