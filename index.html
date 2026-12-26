@@ -2648,7 +2648,39 @@ function drawCharts(){
   donut.style.display='none';legend.innerHTML='<div class="rounded-xl bg-rose-50 text-center text-sm muted p-5">لا توجد مبيعات مسجلة في هذه الفترة لعرض توزيع الأقسام.</div>';
  }
 }
-function removeItem(group,id){if(!confirm('هل تريد حذف هذا السجل؟'))return;data[group]=data[group].filter(x=>x.id!==id);save();toast('تم حذف السجل')}
+async function flushCloudBeforeInvoiceDelete(){
+ if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
+ await saveChain;
+ if(!cloudDirty)return;
+ const snapshot=JSON.stringify(data);
+ const response=await fetch('/api/data',{method:'PUT',headers:{'Content-Type':'application/json','x-bella-state-version':String(cloudVersion)},body:snapshot});
+ if(!response.ok)throw new Error('تعذر حفظ التغييرات السابقة قبل الحذف');
+ const result=await response.json();cloudVersion=Number(result.version)||cloudVersion;
+ if(snapshot===JSON.stringify(data))cloudDirty=false;
+ if(cloudDirty)throw new Error('توجد تعديلات أخرى لم يتم حفظها بعد');
+}
+async function removeItem(group,id){
+ if(!confirm('هل تريد حذف هذا السجل؟'))return;
+ if(group==='transactions'){
+  const record=(data.transactions||[]).find(x=>String(x.id)===String(id));
+  if(record?.type==='income'){
+   if(!cloudReady){toast('لا يمكن حذف الفاتورة قبل الاتصال بقاعدة البيانات',false);return;}
+   try{
+    await flushCloudBeforeInvoiceDelete();
+    const response=await fetch('/api/data?invoiceId='+encodeURIComponent(id),{method:'DELETE',cache:'no-store',credentials:'same-origin'});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||'تعذر حذف فاتورة المبيعات من قاعدة البيانات');
+    const linkedIds=new Set([String(id),...(Array.isArray(result.deletedExpenseIds)?result.deletedExpenseIds.map(String):[])]);
+    data.transactions=data.transactions.filter(x=>!linkedIds.has(String(x.id)));
+    localStorage.setItem(KEY,JSON.stringify(data));
+    cloudVersion=Number(result.version)||cloudVersion;cloudDirty=false;
+    render();toast('تم حذف فاتورة المبيعات نهائيًا وحذف تسويتها التلقائية المرتبطة بها');
+   }catch(error){toast(error.message||'تعذر حذف الفاتورة',false);}
+   return;
+  }
+ }
+ data[group]=data[group].filter(x=>x.id!==id);save();toast('تم حذف السجل');
+}
 async function markAttendance(id,date,v){if(!attendanceEditAllowed(id,date)){toast('لا يمكن تعديل هذا اليوم بسبب الإجازة أو تاريخ المباشرة أو لأنه تاريخ مستقبلي');return;}const old=getAttendanceRecord(date,id),keepTimes=['متأخر','حاضر'].includes(v),update={employeeId:String(id),status:v,checkIn:keepTimes?(old.checkIn||null):null,checkOut:keepTimes?(old.checkOut||null):null};const ok=await submitAttendanceUpdates(date,[update]);if(ok){render();toast('تم حفظ حالة اليوم في قاعدة البيانات');}}
 const BULK_ATTENDANCE_STATUSES=['حاضر','متأخر','غائب','راحة'];
 function bulkAttendanceDateList(){
