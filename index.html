@@ -2265,7 +2265,7 @@ if(payrollMonthSelect){
   months.push('<option value="'+key+'">'+label+'</option>');
  }
  payrollMonthSelect.innerHTML=months.join('');
- payrollMonthSelect.value=months.some(()=>false)?previous:(months.some(v=>v.includes('value="'+previous+'"'))?previous:currentKey);
+ payrollMonthSelect.value=months.some(v=>v.includes('value="'+previous+'"'))?previous:currentKey;
 }
 const selectedMonth=document.getElementById('payrollMonth')?.value||new Date().toISOString().slice(0,7),payrollSummary=payrollTotals(selectedMonth);
 document.getElementById('payrollSummary').innerHTML=[['إجمالي المستحق قبل الخصومات',payrollSummary.gross],['أقساط السلف',payrollSummary.advanceDeductions],['الخصومات المباشرة',payrollSummary.directDeductions],['إجمالي الخصومات',payrollSummary.deductions],['صافي مسير الرواتب',payrollSummary.net]].map((v,i)=>'<div class="panel p-4"><div class="muted text-sm">'+v[0]+'</div><div class="text-xl font-black mt-2 '+(i===4?'text-emerald-700':'')+'">'+money(v[1])+'</div></div>').join('');
