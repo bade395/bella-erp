@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#81243e">
+<title>التحقق من فاتورة Bella Roses</title>
+<style>
+:root{color-scheme:light;--wine:#81243e;--pink:#f8e9ed;--ink:#321b24;--muted:#78656d}
+*{box-sizing:border-box}body{margin:0;background:#fff8fa;color:var(--ink);font-family:Tahoma,Arial,sans-serif;padding:22px 12px}
+.wrap{max-width:620px;margin:0 auto}.card{background:#fff;border:1px solid #f0dce2;border-radius:20px;box-shadow:0 12px 36px #5a1c3010;overflow:hidden}
+.head{text-align:center;padding:25px 18px 20px;background:linear-gradient(145deg,#fff,#fbedf1);border-bottom:1px solid #f0dce2}
+.logo{width:150px;max-height:74px;object-fit:contain}.brand{font-size:24px;font-weight:900;letter-spacing:1px;color:var(--wine);margin-top:7px}.subtitle{font-size:12px;color:var(--muted);margin-top:4px}
+.content{padding:20px}.status{display:inline-flex;align-items:center;gap:7px;border-radius:30px;background:#eaf7ef;color:#17663a;padding:8px 13px;font-size:13px;font-weight:800}.status.changed{background:#fff4df;color:#87520a}
+h1{font-size:20px;margin:17px 0 12px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}.meta div{background:#fff8fa;border:1px solid #f4e5e9;border-radius:12px;padding:11px}.meta small{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}.meta strong{font-size:14px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:14px}th,td{padding:11px 5px;border-bottom:1px solid #f1e5e8;text-align:right}th{color:var(--muted);font-size:11px;background:#fff9fa}td.num,th.num{text-align:center;white-space:nowrap}
+.summary{margin-top:15px;padding:13px;background:#fff8fa;border-radius:12px}.sumrow{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:13px}.grand{border-top:1px dashed #d9bac4;margin-top:6px;padding-top:12px;font-size:18px;font-weight:900;color:var(--wine)}
+.notes{margin-top:14px;padding:12px;border-right:3px solid #c77b92;background:#fff9fa;border-radius:8px;font-size:13px;line-height:1.8}
+.footer{text-align:center;padding:17px;color:var(--muted);font-size:11px;line-height:1.8}.error{padding:40px 20px;text-align:center;color:#8d263f;line-height:1.9}.loading{text-align:center;padding:48px 15px;color:var(--muted)}
+@media(max-width:420px){.content{padding:15px}.meta{gap:7px}.meta strong{font-size:12px}table{font-size:12px}}
+@media print{body{background:#fff;padding:0}.card{box-shadow:none;border:0}.head{background:#fff}}
+</style>
+</head>
+<body>
+<main class="wrap"><section class="card">
+<header class="head"><img class="logo" src="https://www.bella-roses.com/assets/bella-roses-logo-transparent.png" alt="Bella Roses"><div class="brand">BELLA ROSES</div><div class="subtitle">LOUNGE &amp; CAFÉ · التحقق من فاتورة المبيعات</div></header>
+<div id="view" class="loading">جارٍ التحقق من الفاتورة...</div>
+<footer class="footer">هذه نسخة إلكترونية للتحقق من بيانات الفاتورة المسجلة لدى Bella Roses.<br>شكرًا لاختياركم Bella Roses ❤️</footer>
+</section></main>
+<script>
+const root=document.getElementById('view');
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=value=>Number(value||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' ر.س';
+const dateTime=value=>{if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('ar-SA-u-nu-latn',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(d)};
+async function load(){
+ const token=new URLSearchParams(location.search).get('t')||'';
+ if(!/^[a-f0-9]{64}$/.test(token)){root.className='error';root.textContent='رابط التحقق غير صالح.';return;}
+ try{
+  const response=await fetch('/api/invoice-verification?t='+encodeURIComponent(token),{cache:'no-store'});
+  const data=await response.json();if(!response.ok||!data.invoice)throw new Error(data.error||'تعذر العثور على الفاتورة');
+  const x=data.invoice,items=Array.isArray(x.items)?x.items:[];
+  const changed=Boolean(x.updatedAt),status=String(x.status||'مكتملة');
+  root.className='content';
+  root.innerHTML='<div class="status '+(changed?'changed':'')+'">'+(changed?'● تم تعديل الفاتورة':'✓ فاتورة مسجلة بالنظام')+'</div><h1>فاتورة مبيعات '+esc(x.invoiceNo)+'</h1>'+
+   '<div class="meta"><div><small>تاريخ البيع</small><strong>'+esc(x.date||'—')+'</strong></div><div><small>وقت الإصدار</small><strong>'+esc(dateTime(x.createdAt))+'</strong></div><div><small>طريقة الدفع</small><strong>'+esc(x.paymentMethod||'—')+'</strong></div><div><small>رقم الطاولة</small><strong>'+esc(x.tableNumber||'—')+'</strong></div></div>'+
+   '<table><thead><tr><th>الصنف</th><th class="num">الكمية</th><th class="num">السعر</th><th class="num">الإجمالي</th></tr></thead><tbody>'+items.map(i=>'<tr><td>'+esc(i.itemName)+'</td><td class="num">'+esc(i.quantity)+'</td><td class="num">'+money(i.unitPrice)+'</td><td class="num">'+money(i.total)+'</td></tr>').join('')+'</tbody></table>'+
+   '<div class="summary"><div class="sumrow"><span>إجمالي الأصناف</span><strong>'+money(x.subtotal)+'</strong></div>'+(x.discountAmount>0?'<div class="sumrow"><span>الخصم</span><strong>− '+money(x.discountAmount)+'</strong></div>':'')+'<div class="sumrow grand"><span>الصافي المستحق</span><span>'+money(x.amount)+'</span></div></div>'+
+   (x.desc?'<div class="notes"><strong>ملاحظات الفاتورة</strong><br>'+esc(x.desc)+'</div>':'')+
+   '<div class="meta"><div><small>حالة الفاتورة</small><strong>'+esc(status)+'</strong></div><div><small>مصدر البيانات</small><strong>Bella Roses ERP</strong></div></div>';
+ }catch(error){root.className='error';root.textContent=error.message||'تعذر تحميل الفاتورة.';}
+}
+load();
+</script>
+</body>
+</html>
