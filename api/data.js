@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
       const allowed = new Set(["حاضر", "متأخر", "غائب", "راحة", "—"]);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !updates.length || updates.length > 200 ||
           updates.some(item => !item || !String(item.employeeId || "").trim() || !allowed.has(String(item.status)) ||
-            ["checkIn", "checkOut"].some(key => item[key] != null && item[key] !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item[key]))))) {
+            ["checkIn", "checkOut"].some(key => item[key] != null && item[key] !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item[key]))) || (item.note != null && String(item.note).length > 1000))) {
         return res.status(400).json({ error: "Invalid attendance update" });
       }
       const client = await db.connect();
@@ -93,6 +93,10 @@ module.exports = async function handler(req, res) {
               if (item[key] == null || item[key] === "") delete record[key];
               else record[key] = String(item[key]);
             }
+          }
+          if (Object.prototype.hasOwnProperty.call(item, "note")) {
+            if (item.note == null || item.note === "") delete record.note;
+            else record.note = String(item.note);
           }
           payload.attendance[date][id] = record;
         }
@@ -173,7 +177,7 @@ module.exports = async function handler(req, res) {
               combined[prefix + "Event"] = remote[prefix + "Event"];
             }
           }
-          if (remote.checkInSource === "بوابة الموقع" && ["حاضر", "متأخر"].includes(remote.status)) combined.status = remote.status;
+          if (remote.checkInSource === "بوابة الموقع" && incoming.source !== "manual" && ["حاضر", "متأخر"].includes(remote.status)) combined.status = remote.status;
           mergedAttendance[day][employeeId] = combined;
         }
       }
