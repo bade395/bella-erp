@@ -314,6 +314,12 @@ module.exports = async function handler(req, res) {
       sale.stockConsumption[menuId] = true;
     }
     if (body.draftId) await client.query("DELETE FROM bella_cashier_open_invoices WHERE id = $1 AND owner_key = $2", [String(body.draftId), ownerKey]);
+    if (body.draftId && linkedDraft) {
+      const priorAuditState = await client.query("SELECT has_changes FROM bella_cashier_order_audit WHERE order_id = $1", [String(body.draftId)]);
+      if (Boolean(priorAuditState.rows[0]?.has_changes) || describeOrderChanges(linkedDraft, sale).length > 0) {
+        sale.updatedAt = new Date().toISOString();
+      }
+    }
     const updatedPayload = { ...payload, transactions: [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale], inventoryItems, inventoryMovements };
     await client.query(
       "UPDATE bella_app_state SET payload = $1::jsonb, version = version + 1, updated_at = now() WHERE id = $2",
