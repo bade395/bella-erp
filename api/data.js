@@ -47,7 +47,7 @@ module.exports = async function handler(req, res) {
       const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
       const date = String(body?.date || "");
       const updates = Array.isArray(body?.updates) ? body.updates : [];
-      const allowed = new Set(["حاضر", "متأخر", "غائب", "راحة", "—"]);
+      const allowed = new Set(["حاضر", "متأخر", "غائب", "إجازة", "راحة", "—"]);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !updates.length || updates.length > 200 ||
           updates.some(item => !item || !String(item.employeeId || "").trim() || !allowed.has(String(item.status)) ||
             ["checkIn", "checkOut"].some(key => item[key] != null && item[key] !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item[key]))) || (item.note != null && String(item.note).length > 1000))) {
