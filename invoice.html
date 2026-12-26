@@ -37,7 +37,7 @@ async function load(){
  const token=new URLSearchParams(location.search).get('t')||'';
  if(!/^[a-f0-9]{64}$/.test(token)){root.className='error';root.textContent='رابط التحقق غير صالح.';return;}
  try{
-  const response=await fetch('/api/invoice-verification?t='+encodeURIComponent(token),{cache:'no-store'});
+  const response=await fetch('/api/cashier-sales?verify='+encodeURIComponent(token),{cache:'no-store'});
   const data=await response.json();if(!response.ok||!data.invoice)throw new Error(data.error||'تعذر العثور على الفاتورة');
   const x=data.invoice,items=Array.isArray(x.items)?x.items:[];
   const changed=Boolean(x.updatedAt),status=String(x.status||'مكتملة');
