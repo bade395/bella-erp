@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
       const allowed = new Set(["حاضر", "متأخر", "غائب", "إجازة", "راحة", "—"]);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !updates.length || updates.length > 200 ||
           updates.some(item => !item || !String(item.employeeId || "").trim() || !allowed.has(String(item.status)) ||
-            ["checkIn", "checkOut"].some(key => item[key] != null && item[key] !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item[key]))) || (item.note != null && String(item.note).length > 1000))) {
+            ["checkIn", "checkOut"].some(key => item[key] != null && item[key] !== "" && !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?$/.test(String(item[key]).trim())) || (item.note != null && String(item.note).length > 1000))) {
         return res.status(400).json({ error: "Invalid attendance update" });
       }
       const client = await db.connect();
