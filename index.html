@@ -1654,15 +1654,17 @@ function ensureRecipeData(){data.menuRecipes=data.menuRecipes&&typeof data.menuR
 function applyFoodMenuWeshnaDefaults(){
  ensureRecipeData();
  if(data.foodMenuWeshnaDefaultsApplied)return false;
+ const foods=(data.menuItems||[]).filter(item=>getMenuSection(item)==='foods');
+ if(!foods.length)return false;
  let changed=false;
- (data.menuItems||[]).filter(item=>getMenuSection(item)==='foods').forEach(item=>{
+ foods.forEach(item=>{
   const id=String(item.id),previous=data.menuRecipeMeta[id]||{};
   data.menuRecipes[id]=[];
   data.menuRecipeMeta[id]={...previous,productType:'ready',readySource:'مطعم وشنه',readyItemName:String(item.name||''),readyVendorName:'مطعم وشنه',readyUnitPrice:Number(item.price||0),readyMenuItemId:id,updatedAt:new Date().toISOString()};
   data.menuRecipeStatus[id]='approved';changed=true;
  });
  data.foodMenuWeshnaDefaultsApplied=true;
- return changed||true;
+ return true;
 }
 function seedBellaStandardRecipes(){
  ensureOpsData();ensureRecipeData();data.menuRecipeStatus=data.menuRecipeStatus||{};if(!Array.isArray(data.menuItems)||!data.menuItems.length)data.menuItems=BELLA_MENU_CATALOG.map((x,i)=>({id:'bella-menu-'+(i+1),category:x.category,name:x.name,price:x.price}));
