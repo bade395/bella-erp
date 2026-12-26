@@ -849,7 +849,24 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
 <div class="panel p-4 mb-4"><h2 class="font-black text-lg mb-3">أرصدة الإجازات السنوية</h2><div class="tablewrap" id="leaveBalances"></div><p class="muted text-xs mt-3">الاستحقاق الافتراضي 21 يومًا سنويًا، ويرتفع إلى 30 يومًا بعد إكمال خمس سنوات خدمة متصلة. يُحسب الرصيد تدريجيًا من تاريخ التعيين.</p></div>
 <div class="panel p-4"><div class="flex flex-wrap justify-between gap-2 mb-3"><h2 class="font-black text-lg">طلبات الإجازات</h2><select id="leaveFilter" class="field" style="max-width:180px"><option value="all">كل الحالات</option><option value="pending">بانتظار الاعتماد</option><option value="approved">معتمدة</option><option value="rejected">مرفوضة</option><option value="cancelled">ملغاة</option></select></div><div class="tablewrap" id="leaveRequests"></div></div>
 </section>
-<section id="attendance" class="page hiddenpage"><div class="panel p-5 mb-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="flex items-center gap-2"><span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-rose-50 text-rose-800 text-xl">◷</span><div><h3 class="font-black text-xl">إدارة الحضور والانصراف</h3><p class="muted text-sm mt-1">لوحة متابعة يومية وشهرية لحركة الموظفين وساعات العمل والتأخير</p></div></div></div><div class="flex items-center gap-2 flex-wrap"><label class="text-xs font-bold muted">الشهر<select id="attendanceMonth" class="field !w-auto mt-1" aria-label="شهر الحضور" onchange="render()"></select></label><button class="btn primary" onclick="printSectionReport('attendance')">طباعة التقرير</button></div></div><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-5"><label class="text-xs font-bold">بحث عن موظف<input id="attendanceSearch" class="field mt-1" placeholder="الاسم أو الوظيفة..." oninput="render()"></label><label class="text-xs font-bold">تصفية حسب الحالة<select id="attendanceStatusFilter" class="field mt-1" onchange="render()"><option value="">كل الحالات</option><option>حاضر</option><option>متأخر</option><option>غائب</option><option>إجازة</option><option>راحة</option><option>لم يسجل</option></select></label><div class="rounded-xl bg-rose-50 border border-rose-100 px-4 py-3 flex items-center justify-between"><div><div class="text-xs font-bold text-rose-900">الشهر المحدد</div><div id="attendancePeriodLabel" class="font-black text-rose-950 mt-1">—</div></div><span class="text-2xl">▦</span></div></div></div><div class="panel p-4 mb-4 border border-rose-100" id="manualAttendancePanel"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h4 class="font-black text-base">تسجيل حضور / انصراف يدوي</h4><p class="muted text-xs mt-1">سجّل حركة الموظف مباشرة، حتى لو لم يستخدم رابط الحضور.</p></div><span class="text-xs font-bold text-rose-800 bg-rose-50 rounded-full px-3 py-2">إدخال سريع</span></div><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"><label class="text-xs font-bold">الموظف<select id="manualAttendanceEmployee" class="field mt-1"><option value="">اختر الموظف</option></select></label><label class="text-xs font-bold">التاريخ<input id="manualAttendanceDate" type="date" class="field mt-1"></label><label class="text-xs font-bold">الحالة<select id="manualAttendanceStatus" class="field mt-1"><option value="حاضر">حاضر</option><option value="متأخر">متأخر</option><option value="غائب">غائب</option><option value="إجازة">إجازة</option><option value="راحة">راحة</option></select></label><label class="text-xs font-bold">وقت الحضور<input id="manualAttendanceCheckIn" type="time" class="field mt-1"></label><label class="text-xs font-bold">وقت الانصراف<input id="manualAttendanceCheckOut" type="time" class="field mt-1"></label><label class="text-xs font-bold sm:col-span-2 xl:col-span-1">ملاحظة (اختياري)<input id="manualAttendanceNote" type="text" maxlength="180" class="field mt-1" placeholder="مثال: تعديل بإذن المدير"></label></div><div class="flex flex-wrap items-center gap-2 mt-4"><button type="button" class="btn primary" onclick="saveManualAttendance()">حفظ التسجيل اليدوي</button><button type="button" class="btn soft" onclick="resetManualAttendanceForm()">تفريغ الحقول</button><span class="muted text-xs">يمكن إدخال الأوقات أو تركها فارغة حسب الحالة.</span></div></div><div class="flex flex-wrap gap-2 mb-3"><button type="button" id="attendanceMonthlyTab" class="btn primary" onclick="switchAttendanceView('monthly')">سجل الموظفين الشهري</button><button type="button" id="attendanceDailyTab" class="btn soft" onclick="switchAttendanceView('daily')">الحضور اليومي لكل الموظفين</button></div><div class="panel p-4 mb-3 hidden" id="attendanceDailyPanel"><div class="flex flex-wrap items-end justify-between gap-3 mb-4"><div><h3 class="font-black text-lg">الحضور اليومي</h3><p class="muted text-xs mt-1">متابعة تسجيل الحضور والانصراف لجميع الموظفين في يوم واحد.</p></div><div class="flex flex-wrap items-end gap-2"><label class="text-xs font-bold">تاريخ الحضور<input id="attendanceDailyDate" type="date" class="field mt-1" onchange="this.dataset.followToday='false';render()"></label><button type="button" class="btn soft" onclick="setAttendanceDailyToday()">اليوم</button><button type="button" class="btn soft" onclick="printSectionReport('attendance')">طباعة</button></div></div><div id="attendanceDailySummary" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 mb-4"></div><div id="attendanceDailyBulkBar"></div><div class="tablewrap" id="attendanceDailyTable"></div></div><div id="attendanceTable" class="space-y-3"></div>
+<section id="attendance" class="page hiddenpage"><div class="panel p-5 mb-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="flex items-center gap-2"><span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-rose-50 text-rose-800 text-xl">◷</span><div><h3 class="font-black text-xl">إدارة الحضور والانصراف</h3><p class="muted text-sm mt-1">لوحة متابعة يومية وشهرية لحركة الموظفين وساعات العمل والتأخير</p></div></div></div><div class="flex items-center gap-2 flex-wrap"><label class="text-xs font-bold muted">الشهر<select id="attendanceMonth" class="field !w-auto mt-1" aria-label="شهر الحضور" onchange="render()"></select></label><button class="btn primary" onclick="printSectionReport('attendance')">طباعة التقرير</button></div></div><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-5"><label class="text-xs font-bold">بحث عن موظف<input id="attendanceSearch" class="field mt-1" placeholder="الاسم أو الوظيفة..." oninput="render()"></label><label class="text-xs font-bold">تصفية حسب الحالة<select id="attendanceStatusFilter" class="field mt-1" onchange="render()"><option value="">كل الحالات</option><option>حاضر</option><option>متأخر</option><option>غائب</option><option>إجازة</option><option>راحة</option><option>لم يسجل</option></select></label><div class="rounded-xl bg-rose-50 border border-rose-100 px-4 py-3 flex items-center justify-between"><div><div class="text-xs font-bold text-rose-900">الشهر المحدد</div><div id="attendancePeriodLabel" class="font-black text-rose-950 mt-1">—</div></div><span class="text-2xl">▦</span></div></div></div><div class="panel p-4 mb-4 border border-rose-100" id="manualAttendancePanel"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h4 class="font-black text-base">تسجيل حضور / انصراف يدوي</h4><p class="muted text-xs mt-1">سجّل حركة الموظف مباشرة، حتى لو لم يستخدم رابط الحضور.</p></div><span class="text-xs font-bold text-rose-800 bg-rose-50 rounded-full px-3 py-2">إدخال سريع</span></div><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"><label class="text-xs font-bold">الموظف<select id="manualAttendanceEmployee" class="field mt-1"><option value="">اختر الموظف</option></select></label><label class="text-xs font-bold">التاريخ<input id="manualAttendanceDate" type="date" class="field mt-1"></label><label class="text-xs font-bold">الحالة<select id="manualAttendanceStatus" class="field mt-1"><option value="حاضر">حاضر</option><option value="متأخر">متأخر</option><option value="غائب">غائب</option><option value="إجازة">إجازة</option><option value="راحة">راحة</option></select></label><label class="text-xs font-bold">وقت الحضور<input id="manualAttendanceCheckIn" type="time" class="field mt-1"></label><label class="text-xs font-bold">وقت الانصراف<input id="manualAttendanceCheckOut" type="time" class="field mt-1"></label><label class="text-xs font-bold sm:col-span-2 xl:col-span-1">ملاحظة (اختياري)<input id="manualAttendanceNote" type="text" maxlength="180" class="field mt-1" placeholder="مثال: تعديل بإذن المدير"></label></div><div class="flex flex-wrap items-center gap-2 mt-4"><button type="button" class="btn primary" onclick="saveManualAttendance()">حفظ التسجيل اليدوي</button><button type="button" class="btn soft" onclick="resetManualAttendanceForm()">تفريغ الحقول</button><span class="muted text-xs">يمكن إدخال الأوقات أو تركها فارغة حسب الحالة.</span></div></div>
+<div class="panel p-4 mb-4 border border-rose-200" id="bulkAttendancePanel">
+ <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h4 class="font-black text-base">التسجيل الجماعي للحضور والانصراف</h4><p class="muted text-xs mt-1">حدد مجموعة موظفين وفترة زمنية، ثم طبّق حالة موحدة أو عيّن حالة مستقلة لكل موظف في كل يوم.</p></div><span class="text-xs font-bold rounded-full px-3 py-2 bg-rose-50 text-rose-800">تسجيل جماعي</span></div>
+ <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+  <label class="text-xs font-bold">من تاريخ<input id="bulkAttendanceFrom" type="date" class="field mt-1" onchange="renderBulkAttendanceMatrix()"></label>
+  <label class="text-xs font-bold">إلى تاريخ<input id="bulkAttendanceTo" type="date" class="field mt-1" onchange="renderBulkAttendanceMatrix()"></label>
+  <label class="text-xs font-bold">طريقة تحديد الحالات<select id="bulkAttendanceMode" class="field mt-1" onchange="renderBulkAttendanceMode()"><option value="uniform">حالة موحّدة لكل الموظفين والأيام</option><option value="multiple">حالات متعددة لكل موظف ويوم</option></select></label>
+  <label id="bulkAttendanceUniformWrap" class="text-xs font-bold">الحالة الموحدة<select id="bulkAttendanceUniformStatus" class="field mt-1" onchange="updateBulkAttendancePreview()"><option value="حاضر">حاضر</option><option value="متأخر">متأخر</option><option value="غائب">غائب</option><option value="راحة">راحة</option></select></label>
+ </div>
+ <div class="mt-3 rounded-xl border border-rose-100 p-3">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-2"><b class="text-sm">الموظفون المشمولون</b><div class="flex flex-wrap gap-2"><button type="button" class="btn soft !py-1 !px-3 text-xs" onclick="toggleBulkAttendanceEmployees(true)">تحديد الكل</button><button type="button" class="btn soft !py-1 !px-3 text-xs" onclick="toggleBulkAttendanceEmployees(false)">إلغاء التحديد</button><span id="bulkAttendanceEmployeeCount" class="muted text-xs self-center">لم يتم تحديد موظفين</span></div></div>
+  <div id="bulkAttendanceEmployeeList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"><span class="muted text-xs">جارٍ تحميل الموظفين...</span></div>
+ </div>
+ <div id="bulkAttendanceMatrixWrap" class="hidden mt-3"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><b class="text-sm">تحديد حالة كل موظف في كل يوم</b><span class="muted text-xs">يمكنك تغيير كل خلية بشكل مستقل</span></div><div id="bulkAttendanceMatrix" class="tablewrap"></div></div>
+ <div id="bulkAttendancePreview" class="rounded-xl bg-rose-50/70 border border-rose-100 p-3 mt-3 text-sm" aria-live="polite">حدد الموظفين والفترة لعرض معاينة التسجيلات قبل الحفظ.</div>
+ <div class="flex flex-wrap items-center gap-2 mt-3"><button id="bulkAttendanceSaveBtn" type="button" class="btn primary" onclick="saveBulkAttendance()">معاينة وتسجيل الحالات المحددة</button><span class="muted text-xs">لن يتم الحفظ إذا وُجد يوم مستقبلي أو إجازة معتمدة أو تاريخ قبل مباشرة الموظف. وسيظهر تأكيد قبل استبدال أي سجل موجود.</span></div>
+</div>
+<div class="flex flex-wrap gap-2 mb-3"><button type="button" id="attendanceMonthlyTab" class="btn primary" onclick="switchAttendanceView('monthly')">سجل الموظفين الشهري</button><button type="button" id="attendanceDailyTab" class="btn soft" onclick="switchAttendanceView('daily')">الحضور اليومي لكل الموظفين</button></div><div class="panel p-4 mb-3 hidden" id="attendanceDailyPanel"><div class="flex flex-wrap items-end justify-between gap-3 mb-4"><div><h3 class="font-black text-lg">الحضور اليومي</h3><p class="muted text-xs mt-1">متابعة تسجيل الحضور والانصراف لجميع الموظفين في يوم واحد.</p></div><div class="flex flex-wrap items-end gap-2"><label class="text-xs font-bold">تاريخ الحضور<input id="attendanceDailyDate" type="date" class="field mt-1" onchange="this.dataset.followToday='false';render()"></label><button type="button" class="btn soft" onclick="setAttendanceDailyToday()">اليوم</button><button type="button" class="btn soft" onclick="printSectionReport('attendance')">طباعة</button></div></div><div id="attendanceDailySummary" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 mb-4"></div><div id="attendanceDailyBulkBar"></div><div class="tablewrap" id="attendanceDailyTable"></div></div><div id="attendanceTable" class="space-y-3"></div>
 </section>
 <section id="payroll" class="page hiddenpage"><div class="panel p-5 mb-4"><div class="flex flex-wrap justify-between items-center gap-3"><div class="flex items-center gap-3"><span class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-800 grid place-items-center text-xl">▤</span><div><h3 class="font-black text-xl">مسير الرواتب</h3><p class="muted text-sm mt-1">الاستحقاق يُحتسب عن أيام الحضور والإجازات المدفوعة المعتمدة فقط — الإجازات بدون راتب والأيام غير المستحقة لا تُصرف</p></div></div><div class="flex flex-wrap gap-2 items-center"><label class="text-xs font-bold">الشهر<select id="payrollMonth" class="field !w-auto mt-1" aria-label="اختيار شهر مسير الرواتب" onchange="render()"></select></label><button class="btn soft" onclick="printSectionReport('payroll')">تقرير شامل</button></div></div></div><div id="payrollSummary" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4"></div><div class="panel p-4 mb-3"><div class="flex flex-wrap items-center justify-between gap-3"><div><b>تحديد الموظفين في المسير</b><p class="muted text-xs mt-1">حدد موظفًا أو أكثر لطباعة مسير مخصص، أو اطبع تقرير كل موظف منفصلًا.</p></div><div class="flex flex-wrap gap-2"><button class="btn soft" type="button" onclick="togglePayrollSelection(true)">تحديد الكل</button><button class="btn soft" type="button" onclick="togglePayrollSelection(false)">إلغاء التحديد</button><button class="btn primary" type="button" onclick="printSelectedPayroll()">طباعة المسير المحدد</button></div></div><div id="payrollSelectionCount" class="text-xs muted mt-3"></div></div><div class="panel tablewrap" id="payrollTable"></div></section>
 <section id="purchases" class="page hiddenpage space-y-4">
@@ -2171,7 +2188,7 @@ const suspendedTable=document.getElementById('staffSuspendedTable');if(suspended
 const attendanceMonth=document.getElementById('attendanceMonth')?.value||new Date().toISOString().slice(0,7);
 const monthInfo=monthParts(attendanceMonth),todayKey=new Date().toISOString().slice(0,10);
 const attendanceEligibleStaff=data.staff.filter(s=>s.status!=='موقوف');const manualEmployee=document.getElementById("manualAttendanceEmployee"),manualSelected=manualEmployee?.value||"";if(manualEmployee){manualEmployee.innerHTML='<option value="">اختر الموظف</option>'+attendanceEligibleStaff.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+' — '+esc(s.job||"")+"</option>").join("");if(attendanceEligibleStaff.some(s=>String(s.id)===String(manualSelected)))manualEmployee.value=manualSelected;else if(attendanceEligibleStaff.length)manualEmployee.value=String(attendanceEligibleStaff[0].id);}
-const manualDate=document.getElementById("manualAttendanceDate");if(manualDate&&!manualDate.value)manualDate.value=todayKey;
+const manualDate=document.getElementById("manualAttendanceDate");if(manualDate&&!manualDate.value)manualDate.value=todayKey;renderBulkAttendanceEmployeeOptions();
 const attendanceHost=document.getElementById('attendanceTable');
 const attendanceSearch=String(document.getElementById('attendanceSearch')?.value||'').trim().toLocaleLowerCase('ar');
 const attendanceStatusFilter=document.getElementById('attendanceStatusFilter')?.value||'';
@@ -2417,6 +2434,124 @@ function drawCharts(){
 }
 function removeItem(group,id){if(!confirm('هل تريد حذف هذا السجل؟'))return;data[group]=data[group].filter(x=>x.id!==id);save();toast('تم حذف السجل')}
 async function markAttendance(id,date,v){if(!attendanceEditAllowed(id,date)){toast('لا يمكن تعديل هذا اليوم بسبب الإجازة أو تاريخ المباشرة أو لأنه تاريخ مستقبلي');return;}const old=getAttendanceRecord(date,id),keepTimes=['متأخر','حاضر'].includes(v),update={employeeId:String(id),status:v,checkIn:keepTimes?(old.checkIn||null):null,checkOut:keepTimes?(old.checkOut||null):null};const ok=await submitAttendanceUpdates(date,[update]);if(ok){render();toast('تم حفظ حالة اليوم في قاعدة البيانات');}}
+const BULK_ATTENDANCE_STATUSES=['حاضر','متأخر','غائب','راحة'];
+function bulkAttendanceDateList(){
+ const from=document.getElementById('bulkAttendanceFrom')?.value||'',to=document.getElementById('bulkAttendanceTo')?.value||'';
+ if(!from||!to||from>to)return [];
+ const start=new Date(from+'T12:00:00'),end=new Date(to+'T12:00:00'),days=[];
+ for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+  days.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));
+  if(days.length>31)return days;
+ }
+ return days;
+}
+function bulkAttendanceSelectedEmployees(){
+ return [...document.querySelectorAll('.bulk-attendance-employee:checked')].map(el=>String(el.value));
+}
+function renderBulkAttendanceEmployeeOptions(){
+ const host=document.getElementById('bulkAttendanceEmployeeList');if(!host)return;
+ const selected=new Set(bulkAttendanceSelectedEmployees()),employees=(data.staff||[]).filter(x=>x.status!=='موقوف');
+ host.innerHTML=employees.length?employees.map(x=>'<label class="flex items-center gap-2 rounded-lg border border-rose-100 px-3 py-2 text-sm"><input type="checkbox" class="bulk-attendance-employee" value="'+esc(x.id)+'" '+(selected.has(String(x.id))?'checked':'')+' onchange="renderBulkAttendanceMatrix()"><span class="font-bold">'+esc(x.name||'موظف بدون اسم')+'</span><small class="muted">'+esc(x.department||x.job||'')+'</small></label>').join(''):'<span class="muted text-xs">لا يوجد موظفون متاحون للتسجيل.</span>';
+ updateBulkAttendanceEmployeeCount();
+ const from=document.getElementById('bulkAttendanceFrom'),to=document.getElementById('bulkAttendanceTo');
+ const today=attendanceRiyadhToday();
+ if(from&&!from.value)from.value=today;
+ if(to&&!to.value)to.value=today;
+}
+function updateBulkAttendanceEmployeeCount(){
+ const n=bulkAttendanceSelectedEmployees().length,el=document.getElementById('bulkAttendanceEmployeeCount');
+ if(el)el.textContent=n?'تم تحديد '+n+' موظف':'لم يتم تحديد موظفين';
+}
+function toggleBulkAttendanceEmployees(checked){
+ document.querySelectorAll('.bulk-attendance-employee').forEach(el=>el.checked=checked);
+ updateBulkAttendanceEmployeeCount();renderBulkAttendanceMatrix();
+}
+function renderBulkAttendanceMode(){
+ const mode=document.getElementById('bulkAttendanceMode')?.value||'uniform';
+ document.getElementById('bulkAttendanceUniformWrap')?.classList.toggle('hidden',mode!=='uniform');
+ document.getElementById('bulkAttendanceMatrixWrap')?.classList.toggle('hidden',mode!=='multiple');
+ renderBulkAttendanceMatrix();
+}
+function renderBulkAttendanceMatrix(){
+ updateBulkAttendanceEmployeeCount();
+ const mode=document.getElementById('bulkAttendanceMode')?.value||'uniform',wrap=document.getElementById('bulkAttendanceMatrixWrap'),host=document.getElementById('bulkAttendanceMatrix');
+ if(wrap)wrap.classList.toggle('hidden',mode!=='multiple');
+ const ids=bulkAttendanceSelectedEmployees(),dates=bulkAttendanceDateList(),preview=document.getElementById('bulkAttendancePreview');
+ if(!dates.length){
+  if(host)host.innerHTML='<p class="muted text-sm p-3">حدد تاريخ بداية ونهاية صحيحين.</p>';
+  if(preview)preview.textContent='حدد فترة صحيحة لعرض المعاينة.';
+  return;
+ }
+ if(dates.length>31){
+  if(host)host.innerHTML='<p class="text-sm text-rose-700 p-3">الحد الأقصى للعملية الواحدة 31 يومًا. قسّم الفترة إلى أكثر من عملية.</p>';
+  if(preview)preview.textContent='الفترة المحددة أطول من 31 يومًا.';
+  return;
+ }
+ if(!ids.length){
+  if(host)host.innerHTML='<p class="muted text-sm p-3">حدد موظفًا واحدًا على الأقل.</p>';
+  if(preview)preview.textContent='حدد الموظفين والفترة لعرض معاينة التسجيلات.';
+  return;
+ }
+ if(mode==='multiple'&&host){
+  const previous=new Map([...host.querySelectorAll('[data-bulk-employee][data-bulk-date]')].map(el=>[el.dataset.bulkEmployee+'|'+el.dataset.bulkDate,el.value]));
+  host.innerHTML='<table><thead><tr><th>الموظف</th>'+dates.map(d=>'<th>'+d+'</th>').join('')+'</tr></thead><tbody>'+ids.map(id=>{
+   const employee=data.staff.find(x=>String(x.id)===id);
+   return '<tr><td class="font-bold">'+esc(employee?.name||'—')+'</td>'+dates.map(date=>{
+    const key=id+'|'+date,old=getAttendanceRecord(date,id),saved=previous.get(key),initial=BULK_ATTENDANCE_STATUSES.includes(old.status)?old.status:'حاضر',value=saved||initial;
+    return '<td><select class="field !min-w-28 !py-1 !px-2 text-xs" data-bulk-employee="'+esc(id)+'" data-bulk-date="'+date+'" aria-label="حالة '+esc(employee?.name||'')+' في '+date+'">'+BULK_ATTENDANCE_STATUSES.map(st=>'<option value="'+st+'" '+(value===st?'selected':'')+'>'+st+'</option>').join('')+'</select></td>';
+   }).join('')+'</tr>';
+  }).join('')+'</tbody></table>';
+  host.querySelectorAll('select[data-bulk-employee]').forEach(el=>el.addEventListener('change',updateBulkAttendancePreview));
+ }
+ updateBulkAttendancePreview();
+}
+function updateBulkAttendancePreview(){
+ const preview=document.getElementById('bulkAttendancePreview');if(!preview)return;
+ const ids=bulkAttendanceSelectedEmployees(),dates=bulkAttendanceDateList(),mode=document.getElementById('bulkAttendanceMode')?.value||'uniform';
+ if(!ids.length||!dates.length||dates.length>31){preview.textContent='حدد الموظفين وفترة لا تتجاوز 31 يومًا لعرض المعاينة.';return;}
+ const counts={};let total=0;
+ ids.forEach(id=>dates.forEach(date=>{
+  const status=mode==='uniform'?(document.getElementById('bulkAttendanceUniformStatus')?.value||'حاضر'):(document.querySelector('[data-bulk-employee="'+CSS.escape(id)+'"][data-bulk-date="'+date+'"]')?.value||'حاضر');
+  counts[status]=(counts[status]||0)+1;total++;
+ }));
+ const breakdown=Object.entries(counts).map(([status,count])=>'<span class="inline-flex rounded-full bg-white border border-rose-100 px-2 py-1 text-xs font-bold">'+esc(status)+': '+count+'</span>').join(' ');
+ preview.innerHTML='<b>معاينة قبل الحفظ:</b> '+ids.length+' موظف × '+dates.length+' يوم = <b>'+total+' تسجيل</b><div class="flex flex-wrap gap-2 mt-2">'+breakdown+'</div>';
+}
+async function saveBulkAttendance(){
+ const ids=bulkAttendanceSelectedEmployees(),dates=bulkAttendanceDateList(),mode=document.getElementById('bulkAttendanceMode')?.value||'uniform',button=document.getElementById('bulkAttendanceSaveBtn');
+ if(!ids.length){toast('حدد موظفًا واحدًا على الأقل');return;}
+ if(!dates.length||dates.length>31){toast('حدد فترة صحيحة لا تتجاوز 31 يومًا في العملية الواحدة');return;}
+ const employees=ids.map(id=>data.staff.find(x=>String(x.id)===id)).filter(Boolean);
+ const invalid=[];
+ ids.forEach(id=>dates.forEach(date=>{if(!attendanceEditAllowed(id,date))invalid.push({id,date});}));
+ if(invalid.length){
+  const first=invalid[0],name=data.staff.find(x=>String(x.id)===first.id)?.name||'موظف';
+  toast('تعذر الحفظ: '+invalid.length+' حالة غير مسموح بها. راجع '+name+' بتاريخ '+first.date+' (إجازة معتمدة أو قبل المباشرة أو تاريخ مستقبلي).');
+  return;
+ }
+ const modeStatus=document.getElementById('bulkAttendanceUniformStatus')?.value||'حاضر';
+ const grouped=dates.map(date=>({date,updates:ids.map(id=>{
+  const old=getAttendanceRecord(date,id),status=mode==='uniform'?modeStatus:(document.querySelector('[data-bulk-employee="'+CSS.escape(id)+'"][data-bulk-date="'+date+'"]')?.value||'حاضر');
+  const keepTimes=['حاضر','متأخر'].includes(status);
+  return {employeeId:id,status,checkIn:keepTimes?(old.checkIn||null):null,checkOut:keepTimes?(old.checkOut||null):null,note:old.note||''};
+ })}));
+ const conflicts=grouped.reduce((n,group)=>n+group.updates.filter(item=>{const old=getAttendanceRecord(group.date,item.employeeId);return !!(old.status||old.checkIn||old.checkOut||old.note);}).length,0);
+ const total=ids.length*dates.length,summary='سيتم تسجيل '+total+' حالة لـ '+employees.length+' موظف خلال '+dates.length+' يوم.\n'+(conflicts?'يوجد '+conflicts+' سجل سابق سيتم استبداله بعد التأكيد.\n':'لا توجد سجلات سابقة ضمن الاختيار.\n')+'هل تريد المتابعة؟';
+ if(!confirm(summary))return;
+ if(button){button.disabled=true;button.textContent='جارٍ الحفظ...';}
+ let savedDays=0;
+ try{
+  for(const group of grouped){
+   const ok=await submitAttendanceUpdates(group.date,group.updates);
+   if(!ok){toast('توقف الحفظ بعد '+savedDays+' يوم. راجع حالة الاتصال؛ الأيام المحفوظة لم يتم التراجع عنها.');return;}
+   savedDays++;
+  }
+  const month=document.getElementById('attendanceMonth');if(month)month.value=dates[dates.length-1].slice(0,7);
+  render();toast('تم حفظ '+total+' تسجيل حضور وانصراف جماعيًا بنجاح');
+ }finally{
+  if(button){button.disabled=false;button.textContent='معاينة وتسجيل الحالات المحددة';}
+ }
+}
 function resetManualAttendanceForm(){['manualAttendanceCheckIn','manualAttendanceCheckOut','manualAttendanceNote'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});const status=document.getElementById('manualAttendanceStatus');if(status)status.value='حاضر';}
 async function saveManualAttendance(){const id=document.getElementById('manualAttendanceEmployee')?.value,date=document.getElementById('manualAttendanceDate')?.value,status=document.getElementById('manualAttendanceStatus')?.value,checkIn=document.getElementById('manualAttendanceCheckIn')?.value||'',checkOut=document.getElementById('manualAttendanceCheckOut')?.value||'',note=document.getElementById('manualAttendanceNote')?.value.trim()||'';if(!id||!date||!status){toast('اختر الموظف والتاريخ والحالة أولاً');return}const employee=data.staff.find(x=>String(x.id)===String(id));if(!employee){toast('الموظف المحدد غير موجود');return}if(!attendanceEditAllowed(id,date)){toast('لا يمكن تسجيل حركة بتاريخ مستقبلي أو قبل المباشرة أو أثناء إجازة معتمدة');return}const ok=await submitAttendanceUpdates(date,[{employeeId:String(id),status,checkIn:checkIn||null,checkOut:checkOut||null,note}]);if(ok){const month=document.getElementById('attendanceMonth');if(month)month.value=date.slice(0,7);render();toast('تم حفظ تسجيل '+status+' للموظف '+employee.name+' في قاعدة البيانات');}}
 async function updateAttendance(id,date,field,value){
