@@ -48,17 +48,21 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
     const result = await getPool().query(
-      "SELECT payload->'menuItems' AS menu_items FROM bella_app_state WHERE id = $1",
+      "SELECT payload->'menuItems' AS menu_items, payload->'menuSections' AS menu_sections FROM bella_app_state WHERE id = $1",
       ["main"]
     );
     if (!result.rowCount) return res.status(503).json({ error: "قائمة المنيو غير متاحة حالياً." });
     const items = Array.isArray(result.rows[0].menu_items) ? result.rows[0].menu_items : [];
+    const builtins = [{ id: "bellaRose", name: "بيلا روز · القسم الأساسي" }, { id: "foods", name: "المأكولات" }];
+    const storedSections = Array.isArray(result.rows[0].menu_sections) ? result.rows[0].menu_sections : [];
+    const menuSections = [...builtins, ...storedSections.filter(section => section && typeof section.id === "string" && typeof section.name === "string" && section.name.trim())].filter((section, index, all) => all.findIndex(item => item.id === section.id) === index);
     return res.status(200).json({
+      menuSections,
       items: items
         .filter(item => item && item.id && item.name && Number.isFinite(Number(item.price)) && Number(item.price) >= 0)
         .map(item => ({
           id: String(item.id), name: String(item.name), category: String(item.category || ""),
-          price: Number(item.price), menuSection: item.menuSection === "foods" ? "foods" : "bellaRose",
+          price: Number(item.price), menuSection: String(item.menuSection || "bellaRose"),
           ...(typeof item.description === "string" ? { description: item.description } : {}),
           ...(typeof item.imageUrl === "string" ? { imageUrl: item.imageUrl } : {}),
           ...(typeof item.image === "string" ? { image: item.image } : {})
