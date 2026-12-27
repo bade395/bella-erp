@@ -163,7 +163,7 @@ module.exports = async function handler(req, res) {
     if (!body || typeof body !== "object" || Array.isArray(body)) return res.status(400).json({ error: "Invalid data" });
     // Preserve the complete application state, including purchasing and inventory modules.
     const payload = body;
-    if (Buffer.byteLength(JSON.stringify(payload), "utf8") > 2 * 1024 * 1024) return res.status(413).json({ error: "Data exceeds 2 MB" });
+    if (Buffer.byteLength(JSON.stringify(payload), "utf8") > 5 * 1024 * 1024) return res.status(413).json({ error: "Data exceeds 2 MB" });
     // Merge verified portal attendance atomically so a stale browser snapshot cannot erase it.
     const client = await db.connect();
     let result;
@@ -243,4 +243,4 @@ module.exports = async function handler(req, res) {
   }
 };
 
-module.exports.config = { api: { bodyParser: { sizeLimit: '3mb' } } };
+module.exports.config = { api: { bodyParser: { sizeLimit: '6mb' } } };
