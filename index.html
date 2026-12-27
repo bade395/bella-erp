@@ -1886,20 +1886,21 @@ function expenseSourceUnitPrice(expense,item){return expenseKnownSourceUnitPrice
 function syncWeshnaReadySettlementExpenses(){
  let changed=false;
  (data.transactions||[]).filter(x=>x.type==='expense'&&x.readySettlement===true&&x.sourceSaleId&&x.sourceMenuItemId).forEach(expense=>{
-  const meta=data.menuRecipeMeta?.[String(expense.sourceMenuItemId)]||{};
-  if(meta.productType!=='ready'||meta.readySource!=='مطعم وشنه')return;
+  const meta=data.menuRecipeMeta?.[String(expense.sourceMenuItemId)]||{},supplier=String(meta.readySource||'');
+  const discountPercent=Number(meta.supplierDiscountPercent??(supplier==='مطعم وشنه'?20:supplier==='مطعم هلا كباب'?25:0));
+  if(meta.productType!=='ready'||!['مطعم وشنه','مطعم هلا كباب'].includes(supplier)||!(discountPercent>0))return;
   const sale=(data.transactions||[]).find(x=>x.type==='income'&&String(x.id)===String(expense.sourceSaleId));
   if(!sale||!Array.isArray(sale.items))return;
   const saleLines=sale.items.filter(line=>String(line.menuItemId)===String(expense.sourceMenuItemId));
   const quantity=saleLines.reduce((sum,line)=>sum+Number(line.quantity||0),0);
   const sourceUnitPrice=quantity>0?Math.round(saleLines.reduce((sum,line)=>sum+Number(line.quantity||0)*Number(line.unitPrice||0),0)/quantity*100)/100:0;
-  const unitPrice=Math.round(sourceUnitPrice*.8*100)/100,amount=Math.round(quantity*unitPrice*100)/100;
+  const unitPrice=Math.round(sourceUnitPrice*(1-discountPercent/100)*100)/100,amount=Math.round(quantity*unitPrice*100)/100;
   if(!(quantity>0&&sourceUnitPrice>0))return;
   const description=meta.readyItemName||expense.items?.[0]?.description||'صنف جاهز';
-  const item={description,quantity,unitPrice,total:amount,menuItemId:meta.readyMenuItemId||'',sourceMenuItemId:String(expense.sourceMenuItemId),sourceUnitPrice,supplierDiscountPercent:20};
-  if(Number(expense.amount)!==amount||Number(expense.subtotal)!==amount||Number(expense.items?.[0]?.unitPrice)!==unitPrice||Number(expense.items?.[0]?.quantity)!==quantity||Number(expense.sourceUnitPrice)!==sourceUnitPrice||Number(expense.supplierDiscountPercent)!==20){
-   expense.amount=amount;expense.subtotal=amount;expense.discountAmount=0;expense.items=[item];expense.supplierDiscountPercent=20;expense.sourceUnitPrice=sourceUnitPrice;
-   expense.restaurantName='مطعم وشنه';expense.desc='تسوية صنف جاهز — '+description+' — خصم مورد 20% — فاتورة '+(sale.invoiceNo||sale.id);
+  const item={description,quantity,unitPrice,total:amount,menuItemId:meta.readyMenuItemId||'',sourceMenuItemId:String(expense.sourceMenuItemId),sourceUnitPrice,supplierDiscountPercent:discountPercent};
+  if(Number(expense.amount)!==amount||Number(expense.subtotal)!==amount||Number(expense.items?.[0]?.unitPrice)!==unitPrice||Number(expense.items?.[0]?.quantity)!==quantity||Number(expense.sourceUnitPrice)!==sourceUnitPrice||Number(expense.supplierDiscountPercent)!==discountPercent){
+   expense.amount=amount;expense.subtotal=amount;expense.discountAmount=0;expense.items=[item];expense.supplierDiscountPercent=discountPercent;expense.sourceUnitPrice=sourceUnitPrice;
+   expense.restaurantName=supplier;expense.desc='تسوية صنف جاهز — '+description+' — خصم مورد '+discountPercent+'% — فاتورة '+(sale.invoiceNo||sale.id);
    changed=true;
   }
  });
@@ -1907,16 +1908,16 @@ function syncWeshnaReadySettlementExpenses(){
 }
 function createReadyExpenseForSale(tx,menuId,line,meta){
  data.transactions=data.transactions||[];tx.readyExpenseSettlements=tx.readyExpenseSettlements||{};
- const settlementId=tx.readyExpenseSettlements[menuId];
- const quantity=Number(line.quantity||0),discountPercent=meta.readySource==='مطعم وشنه'?20:0,sourceUnitPrice=discountPercent?Number(line.unitPrice||meta.readyUnitPrice||0):Number(meta.readyUnitPrice||line.unitPrice||0),unitPrice=discountPercent?Math.round(sourceUnitPrice*.8*100)/100:sourceUnitPrice,amount=Math.round(quantity*unitPrice*100)/100;
+ const settlementId=tx.readyExpenseSettlements[menuId],source=meta.readySource||'مصدر يدوي';
+ const discountPercent=Number(meta.supplierDiscountPercent??(source==='مطعم وشنه'?20:source==='مطعم هلا كباب'?25:0));
+ const quantity=Number(line.quantity||0),sourceUnitPrice=Number(line.unitPrice??meta.readyUnitPrice??0),unitPrice=Math.round(sourceUnitPrice*(1-discountPercent/100)*100)/100,amount=Math.round(quantity*unitPrice*100)/100;
  if(!(quantity>0&&sourceUnitPrice>0&&unitPrice>0))return {created:false,error:true};
- const id=settlementId||'ready-settlement-'+String(tx.id)+'-'+String(menuId);
- const existing=data.transactions.find(x=>x.id===id);
+ const id=settlementId||'ready-settlement-'+String(tx.id)+'-'+String(menuId),existing=data.transactions.find(x=>x.id===id);
  const description=meta.readyItemName||line.itemName||'صنف جاهز',item={description,quantity,unitPrice,total:amount,menuItemId:meta.readyMenuItemId||'',sourceMenuItemId:menuId,sourceUnitPrice,supplierDiscountPercent:discountPercent};
- if(existing){existing.amount=amount;existing.subtotal=amount;existing.discountAmount=0;existing.items=[item];existing.supplierDiscountPercent=meta.readySource==='مطعم وشنه'?20:0;existing.sourceUnitPrice=sourceUnitPrice;existing.restaurantName=meta.readySource==='manual'?String(meta.readyVendorName||'مصدر آخر'):meta.readySource;existing.desc='تسوية صنف جاهز — '+description+(meta.readySource==='مطعم وشنه'?' — خصم مورد 20%':'')+' — فاتورة '+(tx.invoiceNo||tx.id);tx.readyExpenseSettlements[menuId]=id;return {created:false,exists:true};}
+ const supplierLabel=discountPercent?' — خصم مورد '+discountPercent+'%':'';
+ if(existing){existing.amount=amount;existing.subtotal=amount;existing.discountAmount=0;existing.items=[item];existing.supplierDiscountPercent=discountPercent;existing.sourceUnitPrice=sourceUnitPrice;existing.restaurantName=source==='manual'?String(meta.readyVendorName||'مصدر آخر'):source;existing.desc='تسوية صنف جاهز — '+description+supplierLabel+' — فاتورة '+(tx.invoiceNo||tx.id);tx.readyExpenseSettlements[menuId]=id;return {created:false,exists:true};}
  if(settlementId)delete tx.readyExpenseSettlements[menuId];
- const source=meta.readySource||'مصدر يدوي';
- const expense={id,type:'expense',date:tx.date||settlementDay(tx)||opsToday(),createdAt:new Date().toISOString(),category:'مصروفات تشغيلية – مطاعم متعاونة',paymentMethod:'نقدي',fundingSource:'إيراد المبيعات',desc:'تسوية صنف جاهز — '+description+(source==='مطعم وشنه'?' — خصم مورد 20%':'')+' — فاتورة '+(tx.invoiceNo||tx.id),restaurantName:source==='manual'?String(meta.readyVendorName||'مصدر آخر'):source,items:[item],subtotal:amount,discountAmount:0,amount,readySettlement:true,sourceSaleId:tx.id,sourceMenuItemId:menuId,supplierDiscountPercent:source==='مطعم وشنه'?20:0,sourceUnitPrice};
+ const expense={id,type:'expense',date:tx.date||settlementDay(tx)||opsToday(),createdAt:new Date().toISOString(),category:'مصروفات تشغيلية – مطاعم متعاونة',paymentMethod:'نقدي',fundingSource:'إيراد المبيعات',desc:'تسوية صنف جاهز — '+description+supplierLabel+' — فاتورة '+(tx.invoiceNo||tx.id),restaurantName:source==='manual'?String(meta.readyVendorName||'مصدر آخر'):source,items:[item],subtotal:amount,discountAmount:0,amount,readySettlement:true,sourceSaleId:tx.id,sourceMenuItemId:menuId,supplierDiscountPercent:discountPercent,sourceUnitPrice};
  data.transactions.push(expense);tx.readyExpenseSettlements[menuId]=id;return {created:true,exists:false};
 }
 function applyTransactionRecipeConsumption(tx){
@@ -2851,7 +2852,7 @@ document.getElementById('salesForm').addEventListener('submit',e=>{
 });
 document.getElementById('expenseCategory').addEventListener('change',()=>{toggleExpenseRestaurant();rebuildExpenseLines();});
 document.getElementById('expenseRestaurantName')?.addEventListener('change',()=>{toggleExpenseRestaurant();rebuildExpenseLines();});
-function isWeshnaExpense(){const f=document.getElementById('expensesForm');return f?.elements.category.value==='مصروفات تشغيلية – مطاعم متعاونة'&&f?.elements.restaurantName.value==='مطعم وشنه';}
+function isWeshnaExpense(){const f=document.getElementById('expensesForm');return f?.elements.category.value==='مصروفات تشغيلية – مطاعم متعاونة'&&['مطعم وشنه','مطعم هلا كباب'].includes(f?.elements.restaurantName.value);}
 function toggleExpenseRestaurant(){
  const f=document.getElementById('expensesForm'),restaurant=f.elements.category.value==='مصروفات تشغيلية – مطاعم متعاونة',tip=f.elements.category.value==='صرف بقشيش',other=restaurant&&f.elements.restaurantName.value==='other';
  document.getElementById('expenseRestaurantWrap').classList.toggle('hidden',!restaurant);f.elements.restaurantName.required=restaurant;
@@ -2863,7 +2864,7 @@ function toggleExpenseRestaurant(){
 }
 function expenseLineMarkup(line={}){
  const row=document.createElement('div');row.className='expense-line grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_90px_115px_115px_115px_115px_42px] gap-2 items-end rounded-xl border border-stone-200 p-3';
- const foods=(data.menuItems||[]).filter(x=>getMenuSection(x)==='foods');
+ const foods=(data.menuItems||[]).filter(x=>{const meta=data.menuRecipeMeta?.[String(x.id)]||{};return getMenuSection(x)==='foods'||(meta.productType==='ready'&&['مطعم وشنه','مطعم هلا كباب'].includes(meta.readySource));});
  const match=line.menuItemId?foods.find(x=>String(x.id)===String(line.menuItemId)):foods.find(x=>normalizeSalesSearch(x.name)===normalizeSalesSearch(line.description||''));
  const menuMode=isWeshnaExpense();
  const listId='expense-foods-'+crypto.randomUUID();
@@ -2873,7 +2874,7 @@ function expenseLineMarkup(line={}){
   :'<label class="text-xs font-bold">وصف البند<input class="field mt-1 expense-line-desc" placeholder="مثال: وجبات للموظفين" value="'+esc(line.description||'')+'" required></label>';
  const sourcePrice=Number(line.sourceUnitPrice||0),discountPercent=Number(line.supplierDiscountPercent||0),hasSupplierDiscount=sourcePrice>0&&discountPercent>0,discountValue=hasSupplierDiscount?Math.round(sourcePrice*discountPercent)/100:0,discountedPrice=hasSupplierDiscount?Math.round((sourcePrice-discountValue)*100)/100:(Number(line.unitPrice)||Number(match?.price)||0);
  const priceFields=hasSupplierDiscount
-  ?'<label class="text-xs font-bold">السعر قبل الخصم<input class="field mt-1 expense-line-source-display" type="number" value="'+sourcePrice.toFixed(2)+'" readonly></label><label class="text-xs font-bold">قيمة الخصم 20%<input class="field mt-1 expense-line-discount-display" type="number" value="'+discountValue.toFixed(2)+'" readonly></label><label class="text-xs font-bold">السعر بعد الخصم<input class="field mt-1 expense-line-price" type="number" value="'+discountedPrice.toFixed(2)+'" readonly></label>'
+  ?'<label class="text-xs font-bold">السعر قبل الخصم<input class="field mt-1 expense-line-source-display" type="number" value="'+sourcePrice.toFixed(2)+'" readonly></label><label class="text-xs font-bold">قيمة الخصم '+discountPercent+'%<input class="field mt-1 expense-line-discount-display" type="number" value="'+discountValue.toFixed(2)+'" readonly></label><label class="text-xs font-bold">السعر بعد الخصم<input class="field mt-1 expense-line-price" type="number" value="'+discountedPrice.toFixed(2)+'" readonly></label>'
   :'<label class="text-xs font-bold">السعر بعد الخصم<input class="field mt-1 expense-line-price" type="number" min="0" step="0.01" value="'+discountedPrice+'" required></label>';
  row.innerHTML=field+'<label class="text-xs font-bold">الكمية<input class="field mt-1 expense-line-qty" type="number" min="0.01" step="0.01" value="'+(Number(line.quantity)||1)+'" required></label>'+priceFields+'<label class="text-xs font-bold">الإجمالي<input class="field mt-1 expense-line-total bg-stone-50" readonly value="'+(Number(line.total)||Number(line.quantity||1)*discountedPrice).toFixed(2)+'"></label><button type="button" class="btn soft !px-2 !py-2 text-red-700" title="حذف البند" onclick="this.closest(&quot;.expense-line&quot;).remove();updateExpenseInvoiceTotal()">×</button><input type="hidden" class="expense-line-source-price" value="'+sourcePrice+'"><input type="hidden" class="expense-line-discount-percent" value="'+discountPercent+'">'
  const search=row.querySelector('.expense-line-menu-search');
