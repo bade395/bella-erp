@@ -314,61 +314,55 @@ module.exports = async function handler(req, res) {
       sale.stockConsumption[menuId] = true;
     }
 
-    // Automatically create exactly one Weshna expense for this completed cashier invoice.
-    // The expense is grouped by invoice, not by menu item, and is idempotent by sale ID.
+    // Automatically create one expense per external ready-food supplier for this completed invoice.
     const recipeMeta = payload.menuRecipeMeta && typeof payload.menuRecipeMeta === "object" ? payload.menuRecipeMeta : {};
-    const weshnaLines = [];
+    const supplierLines = new Map();
     for (const [menuId, quantity] of Object.entries(grouped)) {
       const meta = recipeMeta[menuId] || {};
-      if (meta.productType !== "ready" || meta.readySource !== "مطعم وشنه" || !(quantity > 0)) continue;
+      const supplierName = String(meta.readySource || "");
+      if (meta.productType !== "ready" || !["مطعم وشنه", "مطعم هلا كباب"].includes(supplierName) || !(quantity > 0)) continue;
+      const discountPercent = Number(meta.supplierDiscountPercent ?? (supplierName === "مطعم وشنه" ? 20 : 25));
+      if (!(discountPercent > 0 && discountPercent < 100)) continue;
       const sourceLine = items.find(item => String(item.menuItemId || "") === String(menuId));
-      // The supplier's base price is taken from the actual sales invoice line.
       const sourceUnitPrice = Number(sourceLine?.unitPrice ?? meta.readyUnitPrice ?? 0);
       if (!(sourceUnitPrice > 0)) continue;
-      const unitPrice = Math.round(sourceUnitPrice * 0.8 * 100) / 100;
+      const unitPrice = Math.round(sourceUnitPrice * (1 - discountPercent / 100) * 100) / 100;
       const lineAmount = Math.round(quantity * unitPrice * 100) / 100;
-      weshnaLines.push({
+      if (!supplierLines.has(supplierName)) supplierLines.set(supplierName, []);
+      supplierLines.get(supplierName).push({
         description: String(meta.readyItemName || sourceLine?.itemName || "صنف مأكولات"),
-        quantity,
-        unitPrice,
-        total: lineAmount,
+        quantity, unitPrice, total: lineAmount,
         menuItemId: String(meta.readyMenuItemId || menuId),
         sourceMenuItemId: String(menuId),
         sourceUnitPrice,
-        supplierDiscountPercent: 20
+        supplierDiscountPercent: discountPercent
       });
     }
-    let readyExpense = null;
-    if (weshnaLines.length) {
-      const expenseId = "ready-settlement-" + String(sale.id) + "-weshna";
-      const expenseAmount = Math.round(weshnaLines.reduce((sum, item) => sum + Number(item.total || 0), 0) * 100) / 100;
+    const readyExpenses = [];
+    for (const [supplierName, lines] of supplierLines.entries()) {
+      const suffix = supplierName === "مطعم وشنه" ? "weshna" : "hala-kebab";
+      const expenseId = "ready-settlement-" + String(sale.id) + "-" + suffix;
+      const expenseAmount = Math.round(lines.reduce((sum, item) => sum + Number(item.total || 0), 0) * 100) / 100;
       const priorExpense = (Array.isArray(payload.transactions) ? payload.transactions : []).find(item => String(item?.id || "") === expenseId);
-      readyExpense = {
+      const discountPercent = Number(lines[0]?.supplierDiscountPercent || 0);
+      const expense = {
         ...(priorExpense || {}),
-        id: expenseId,
-        type: "expense",
-        date,
+        id: expenseId, type: "expense", date,
         createdAt: priorExpense?.createdAt || new Date().toISOString(),
         category: "مصروفات تشغيلية – مطاعم متعاونة",
-        paymentMethod: "نقدي",
-        fundingSource: "إيراد المبيعات",
-        restaurantName: "مطعم وشنه",
-        desc: "فاتورة " + invoiceNo + " — طاولة " + (sale.tableNumber || "غير محددة") + " — الطلب " + (sale.desc || invoiceNo) + " — تسوية مأكولات وشنه (خصم مورد 20%)",
-        items: weshnaLines,
-        subtotal: expenseAmount,
-        discountAmount: 0,
-        amount: expenseAmount,
-        readySettlement: true,
-        readySettlementMode: "invoice",
-        sourceSaleId: sale.id,
-        sourceMenuItemIds: weshnaLines.map(item => item.sourceMenuItemId),
-        supplierDiscountPercent: 20
+        paymentMethod: "نقدي", fundingSource: "إيراد المبيعات",
+        restaurantName: supplierName,
+        desc: "فاتورة " + invoiceNo + " — طاولة " + (sale.tableNumber || "غير محددة") + " — الطلب " + (sale.desc || invoiceNo) + " — تسوية مأكولات " + supplierName + " (خصم مورد " + discountPercent + "%)",
+        items: lines, subtotal: expenseAmount, discountAmount: 0, amount: expenseAmount,
+        readySettlement: true, readySettlementMode: "invoice", sourceSaleId: sale.id,
+        sourceMenuItemIds: lines.map(item => item.sourceMenuItemId),
+        supplierDiscountPercent: discountPercent
       };
-      sale.readyExpenseSettlementId = expenseId;
+      readyExpenses.push(expense);
       sale.readyExpenseSettlements = sale.readyExpenseSettlements || {};
-      weshnaLines.forEach(item => { sale.readyExpenseSettlements[item.sourceMenuItemId] = expenseId; });
+      lines.forEach(item => { sale.readyExpenseSettlements[item.sourceMenuItemId] = expenseId; });
+      if (supplierName === "مطعم وشنه") sale.readyExpenseSettlementId = expenseId;
     }
-
     if (body.draftId) await client.query("DELETE FROM bella_cashier_open_invoices WHERE id = $1 AND owner_key = $2", [String(body.draftId), ownerKey]);
     if (body.draftId && linkedDraft) {
       const priorAuditState = await client.query("SELECT has_changes FROM bella_cashier_order_audit WHERE order_id = $1", [String(body.draftId)]);
@@ -377,7 +371,7 @@ module.exports = async function handler(req, res) {
       }
     }
     const nextTransactions = [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale];
-    if (readyExpense) {
+    for (const readyExpense of readyExpenses) {
       const existingExpenseIndex = nextTransactions.findIndex(item => String(item?.id || "") === String(readyExpense.id));
       if (existingExpenseIndex >= 0) nextTransactions[existingExpenseIndex] = readyExpense;
       else nextTransactions.push(readyExpense);
