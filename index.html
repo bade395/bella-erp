@@ -1575,7 +1575,7 @@ async function confirmHtmlMenuImport(){
  if(!failed){
   document.getElementById('menuHtmlPreview')?.classList.add('hidden');document.getElementById('menuUnifiedFile').value='';
   if(status)status.textContent='تم استيراد '+additions.length+' صنف بصوره. تم تخطي '+skipped+' صنف مكرر.';
-  toast('تم استيراد '+additions.length+' صنف إلى '+getMenuSectionLabel(activeMenuSection)');
+  toast('تم استيراد '+additions.length+' صنف إلى '+getMenuSectionLabel(activeMenuSection));
  }else{
   if(status)status.textContent='تم استيراد '+additions.length+' صنف بنجاح. '+failed+' يمكنك إعادة المحاولة لاستكمال الباقي.';
   toast('تم استيراد '+additions.length+' صنف؛ توقف الاستيراد عند تعذر رفع صورة.');
