@@ -897,7 +897,7 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
 <section id="recipes" class="page hiddenpage space-y-5"><div class="panel p-5 flex flex-wrap justify-between items-center gap-3"><div><h1 class="font-black text-2xl">وصفات المنيو واستهلاك المكونات</h1><p class="muted text-sm mt-1">إدارة وصفات المنتجات ومقادير المكونات ومراجعة الأصناف التي تحتاج تسوية — منفصلة عن شاشة الجرد وحركات المخزون</p></div><div class="flex flex-wrap gap-2"><button class="btn primary" onclick="openRecipeEditor()">＋ إعداد وصفة</button></div></div><div id="recipeSummary" class="grid sm:grid-cols-3 gap-3"></div><div class="panel p-5 space-y-3"><div class="flex flex-wrap justify-between items-center gap-2"><div><h3 class="font-black text-lg">دليل وصفات الأصناف</h3><p class="text-xs muted mt-1">اختر المنيو المطلوب لعرض وصفاته وإدارتها بشكل مستقل</p></div><input id="recipeSearch" class="field !w-full sm:!w-72" placeholder="ابحث عن صنف أو مكوّن..." oninput="renderRecipes()"></div><div class="flex flex-wrap gap-2" role="tablist" aria-label="تقسيم وصفات المنيو"><button id="recipeSectionBellaRose" class="btn primary" type="button" role="tab" aria-selected="true" onclick="setRecipeMenuSection('bellaRose')">وصفات منيو بيلا روز</button><button id="recipeSectionFoods" class="btn soft" type="button" role="tab" aria-selected="false" onclick="setRecipeMenuSection('foods')">وصفات منيو المأكولات</button></div><div id="recipeSectionHeading" class="text-sm font-bold text-rose-800">وصفات منيو بيلا روز</div><div id="recipeTable" class="tablewrap"></div></div></section>
 <section id="salesSettlement" class="page hiddenpage space-y-5"><div class="panel p-5 flex flex-wrap justify-between items-center gap-3"><div><h1 class="font-black text-2xl">تسوية المبيعات الجاهزة</h1><p class="muted text-sm mt-1">مراجعة الأصناف المباعة: الأصناف المحضّرة تُسوّى على المخزون، والأصناف الجاهزة تُسجّل كمصروفات تشغيلية للمطاعم المتعاونة، حسب الفترة المحددة.</p></div><button class="btn primary" type="button" onclick="settleFilteredPendingSales()">تسوية المبيعات الجاهزة للفترة</button></div><div class="panel p-4 space-y-3"><div class="flex flex-wrap items-end gap-3"><label class="text-sm font-bold">من تاريخ<input id="settlementFrom" class="field mt-1" type="date" onchange="renderPendingSettlements()"></label><label class="text-sm font-bold">إلى تاريخ<input id="settlementTo" class="field mt-1" type="date" onchange="renderPendingSettlements()"></label><button class="btn soft" type="button" onclick="setSettlementToday()">تاريخ اليوم</button><button class="btn soft" type="button" onclick="clearSettlementDates()">كل الأيام</button></div><div id="settlementSummary" class="grid sm:grid-cols-3 gap-3"></div></div><div class="panel p-5 space-y-3"><div><h3 class="font-black text-lg">الفواتير والأصناف التي تنتظر التسوية</h3><p class="text-xs muted mt-1">التسوية لا تعدّل قيمة الفاتورة أو المبيعات. الصنف الجاهز يُسجّل كمصروف تشغيلي مرتبط بفاتورة البيع مرة واحدة فقط، والصنف المحضّر يخصم مكوناته من المخزون.</p></div><div id="settlementTable" class="tablewrap"></div></div></section>
 <section id="menuManagement" class="page hiddenpage space-y-5">
- <div class="panel p-5 flex flex-wrap justify-between items-center gap-3"><div><h1 class="font-black text-2xl">إدارة المنيو والأسعار</h1><p class="muted text-sm mt-1">عدّل السعر الأساسي للصنف؛ سيُستخدم في الفواتير الجديدة وعند تعديل فاتورة محفوظة، دون تغيير الفواتير القديمة تلقائياً.</p></div><div class="soft rounded-xl px-4 py-2 text-sm font-bold">عدد الأصناف: <span id="menuManagementCount">0</span></div></div>
+ <div class="panel p-5 flex flex-wrap justify-between items-center gap-3"><div><h1 class="font-black text-2xl">إدارة المنيو والأسعار</h1><p class="muted text-sm mt-1">يمكنك تعديل الاسم والتصنيف والسعر والقسم والوصف والصورة لكل صنف، واستيراد Excel وHTML من خانة واحدة.</p></div><div class="soft rounded-xl px-4 py-2 text-sm font-bold">عدد الأصناف: <span id="menuManagementCount">0</span></div></div>
  <div class="panel p-5 space-y-4">
   <div class="flex items-center justify-between gap-3 flex-wrap"><div><h2 class="font-black text-lg">＋ إضافة منتج جديد</h2><p class="muted text-xs mt-1">أضف الصنف إلى المنيو ليظهر ضمن اختيارات الفواتير الجديدة.</p></div></div>
   <form id="newMenuItemForm" onsubmit="addMenuItem(event)" class="grid md:grid-cols-5 gap-3 items-end">
@@ -908,24 +908,7 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
    <button class="btn primary h-11" type="submit">＋ حفظ المنتج</button>
   </form>
  </div>
- <div class="panel p-5 space-y-4">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-   <div><h2 class="font-black text-lg">استيراد الأصناف من Excel</h2><p class="muted text-xs mt-1">حمّل النموذج، أضف أسماء المنتجات والتصنيفات والأسعار، ثم ارفع الملف لإضافتها دفعة واحدة.</p></div>
-   <button class="btn soft" type="button" onclick="downloadMenuExcelTemplate()">⬇ تحميل نموذج Excel</button>
-  </div>
-  <div class="grid md:grid-cols-[1fr_auto] gap-3 items-end">
-   <label class="text-sm font-bold">ملف Excel (.xlsx أو .xls)<input id="menuExcelFile" class="field mt-1" type="file" accept=".xlsx,.xls" onchange="importMenuExcel(event)"></label>
-   <span class="text-xs muted">الأعمدة المطلوبة: اسم المنتج، التصنيف، السعر (⃁)</span>
-  </div>
-  <p id="menuExcelStatus" class="text-sm muted" aria-live="polite">الاستيراد يضيف الأصناف الجديدة فقط، ولا يغيّر الأصناف أو الأسعار الموجودة.</p>
- </div>
- <div class="panel p-5 space-y-4">
-  <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-black text-lg">استيراد الأصناف من صفحة HTML</h2><p class="muted text-xs mt-1">اختر ملف HTML يحتوي على جدول أصناف بعناوين واضحة، ثم راجع المعاينة وحدد ما تريد إضافته.</p></div></div>
-  <label class="text-sm font-bold block">ملف صفحة HTML (.html أو .htm)<input id="menuHtmlFile" class="field mt-1" type="file" accept=".html,.htm,text/html" onchange="previewMenuHtmlImport(event)"></label>
-  <p id="menuHtmlStatus" class="text-sm muted" aria-live="polite">يدعم جدولًا يحتوي على أعمدة اسم المنتج والتصنيف والسعر، والقسم اختياري.</p>
-  <div id="menuHtmlPreview" class="hidden space-y-3"></div>
- </div>
- <div class="panel p-5 space-y-4">
+ <div class="panel p-5 space-y-4"><div class="flex justify-between items-center gap-3 flex-wrap"><div><h2 class="font-black text-lg">استيراد الأصناف — Excel أو HTML</h2><p class="muted text-xs mt-1">ارفع ملفًا واحدًا من النوعين، ثم حدد القسم الذي ستُضاف إليه الأصناف.</p></div><button class="btn soft" type="button" onclick="downloadMenuExcelTemplate()">⬇ تحميل نموذج Excel</button></div><label class="text-sm font-bold block">ملف الأصناف (.xlsx / .xls / .html / .htm)<input id="menuUnifiedFile" class="field mt-1" type="file" accept=".xlsx,.xls,.html,.htm,text/html" onchange="stageUnifiedMenuImport(event)"></label><div id="menuUnifiedTarget" class="hidden grid md:grid-cols-[1fr_auto] gap-3 items-end"><label class="text-sm font-bold">القسم الذي ستُضاف إليه الأصناف<select id="menuImportTarget" class="field mt-1"></select></label><button type="button" class="btn primary" onclick="confirmUnifiedMenuImport()">متابعة استيراد الملف</button></div><p id="menuUnifiedStatus" class="text-sm muted" aria-live="polite">بعد اختيار الملف حدد القسم ثم اضغط متابعة.</p><p id="menuExcelStatus" class="hidden"></p><p id="menuHtmlStatus" class="hidden"></p><div id="menuHtmlPreview" class="hidden space-y-3"></div></div><div class="panel p-5 space-y-4">
   <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-black text-lg">أقسام المنيو</h2><p class="muted text-xs mt-1">بيلا روز هو القسم الأساسي، ويمكنك إدارة أصناف المأكولات بشكل مستقل.</p></div></div>
   <div class="rounded-2xl border border-rose-100 bg-rose-50/60 p-4 space-y-3">
    <div><h3 class="font-black">＋ إنشاء قسم منيو جديد</h3><p class="muted text-xs mt-1">أنشئ أقسامًا حسب احتياجك، وستظل محفوظة ويمكنك إضافة الأصناف إليها لاحقًا دون تعديل الكود.</p></div>
@@ -948,7 +931,7 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
   <div id="menuManagementTable" class="tablewrap"></div>
   <div class="flex flex-wrap justify-between items-center gap-3 border-t pt-4"><span class="text-xs muted">تعديلات الأسعار لا تُطبق إلا بعد الضغط على حفظ الأسعار.</span><button class="btn primary" onclick="saveMenuPrices()">حفظ الأسعار الجديدة</button></div>
  </div>
-</section>
+<div id="menuItemEditor" class="hidden fixed inset-0 z-[90] bg-black/60 p-3 items-center justify-center" role="dialog" aria-modal="true"><form id="menuItemEditorForm" class="panel w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 space-y-4" onsubmit="saveMenuItemEditor(event)"><div class="flex justify-between items-center"><h2 class="font-black text-xl">تعديل بيانات الصنف بالكامل</h2><button type="button" class="btn soft" onclick="closeMenuItemEditor()">إغلاق ✕</button></div><input type="hidden" name="id"><div class="grid sm:grid-cols-2 gap-3"><label class="text-sm font-bold">اسم الصنف<input class="field mt-1" name="name" maxlength="120" required></label><label class="text-sm font-bold">التصنيف<input class="field mt-1" name="category" maxlength="80" required></label><label class="text-sm font-bold">السعر<input class="field mt-1" name="price" type="number" min="0" step=".01" required></label><label class="text-sm font-bold">قسم المنيو<select class="field mt-1" name="menuSection" id="menuItemEditorSection"></select></label><label class="text-sm font-bold sm:col-span-2">الوصف<textarea class="field mt-1" name="description" rows="3"></textarea></label><label class="text-sm font-bold sm:col-span-2">رابط الصورة<input class="field mt-1" name="imageUrl" type="url"></label></div><div class="flex justify-end gap-2 border-t pt-3"><button type="button" class="btn soft" onclick="closeMenuItemEditor()">إلغاء</button><button class="btn primary">حفظ التعديلات</button></div></form></div></section>
 <section id="shiftHandover" class="page hiddenpage space-y-5">
 <div class="panel p-5 flex flex-wrap justify-between items-center gap-3"><div><h1 class="font-black text-2xl">تسليم الشفت والإغلاق</h1><p class="muted text-sm mt-1">توثيق النقدية والطلبات المفتوحة والنواقص والملاحظات، ومراجعة قائمة إغلاق الموقع</p></div><button class="btn soft" onclick="printShiftHandover()">طباعة سجل التسليم</button></div>
 <div class="panel p-5"><div class="flex flex-wrap items-center justify-between gap-2 mb-4"><div><h2 class="font-black text-lg">استلام وتسليم الشفت</h2><p class="muted text-xs mt-1">بيانات الموظفين والتاريخ وحركة النقدي تُجهّز تلقائيًا من النظام، وتدخل فقط ما يحتاج مراجعة فعلية.</p></div><button type="button" class="btn soft" onclick="refreshShiftHandoverAutoData()">↻ تحديث بيانات النظام</button></div><div id="shiftAutoSummary" class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-4"></div><form id="shiftHandoverForm" class="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -1288,7 +1271,9 @@ function renderMenuSectionControls(){
  if(tabs)tabs.innerHTML=sections.map(section=>'<button type="button" role="tab" aria-selected="'+String(section.id===activeMenuSection)+'" class="btn '+(section.id===activeMenuSection?'primary':'soft')+'" onclick="setMenuSection(\''+esc(section.id)+'\')">'+esc(section.name)+'</button>').join('');
  const select=document.getElementById('newMenuItemSection');
  if(select){const current=select.value||activeMenuSection;select.innerHTML=sections.map(section=>'<option value="'+esc(section.id)+'">'+esc(section.name)+'</option>').join('');select.value=sections.some(section=>section.id===current)?current:activeMenuSection;}
- const move=document.getElementById('menuMoveTarget');
+ const target=document.getElementById('menuImportTarget');if(target){const current=target.value||activeMenuSection;target.innerHTML=sections.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');target.value=sections.some(x=>x.id===current)?current:activeMenuSection;}
+  const editor=document.getElementById('menuItemEditorSection');if(editor){const current=editor.value;editor.innerHTML=sections.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');if(sections.some(x=>x.id===current))editor.value=current;}
+  const move=document.getElementById('menuMoveTarget');
  if(move){const targets=sections.filter(section=>section.id!==activeMenuSection);move.innerHTML=targets.map(section=>'<option value="'+esc(section.id)+'">'+esc(section.name)+'</option>').join('');move.disabled=!targets.length;}
  const heading=document.getElementById('menuSectionHeading');if(heading)heading.textContent='أصناف '+getMenuSectionLabel(activeMenuSection);
 }
@@ -1345,6 +1330,23 @@ async function shareSelectedMenuHtml(){
 }
 function updateMenuSelectionCount(){const n=getSelectedMenuItemIds().length,el=document.getElementById('menuSelectedCount');if(el)el.textContent=n?'تم تحديد '+n+' صنف':'لم يتم تحديد أصناف';}
 function toggleAllMenuItems(checked){document.querySelectorAll('[data-menu-select-id]').forEach(x=>x.checked=checked);updateMenuSelectionCount();}
+function openMenuItemEditor(id){const item=data.menuItems.find(x=>String(x.id)===String(id));if(!item)return;renderMenuSectionControls();const m=document.getElementById('menuItemEditor'),f=document.getElementById('menuItemEditorForm');f.elements.id.value=item.id;f.elements.name.value=item.name||'';f.elements.category.value=item.category||'';f.elements.price.value=Number(item.price||0);f.elements.menuSection.value=getMenuSection(item);f.elements.description.value=item.description||item.details||'';f.elements.imageUrl.value=item.imageUrl||item.image||'';m.classList.remove('hidden');m.classList.add('flex');}
+function closeMenuItemEditor(){const m=document.getElementById('menuItemEditor');m.classList.add('hidden');m.classList.remove('flex');}
+function saveMenuItemEditor(e){e.preventDefault();const f=e.currentTarget,item=data.menuItems.find(x=>String(x.id)===String(f.elements.id.value));if(!item)return;const name=f.elements.name.value.trim(),category=f.elements.category.value.trim(),price=Number(f.elements.price.value),section=f.elements.menuSection.value;if(!name||!category||!Number.isFinite(price)||price<0){toast('راجع الاسم والتصنيف والسعر');return;}if(data.menuItems.some(x=>String(x.id)!==String(item.id)&&getMenuSection(x)===section&&normalizeSalesSearch(x.name)===normalizeSalesSearch(name)&&normalizeSalesSearch(x.category)===normalizeSalesSearch(category))){toast('يوجد صنف مطابق في القسم المحدد');return;}Object.assign(item,{name,category,price,menuSection:section});const d=f.elements.description.value.trim();if(d){item.description=d;item.details=d;}else{delete item.description;delete item.details;}const image=f.elements.imageUrl.value.trim();if(image){item.imageUrl=image;item.image=image;}else if(!item.imageFileId){delete item.imageUrl;delete item.image;}save();closeMenuItemEditor();activeMenuSection=section;renderMenuManagement();renderSalesMenuOptions();toast('تم حفظ جميع بيانات الصنف');}
+function stageUnifiedMenuImport(event){
+ const file=event.currentTarget.files?.[0];if(!file)return;renderMenuSectionControls();document.getElementById('menuUnifiedTarget').classList.remove('hidden');
+ document.getElementById('menuUnifiedStatus').textContent='تم اختيار '+file.name+'. اختر القسم المستهدف ثم اضغط متابعة استيراد الملف.';
+}
+function confirmUnifiedMenuImport(){
+ const input=document.getElementById('menuUnifiedFile'),file=input.files?.[0];if(!file)return;
+ const target=String(document.getElementById('menuImportTarget')?.value||activeMenuSection);
+ if(!ensureMenuSections().some(x=>x.id===target)){toast('اختر قسمًا صحيحًا');return;}
+ activeMenuSection=target;renderMenuSectionControls();
+ document.getElementById('menuUnifiedStatus').textContent='جارٍ قراءة الملف لإضافته إلى «'+getMenuSectionLabel(target)+'».';
+ if(/\.xlsx?$/.test(file.name.toLowerCase()))importMenuExcel({currentTarget:input});
+ else if(/\.html?$/.test(file.name.toLowerCase())||file.type==='text/html')previewMenuHtmlImport({currentTarget:input});
+ else document.getElementById('menuUnifiedStatus').textContent='نوع الملف غير مدعوم.';
+}
 function renderMenuManagement(){
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
  renderMenuSectionControls();
@@ -1353,7 +1355,7 @@ function renderMenuManagement(){
  const filtered=sectionItems.filter(x=>!query||normalizeSalesSearch(x.name).includes(query)||normalizeSalesSearch(x.category).includes(query));
  const count=document.getElementById('menuManagementCount');if(count)count.textContent=sectionItems.length;
  const host=document.getElementById('menuManagementTable');if(!host)return;
- host.innerHTML=table(['تحديد','الصورة','الصنف','التصنيف','السعر الحالي (⃁)','السعر الجديد (⃁)'],filtered.map(x=>'<tr><td><input type="checkbox" data-menu-select-id="'+esc(x.id)+'" aria-label="تحديد '+esc(x.name)+'" onchange="updateMenuSelectionCount()"></td><td><div class="flex items-center gap-2 min-w-44">'+(x.imageUrl||x.image?'<img src="'+esc(x.imageUrl||x.image)+'" alt="" class="w-14 h-14 rounded-xl object-cover border">':'<span class="w-14 h-14 rounded-xl grid place-items-center bg-rose-50 text-2xl">🌹</span>')+'<label class="btn soft text-xs cursor-pointer whitespace-nowrap">'+(x.imageUrl||x.image?'تغيير الصورة':'رفع صورة')+'<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" class="hidden" onchange="uploadMenuItemImage(event,\''+esc(x.id)+'\')"></label>'+(x.imageFileId?'<button type="button" class="text-xs text-red-600" onclick="removeMenuItemImage(\''+esc(x.id)+'\')">حذف</button>':'')+'</div></td><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category||'—')+'</td><td>'+money(x.price)+'</td><td><input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(x.id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'"></td></tr>'));
+ host.innerHTML=table(['تحديد','الصورة','الصنف','التصنيف','السعر الحالي (⃁)','السعر الجديد (⃁)','التحكم'],filtered.map(x=>'<tr><td><input type="checkbox" data-menu-select-id="'+esc(x.id)+'" aria-label="تحديد '+esc(x.name)+'" onchange="updateMenuSelectionCount()"></td><td><div class="flex items-center gap-2 min-w-44">'+(x.imageUrl||x.image?'<img src="'+esc(x.imageUrl||x.image)+'" alt="" class="w-14 h-14 rounded-xl object-cover border">':'<span class="w-14 h-14 rounded-xl grid place-items-center bg-rose-50 text-2xl">🌹</span>')+'<label class="btn soft text-xs cursor-pointer whitespace-nowrap">'+(x.imageUrl||x.image?'تغيير الصورة':'رفع صورة')+'<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" class="hidden" onchange="uploadMenuItemImage(event,\''+esc(x.id)+'\')"></label>'+(x.imageFileId?'<button type="button" class="text-xs text-red-600" onclick="removeMenuItemImage(\''+esc(x.id)+'\')">حذف</button>':'')+'</div></td><td class="font-bold">'+esc(x.name)+'</td><td>'+esc(x.category||'—')+'</td><td>'+money(x.price)+'</td><td><input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(x.id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'"></td><td><button type="button" class="btn soft text-xs" data-menu-edit-id="'+esc(x.id)+'" onclick="openMenuItemEditor(this.dataset.menuEditId)">✎ تعديل كل البيانات</button></td></tr>'));
  const all=document.getElementById('menuSelectAll');if(all)all.checked=false;
  updateMenuSelectionCount();
 }
@@ -1401,7 +1403,7 @@ function downloadMenuExcelTemplate(){
  XLSX.writeFile(book,'Bella-ERP-Menu-Template.xlsx');
 }
 async function importMenuExcel(event){
- const input=event.currentTarget,status=document.getElementById('menuExcelStatus');
+ const input=event.currentTarget,status=document.getElementById('menuUnifiedStatus')||document.getElementById('menuExcelStatus');
  const file=input.files&&input.files[0];
  if(!file)return;
  const report=(message,ok=false)=>{if(status){status.textContent=message;status.className='text-sm '+(ok?'text-emerald-700':'text-rose-700');}};
@@ -1427,9 +1429,8 @@ async function importMenuExcel(event){
    const rawPrice=row[priceIndex],price=typeof rawPrice==='number'?rawPrice:Number(String(rawPrice??'').replace(/,/g,'').trim());
    if(!name&&!category&&(rawPrice===''||rawPrice==null))continue;
    if(!name||!category||!Number.isFinite(price)||price<0){invalid++;continue;}
-   const rawSection=sectionIndex>=0?String(row[sectionIndex]??'').trim():'';
-   const normalizedSection=normalizeSalesSearch(rawSection);
-   const menuSection=rawSection?resolveMenuSectionId(rawSection,activeMenuSection):activeMenuSection;
+   const menuSection=activeMenuSection;
+
    const key=menuSection+'|'+normalizeSalesSearch(name)+'|'+normalizeSalesSearch(category);
    if(seen.has(key)){skipped++;continue;}
    seen.add(key);additions.push({id:crypto.randomUUID(),name,category,price,menuSection});
@@ -1490,7 +1491,7 @@ async function removeMenuItemImage(id){
  }catch(error){toast(error.message||'تعذر حذف الصورة');}
 }
 function previewMenuHtmlImport(event){
- const input=event.currentTarget,file=input.files?.[0],status=document.getElementById('menuHtmlStatus'),host=document.getElementById('menuHtmlPreview');
+ const input=event.currentTarget,file=input.files?.[0],status=document.getElementById('menuUnifiedStatus'),host=document.getElementById('menuHtmlPreview');
  if(!file)return;pendingHtmlMenuItems=[];
  const report=(message,ok=false)=>{status.textContent=message;status.className='text-sm '+(ok?'text-emerald-700':'text-rose-700');};
  try{
@@ -1510,7 +1511,7 @@ function previewMenuHtmlImport(event){
        const raw=rawPrice.replace(/[٠-٩۰-۹]/g,ch=>String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)%10)).replace(/[^0-9.\\-]/g,'');
        const price=Number(raw),src=card.querySelector('img')?.getAttribute('src')||'';
        if(!name||!Number.isFinite(price)||price<0)continue;
-       parsed.push({name,category,price,menuSection:'foods',...(src.startsWith('data:image/')?{imageData:src}:{})});
+       parsed.push({name,category,price,menuSection:activeMenuSection,...(src.startsWith('data:image/')?{imageData:src}:{})});
       }
      }
     }else{
@@ -1527,7 +1528,7 @@ function previewMenuHtmlImport(event){
        const cellText=i=>String(cells[i]?.textContent||'').trim(),name=cellText(ni),category=cellText(ci);
        const raw=cellText(pi).replace(/[٠-٩۰-۹]/g,ch=>String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)%10)).replace(/[^0-9.\\-]/g,''),price=Number(raw);
        if(!name||!category||!Number.isFinite(price)||price<0)continue;
-       const rawSection=si>=0?cellText(si):'',menuSection=rawSection?resolveMenuSectionId(rawSection,activeMenuSection):activeMenuSection;
+       const menuSection=activeMenuSection;
        const img=tr.querySelector('img')?.getAttribute('src')||'',imageUrl=img.toLowerCase().startsWith('https://')?img:'';
        parsed.push({name,category,price,menuSection,...(imageUrl?{imageUrl,image:imageUrl}:{})});
       }
@@ -1547,13 +1548,13 @@ async function confirmHtmlMenuImport(){
  if(!Array.isArray(data.menuItems))data.menuItems=[];
  const seen=new Set(data.menuItems.map(x=>getMenuSection(x)+'|'+normalizeSalesSearch(x.name)+'|'+normalizeSalesSearch(x.category)));
  const additions=[];let skipped=0,failed='';
- const status=document.getElementById('menuHtmlStatus'),button=document.querySelector('#menuHtmlPreview button');
+ const status=document.getElementById('menuUnifiedStatus')||document.getElementById('menuUnifiedStatus'),button=document.querySelector('#menuHtmlPreview button');
  if(button){button.disabled=true;button.textContent='جارٍ استيراد الأصناف ورفع الصور…';}
  try{
   for(let i=0;i<chosen.length;i++){
-   const source=chosen[i],key=source.menuSection+'|'+normalizeSalesSearch(source.name)+'|'+normalizeSalesSearch(source.category);
+   const source=chosen[i],target=activeMenuSection,key=target+'|'+normalizeSalesSearch(source.name)+'|'+normalizeSalesSearch(source.category);
    if(seen.has(key)){skipped++;continue;}
-   const item={id:crypto.randomUUID(),name:source.name,category:source.category,price:source.price,menuSection:source.menuSection};
+   const item={id:crypto.randomUUID(),name:source.name,category:source.category,price:source.price,menuSection:target};
    if(source.imageUrl){item.imageUrl=source.imageUrl;item.image=source.imageUrl;}
    if(source.imageData){
     const blob=await (await fetch(source.imageData)).blob();
@@ -1572,9 +1573,9 @@ async function confirmHtmlMenuImport(){
  }
  if(button){button.disabled=false;button.textContent='＋ إعادة محاولة استيراد الباقي';}
  if(!failed){
-  document.getElementById('menuHtmlPreview')?.classList.add('hidden');document.getElementById('menuHtmlFile').value='';
+  document.getElementById('menuHtmlPreview')?.classList.add('hidden');document.getElementById('menuUnifiedFile').value='';
   if(status)status.textContent='تم استيراد '+additions.length+' صنف بصوره. تم تخطي '+skipped+' صنف مكرر.';
-  toast('تم استيراد '+additions.length+' صنف للمأكولات بصورها');
+  toast('تم استيراد '+additions.length+' صنف إلى '+getMenuSectionLabel(activeMenuSection));
  }else{
   if(status)status.textContent='تم استيراد '+additions.length+' صنف بنجاح. '+failed+' يمكنك إعادة المحاولة لاستكمال الباقي.';
   toast('تم استيراد '+additions.length+' صنف؛ توقف الاستيراد عند تعذر رفع صورة.');
