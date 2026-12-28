@@ -1429,7 +1429,7 @@ async function importMenuExcel(event){
    const rawPrice=row[priceIndex],price=typeof rawPrice==='number'?rawPrice:Number(String(rawPrice??'').replace(/,/g,'').trim());
    if(!name&&!category&&(rawPrice===''||rawPrice==null))continue;
    if(!name||!category||!Number.isFinite(price)||price<0){invalid++;continue;}
-   const rawSection=sectionIndex>=0?String(row[sectionIndex]??'').trim():'';
+   const menuSection=activeMenuSection;
    const normalizedSection=normalizeSalesSearch(rawSection);
    const menuSection=rawSection?resolveMenuSectionId(rawSection,activeMenuSection):activeMenuSection;
    const key=menuSection+'|'+normalizeSalesSearch(name)+'|'+normalizeSalesSearch(category);
@@ -1553,7 +1553,7 @@ async function confirmHtmlMenuImport(){
  if(button){button.disabled=true;button.textContent='جارٍ استيراد الأصناف ورفع الصور…';}
  try{
   for(let i=0;i<chosen.length;i++){
-   const source=chosen[i],key=source.menuSection+'|'+normalizeSalesSearch(source.name)+'|'+normalizeSalesSearch(source.category);
+   const source=chosen[i],target=activeMenuSection,key=target+'|'+normalizeSalesSearch(source.name)+'|'+normalizeSalesSearch(source.category);
    if(seen.has(key)){skipped++;continue;}
    const item={id:crypto.randomUUID(),name:source.name,category:source.category,price:source.price,menuSection:target};
    if(source.imageUrl){item.imageUrl=source.imageUrl;item.image=source.imageUrl;}
@@ -1574,9 +1574,9 @@ async function confirmHtmlMenuImport(){
  }
  if(button){button.disabled=false;button.textContent='＋ إعادة محاولة استيراد الباقي';}
  if(!failed){
-  document.getElementById('menuHtmlPreview')?.classList.add('hidden');document.getElementById('menuHtmlFile').value='';
+  document.getElementById('menuHtmlPreview')?.classList.add('hidden');document.getElementById('menuUnifiedFile').value='';
   if(status)status.textContent='تم استيراد '+additions.length+' صنف بصوره. تم تخطي '+skipped+' صنف مكرر.';
-  toast('تم استيراد '+additions.length+' صنف للمأكولات بصورها');
+  toast('تم استيراد '+additions.length+' صنف إلى '+getMenuSectionLabel(activeMenuSection)');
  }else{
   if(status)status.textContent='تم استيراد '+additions.length+' صنف بنجاح. '+failed+' يمكنك إعادة المحاولة لاستكمال الباقي.';
   toast('تم استيراد '+additions.length+' صنف؛ توقف الاستيراد عند تعذر رفع صورة.');
