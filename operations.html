@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Tajawal:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/bella-roses-theme.css?v=1">
 </head><body>
-<header class="top"><div><div class="brand" id="stationTitle">BELLA ROSE · إدارة التشغيل</div><div class="sub" id="stationSubtitle">متابعة الطلبات ومراحل التجهيز والتقديم</div></div><div class="toolbar"><input id="employeeName" class="field" placeholder="اسم الموظف المسؤول" autocomplete="name"><span id="updated" class="sub">جارٍ الاتصال...</span></div></header>
+<header class="top"><div><div class="brand" id="stationTitle">BELLA ROSE · إدارة التشغيل</div><div class="sub" id="stationSubtitle">متابعة الطلبات ومراحل التجهيز والتقديم</div></div><div class="toolbar"><input id="employeeName" class="field" placeholder="اسم الموظف المسؤول" autocomplete="name"><span id="updated" class="sub">جارٍ الاتصال...</span><button id="enableAutoPrint" class="btn soft" type="button" style="white-space:nowrap">تفعيل الطباعة التلقائية</button><button id="testAutoPrint" class="btn soft" type="button" style="white-space:nowrap">اختبار الطابعة</button><span id="printStatus" class="sub">الطباعة غير مفعلة</span></div></header>
 <main class="wrap"><div class="hint">يتم توزيع الأصناف تلقائيًا حسب تصنيف المنيو. الطلبات الأقدم تظهر أولًا، وملاحظات كل صنف تظهر أسفله.</div>
 <section class="stats"><div class="stat"><span>قيد التجهيز</span><b id="pending">0</b></div><div class="stat good"><span>جاهز</span><b id="ready">0</b></div><div class="stat warn"><span>تجاوز الزمن المستهدف</span><b id="overdue">0</b></div><div class="stat"><span id="fourthLabel">بانتظار الويتر</span><b id="fourth">0</b></div></section>
 <section id="orders" class="grid"><div class="empty">جارٍ تحميل الطلبات...</div></section></main><footer class="footer">BELLA ROSE · OPERATIONS WORKSPACE</footer>
@@ -33,9 +33,90 @@ function render(data){
   return '<article class="card"><div class="table">'+(o.tableNumber?'طاولة '+esc(o.tableNumber):'طلب كاشير')+'</div><div class="meta">فاتورة '+esc(o.invoiceNo||'—')+' · وقت الوصول '+fmt(o.createdAt)+' · '+(o.source==='qr-table'?'طلب QR':'طلب كاشير')+'</div>'+lines+'</article>';
  }).join('');
 }
-async function load(){if(!config[station])return;try{const r=await fetch('/api/table-orders?action=operations-orders&station='+encodeURIComponent(station)+'&access='+encodeURIComponent(access),{cache:'no-store'}),j=await r.json();if(!r.ok)throw Error(j.error||'تعذر تحميل الطلبات');render(j);}catch(e){$('orders').innerHTML='<div class="error">'+esc(e.message)+'</div>';}}
+
+const AUTO_PRINT_KEY='bellaBaristaAutoPrintStateV1';
+function readPrintState(){try{return JSON.parse(localStorage.getItem(AUTO_PRINT_KEY)||'null')||{initialized:false,seen:[],queue:[],printed:[]};}catch{return {initialized:false,seen:[],queue:[],printed:[]};}}
+function savePrintState(s){try{localStorage.setItem(AUTO_PRINT_KEY,JSON.stringify(s));}catch{}}
+function printEnabled(){try{return localStorage.getItem('bellaBaristaAutoPrintEnabled')==='1';}catch{return false;}}
+function setPrintStatus(message){const el=$('printStatus');if(el)el.textContent=message;}
+function wrapCanvasText(ctx,text,maxWidth){const words=String(text||'').split(/\s+/),lines=[];let line='';for(const word of words){const test=line?line+' '+word:word;if(line&&ctx.measureText(test).width>maxWidth){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);return lines;}
+async function buildBaristaRaster(order){
+ await (document.fonts?.ready||Promise.resolve());
+ const width=576,pad=24,lineGap=12;
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ const rows=[];
+ const add=(text,size=25,bold=true,gap=8)=>{ctx.font=(bold?'700 ':'400 ')+size+'px Tajawal, Arial';const lines=wrapCanvasText(ctx,text,width-pad*2);rows.push({lines,size,bold,gap});};
+ add('BELLA ROSES · BARISTA',30,true,12);
+ add('طلب مشروبات',27,true,14);
+ add('رقم الطلب: '+(order.invoiceNo||'—'),23,true,7);
+ add((order.tableNumber?'الطاولة: '+order.tableNumber:'طلب بدون طاولة'),23,true,7);
+ add('وقت الوصول: '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}).format(new Date(order.createdAt||Date.now())),19,false,12);
+ rows.push({rule:true,gap:12});
+ for(const item of (order.items||[])){
+  add(String(item.itemName||'صنف')+'  × '+String(item.quantity||1),26,true,5);
+  if(item.note)add('ملاحظة: '+String(item.note),21,false,12);
+  else rows.push({gap:8});
+ }
+ rows.push({rule:true,gap:10});
+ add('يرجى بدء التجهيز فور استلام الطلب',19,true,12);
+ let height=24;
+ for(const row of rows){if(row.rule)height+=2+row.gap;else height+=row.lines.length*(row.size+lineGap)+row.gap;}
+ height+=24;
+ canvas.width=width;canvas.height=height;
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.fillStyle='#000';ctx.textBaseline='top';
+ let y=16;
+ for(const row of rows){
+  if(row.rule){ctx.fillRect(pad,y,width-pad*2,2);y+=2+row.gap;continue;}
+  ctx.font=(row.bold?'700 ':'400 ')+row.size+'px Tajawal, Arial';ctx.textAlign='right';ctx.direction='rtl';
+  for(const line of row.lines){ctx.fillText(line,width-pad,y);y+=row.size+lineGap;}
+  y+=row.gap;
+ }
+ const image=ctx.getImageData(0,0,width,height).data,bytesPerRow=width/8;
+ const raster=new Uint8Array(bytesPerRow*height);
+ for(let yy=0;yy<height;yy++)for(let xx=0;xx<width;xx++){const p=(yy*width+xx)*4;if(image[p]<180&&image[p+1]<180&&image[p+2]<180)raster[yy*bytesPerRow+(xx>>3)]|=0x80>>(xx&7);}
+ const xL=bytesPerRow&255,xH=(bytesPerRow>>8)&255,yL=height&255,yH=(height>>8)&255;
+ const out=new Uint8Array(2+8+raster.length+4);let k=0;
+ out[k++]=0x1b;out[k++]=0x40;
+ out[k++]=0x1d;out[k++]=0x76;out[k++]=0x30;out[k++]=0;out[k++]=xL;out[k++]=xH;out[k++]=yL;out[k++]=yH;
+ out.set(raster,k);k+=raster.length;out[k++]=0x0a;out[k++]=0x0a;out[k++]=0x0a;out[k++]=0x0a;
+ return out.subarray(0,k);
+}
+function bytesToBase64(bytes){let binary='';const chunk=0x8000;for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+chunk,bytes.length)));return btoa(binary);}
+async function sendBaristaTicket(order){
+ const bytes=await buildBaristaRaster(order),base64=bytesToBase64(bytes);
+ const intent='intent:base64,'+base64+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
+ const link=document.createElement('a');link.href=intent;link.style.display='none';document.body.appendChild(link);link.click();setTimeout(()=>link.remove(),1200);
+}
+async function handleAutoPrint(data){
+ if(station!=='barista')return;
+ const state=readPrintState(),orders=Array.isArray(data.orders)?data.orders:[];
+ const ids=orders.map(o=>String(o.id||'')).filter(Boolean);
+ if(!state.initialized){state.initialized=true;state.seen=[...new Set([...(state.seen||[]),...ids])];savePrintState(state);setPrintStatus(printEnabled()?'الطباعة التلقائية مفعلة':'فعّل الطباعة من الزر');return;}
+ const seen=new Set(state.seen||[]),printed=new Set(state.printed||[]);
+ for(const order of orders){const id=String(order.id||'');if(!id||seen.has(id)||printed.has(id))continue;seen.add(id);state.queue=Array.isArray(state.queue)?state.queue:[];if(!state.queue.some(x=>String(x.id)===id))state.queue.push(order);}
+ state.seen=[...seen].slice(-500);savePrintState(state);
+ if(!printEnabled()){setPrintStatus(state.queue.length?'فيه '+state.queue.length+' طلب بانتظار الطباعة':'الطباعة غير مفعلة');return;}
+ const next=(state.queue||[]).find(o=>!printed.has(String(o.id)));
+ if(!next){setPrintStatus('الطباعة التلقائية مفعلة');return;}
+ const id=String(next.id);printed.add(id);state.printed=[...printed].slice(-500);state.queue=state.queue.filter(o=>String(o.id)!==id);savePrintState(state);
+ try{await sendBaristaTicket(next);setPrintStatus('تم إرسال طلب '+(next.invoiceNo||'')+' إلى RAWBT');}
+ catch(error){printed.delete(id);state.printed=[...printed];state.queue=[next,...state.queue.filter(o=>String(o.id)!==id)];savePrintState(state);setPrintStatus('تعذر إرسال الطلب للطابعة');}
+}
+$('enableAutoPrint')?.addEventListener('click',async()=>{
+ if(station!=='barista')return;
+ try{localStorage.setItem('bellaBaristaAutoPrintEnabled','1');}catch{}
+ $('enableAutoPrint').textContent='الطباعة التلقائية مفعلة';setPrintStatus('الطباعة التلقائية مفعلة');const s=readPrintState();if(s.initialized)await handleAutoPrint({orders:[]});
+});
+$('testAutoPrint')?.addEventListener('click',async()=>{
+ if(station!=='barista')return;
+ try{await sendBaristaTicket({invoiceNo:'TEST',tableNumber:'—',createdAt:new Date().toISOString(),items:[{itemName:'اختبار اتصال الطابعة',quantity:1,note:'Bella Roses'}]});setPrintStatus('تم إرسال اختبار الطباعة إلى RAWBT');}
+ catch(e){setPrintStatus('تعذر إرسال اختبار الطباعة');alert('تعذر فتح RAWBT. تأكد من تثبيت التطبيق وربط الطابعة.');}
+});
+if(station==='barista'&&printEnabled()){$('enableAutoPrint').textContent='الطباعة التلقائية مفعلة';setPrintStatus('الطباعة التلقائية مفعلة');}
+
+async function load(){if(!config[station])return;try{const r=await fetch('/api/table-orders?action=operations-orders&station='+encodeURIComponent(station)+'&access='+encodeURIComponent(access),{cache:'no-store'}),j=await r.json();if(!r.ok)throw Error(j.error||'تعذر تحميل الطلبات');render(j);await handleAutoPrint(j);}catch(e){$('orders').innerHTML='<div class="error">'+esc(e.message)+'</div>';}}
 $('orders').addEventListener('click',async e=>{const b=e.target.closest('[data-status]');if(!b)return;const name=$('employeeName').value.trim();if(!name){alert('اكتب اسم الموظف المسؤول أولًا.');$('employeeName').focus();return;}b.disabled=true;try{const r=await fetch('/api/table-orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'operations-status',station,id:b.dataset.id,status:b.dataset.status,lineIndexes:[Number(b.dataset.line)],employeeName:name,access})}),j=await r.json();if(!r.ok)throw Error(j.error||'تعذر تحديث الحالة');await load();}catch(e){alert(e.message);b.disabled=false;}});
-load();setInterval(()=>{if(!document.hidden)load()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+load();setInterval(()=>{if(!document.hidden)load()},2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 </script>
 <script>
 (()=> {
