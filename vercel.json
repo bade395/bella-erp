@@ -6,6 +6,7 @@
     {"source":"/shisha","destination":"/operations.html?station=shisha&access=bella-short-shisha-v1"},
     {"source":"/waiter","destination":"/operations.html?station=waiter&access=bella-short-waiter-v1"},
     {"source":"/weshna","destination":"/operations.html?station=weshna&access=bella-short-weshna-v1"},
+    {"source":"/hala-kebab","destination":"/operations.html?station=hala&access=bella-short-hala-v1"},
     {"source":"/kitchen-weshna","destination":"/operations.html?station=weshna&access=bella-short-weshna-v1"},
     {"source":"/kitchen","destination":"/operations.html?station=weshna&access=bella-short-weshna-v1"},
     {
