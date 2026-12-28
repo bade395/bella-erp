@@ -1430,8 +1430,7 @@ async function importMenuExcel(event){
    if(!name&&!category&&(rawPrice===''||rawPrice==null))continue;
    if(!name||!category||!Number.isFinite(price)||price<0){invalid++;continue;}
    const menuSection=activeMenuSection;
-   const normalizedSection=normalizeSalesSearch(rawSection);
-   const menuSection=rawSection?resolveMenuSectionId(rawSection,activeMenuSection):activeMenuSection;
+
    const key=menuSection+'|'+normalizeSalesSearch(name)+'|'+normalizeSalesSearch(category);
    if(seen.has(key)){skipped++;continue;}
    seen.add(key);additions.push({id:crypto.randomUUID(),name,category,price,menuSection});
@@ -1492,7 +1491,7 @@ async function removeMenuItemImage(id){
  }catch(error){toast(error.message||'تعذر حذف الصورة');}
 }
 function previewMenuHtmlImport(event){
- const input=event.currentTarget,file=input.files?.[0],status=document.getElementById('menuHtmlStatus'),host=document.getElementById('menuHtmlPreview');
+ const input=event.currentTarget,file=input.files?.[0],status=document.getElementById('menuUnifiedStatus'),host=document.getElementById('menuHtmlPreview');
  if(!file)return;pendingHtmlMenuItems=[];
  const report=(message,ok=false)=>{status.textContent=message;status.className='text-sm '+(ok?'text-emerald-700':'text-rose-700');};
  try{
@@ -1512,7 +1511,7 @@ function previewMenuHtmlImport(event){
        const raw=rawPrice.replace(/[٠-٩۰-۹]/g,ch=>String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)%10)).replace(/[^0-9.\\-]/g,'');
        const price=Number(raw),src=card.querySelector('img')?.getAttribute('src')||'';
        if(!name||!Number.isFinite(price)||price<0)continue;
-       parsed.push({name,category,price,menuSection:'foods',...(src.startsWith('data:image/')?{imageData:src}:{})});
+       parsed.push({name,category,price,menuSection:activeMenuSection,...(src.startsWith('data:image/')?{imageData:src}:{})});
       }
      }
     }else{
@@ -1549,7 +1548,7 @@ async function confirmHtmlMenuImport(){
  if(!Array.isArray(data.menuItems))data.menuItems=[];
  const seen=new Set(data.menuItems.map(x=>getMenuSection(x)+'|'+normalizeSalesSearch(x.name)+'|'+normalizeSalesSearch(x.category)));
  const additions=[];let skipped=0,failed='';
- const status=document.getElementById('menuUnifiedStatus')||document.getElementById('menuHtmlStatus'),button=document.querySelector('#menuHtmlPreview button');
+ const status=document.getElementById('menuUnifiedStatus')||document.getElementById('menuUnifiedStatus'),button=document.querySelector('#menuHtmlPreview button');
  if(button){button.disabled=true;button.textContent='جارٍ استيراد الأصناف ورفع الصور…';}
  try{
   for(let i=0;i<chosen.length;i++){
