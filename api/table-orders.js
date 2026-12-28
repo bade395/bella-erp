@@ -5,22 +5,30 @@ const OWNER_KEY = "b311a5e0-4c8d-4f0d-9e52-0a1b3c4d5e6f";
 const hash = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 const bodyOf = req => typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
 const json = (res, code, data) => res.status(code).json(data);
+let schemaReady = null;
 async function ensureTables(db) {
-  await db.query("CREATE TABLE IF NOT EXISTS bella_dining_tables (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), table_number TEXT NOT NULL UNIQUE, token_hash TEXT NOT NULL UNIQUE, active BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
-  await db.query("ALTER TABLE bella_dining_tables ADD COLUMN IF NOT EXISTS token_value TEXT");
-  await db.query("CREATE INDEX IF NOT EXISTS bella_dining_tables_active_idx ON bella_dining_tables(active)");
-  await db.query("CREATE TABLE IF NOT EXISTS bella_kitchen_access (id INTEGER PRIMARY KEY CHECK (id = 1), token_hash TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
-  await db.query("CREATE INDEX IF NOT EXISTS bella_cashier_qr_orders_idx ON bella_cashier_open_invoices ((payload->>'source'), updated_at DESC)");
-  await db.query("CREATE TABLE IF NOT EXISTS bella_operations_settings (id INTEGER PRIMARY KEY CHECK (id=1),settings JSONB NOT NULL DEFAULT '{}'::jsonb,updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
-  await db.query("CREATE TABLE IF NOT EXISTS bella_operations_access (station TEXT PRIMARY KEY CHECK (station IN ('barista','shisha','waiter','weshna')),token_hash TEXT NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
-  await db.query("ALTER TABLE bella_operations_access DROP CONSTRAINT IF EXISTS bella_operations_access_station_check");
-  await db.query("ALTER TABLE bella_operations_access ADD CONSTRAINT bella_operations_access_station_check CHECK (station IN ('barista','shisha','waiter','weshna'))");
-  await db.query("CREATE TABLE IF NOT EXISTS bella_operations_orders (id UUID PRIMARY KEY,invoice_no TEXT NOT NULL,payload JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
-  await db.query("CREATE INDEX IF NOT EXISTS bella_operations_orders_updated_idx ON bella_operations_orders(updated_at DESC)");
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await db.query("CREATE TABLE IF NOT EXISTS bella_dining_tables (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), table_number TEXT NOT NULL UNIQUE, token_hash TEXT NOT NULL UNIQUE, active BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+      await db.query("ALTER TABLE bella_dining_tables ADD COLUMN IF NOT EXISTS token_value TEXT");
+      await db.query("CREATE INDEX IF NOT EXISTS bella_dining_tables_active_idx ON bella_dining_tables(active)");
+      await db.query("CREATE TABLE IF NOT EXISTS bella_kitchen_access (id INTEGER PRIMARY KEY CHECK (id = 1), token_hash TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+      await db.query("CREATE INDEX IF NOT EXISTS bella_cashier_qr_orders_idx ON bella_cashier_open_invoices ((payload->>'source'), updated_at DESC)");
+      await db.query("CREATE TABLE IF NOT EXISTS bella_operations_settings (id INTEGER PRIMARY KEY CHECK (id=1),settings JSONB NOT NULL DEFAULT '{}'::jsonb,updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+      await db.query("CREATE TABLE IF NOT EXISTS bella_operations_access (station TEXT PRIMARY KEY CHECK (station IN ('barista','shisha','waiter','weshna')),token_hash TEXT NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+      await db.query("ALTER TABLE bella_operations_access DROP CONSTRAINT IF EXISTS bella_operations_access_station_check");
+      await db.query("ALTER TABLE bella_operations_access ADD CONSTRAINT bella_operations_access_station_check CHECK (station IN ('barista','shisha','waiter','weshna'))");
+      await db.query("CREATE TABLE IF NOT EXISTS bella_operations_orders (id UUID PRIMARY KEY,invoice_no TEXT NOT NULL,payload JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+      await db.query("CREATE INDEX IF NOT EXISTS bella_operations_orders_updated_idx ON bella_operations_orders(updated_at DESC)");
+    })().catch(error => { schemaReady = null; throw error; });
+  }
+  return schemaReady;
 }
 
 const OPS_DEFAULTS={baristaCategories:["المشروبات الساخنة","القهوة الباردة","المشروبات البارده","العصائر الطازجة","الميلك شيك","موهيتو وشاي مثلج","المشروبات الغازية والمياه"],shishaCategories:["الشيشه","عرض الشيشه"],targets:{barista:10,shisha:10,waiter:5}};
-async function getOpsSettings(db){const state=await db.query("SELECT payload FROM bella_app_state WHERE id=$1",["main"]),menu=Array.isArray(state.rows[0]?.payload?.menuItems)?state.rows[0].payload.menuItems:[],categories=[...new Set(menu.map(x=>String(x?.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar")),saved=await db.query("SELECT settings FROM bella_operations_settings WHERE id=1"),raw=saved.rows[0]?.settings||{};return {categories,settings:{baristaCategories:Array.isArray(raw.baristaCategories)?raw.baristaCategories:OPS_DEFAULTS.baristaCategories,shishaCategories:Array.isArray(raw.shishaCategories)?raw.shishaCategories:OPS_DEFAULTS.shishaCategories,targets:{...OPS_DEFAULTS.targets,...(raw.targets||{})}}};}
+function normalizeOpsSettings(raw={}){return {baristaCategories:Array.isArray(raw.baristaCategories)?raw.baristaCategories:OPS_DEFAULTS.baristaCategories,shishaCategories:Array.isArray(raw.shishaCategories)?raw.shishaCategories:OPS_DEFAULTS.shishaCategories,targets:{...OPS_DEFAULTS.targets,...(raw.targets||{})}};}
+async function getOpsSettings(db){const [state,saved]=await Promise.all([db.query("SELECT payload->'menuItems' AS menu_items FROM bella_app_state WHERE id=$1",["main"]),db.query("SELECT settings FROM bella_operations_settings WHERE id=1")]),menu=Array.isArray(state.rows[0]?.menu_items)?state.rows[0].menu_items:[],categories=[...new Set(menu.map(x=>String(x?.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));return {categories,settings:normalizeOpsSettings(saved.rows[0]?.settings||{})};}
+async function getOpsRuntimeSettings(db){const saved=await db.query("SELECT settings FROM bella_operations_settings WHERE id=1");return normalizeOpsSettings(saved.rows[0]?.settings||{});}
 function isShishaDrinkCombo(item){const n=String(item?.itemName||item?.name||"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/\s+/g," ").trim();return n.includes("شيشه")&&n.includes("مشروب");}
 function opsStationFor(item,s){if(isShishaDrinkCombo(item))return "combo";const c=String(item?.category||"").trim(),n=c.replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").toLowerCase();if(/ماكول|مأكول|food/.test(n))return "weshna";return s.shishaCategories.includes(c)?"shisha":s.baristaCategories.includes(c)?"barista":"kitchen";}
 function makeOpsState(x,p){return {status:x?.status||"new",arrivedAt:x?.arrivedAt||p.createdAt||p.updatedAt||new Date().toISOString(),startedAt:x?.startedAt||null,preparedAt:x?.preparedAt||null,receivedAt:x?.receivedAt||null,servedAt:x?.servedAt||null,startedBy:x?.startedBy||"",preparedBy:x?.preparedBy||"",receivedBy:x?.receivedBy||"",servedBy:x?.servedBy||"",events:Array.isArray(x?.events)?x.events:[]};}
@@ -47,7 +55,7 @@ module.exports = async function handler(req, res) {
     if(req.method==="GET"&&req.query?.action==="operations-settings"){if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});return json(res,200,await getOpsSettings(db));}
     if(req.method==="GET"&&req.query?.action==="operations-orders"){
       const station=String(req.query?.station||""),access=String(req.query?.access||"");if(!(await operationsAccess(db,station,access))&&!verifySession(req))return json(res,401,{error:"رابط شاشة التشغيل غير صالح أو انتهت صلاحيته."});
-      const {settings}=await getOpsSettings(db),[open,completed]=await Promise.all([db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'status'='open' ORDER BY updated_at ASC"),db.query("SELECT payload FROM bella_operations_orders ORDER BY created_at ASC")]),all=[...open.rows.map(x=>x.payload),...completed.rows.map(x=>x.payload)],orders=[];
+      const [settings,open,completed]=await Promise.all([getOpsRuntimeSettings(db),db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'status'='open' ORDER BY updated_at ASC"),db.query("SELECT payload FROM bella_operations_orders ORDER BY created_at ASC")]),all=[...open.rows.map(x=>x.payload),...completed.rows.map(x=>x.payload)],orders=[];
       let pending=0,ready=0,overdue=0,waitingWaiter=0;const now=Date.now(),target=Number(settings.targets[station]||10);
       for(const p of all){const states=opsInitialState(p,settings),items=(Array.isArray(p.items)?p.items:[]).map((item,index)=>{const base=states[index],route=station==="waiter"?"barista":station;if(base.station!==station&&base.station!=="combo"&&!(station==="waiter"&&["barista","weshna"].includes(base.station)))return null;if(base.station==="combo"&&!["barista","shisha"].includes(station))return null;return {...item,_lineIndex:index,_ops:base.station==="combo"?opsStationState(base,route):base};}).filter(Boolean).filter(item=>station==="waiter"?["prepared","received"].includes(item._ops.status):(station==="barista"?["new","preparing","prepared"].includes(item._ops.status):["new","preparing"].includes(item._ops.status)));
        if(!items.length)continue;items.forEach(item=>{const o=item._ops;if(["new","preparing"].includes(o.status))pending++;if(o.status==="prepared")ready++;if(station==="waiter"&&o.status==="prepared")waitingWaiter++;const since=station==="waiter"?(o.preparedAt||o.arrivedAt):(o.arrivedAt||p.createdAt);const isTimed=station==="waiter"?["prepared","received"].includes(o.status):["new","preparing"].includes(o.status);if(isTimed&&since&&(now-new Date(since).getTime())/60000>target)overdue++;});orders.push({...p,items});}
