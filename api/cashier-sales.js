@@ -224,6 +224,16 @@ module.exports = async function handler(req, res) {
       ...(linkedDraft?.tableId ? { tableId: linkedDraft.tableId } : {})
     };
 
+    const preserveLinkedOperations = Boolean(linkedDraft && orderFingerprint(linkedDraft) === orderFingerprint(sale));
+    if (preserveLinkedOperations) {
+      sale.kitchenStatus = linkedDraft.kitchenStatus || "new";
+      if (Array.isArray(linkedDraft.operations)) sale.operations = linkedDraft.operations;
+      if (linkedDraft.kitchenPreparedAt) sale.kitchenPreparedAt = linkedDraft.kitchenPreparedAt;
+      if (linkedDraft.baristaCycleCompletedAt) sale.baristaCycleCompletedAt = linkedDraft.baristaCycleCompletedAt;
+    } else {
+      sale.kitchenStatus = "new";
+    }
+
     if (status === "open") {
       const draftId = body.draftId ? String(body.draftId) : id;
       const existing = body.draftId
@@ -243,6 +253,12 @@ module.exports = async function handler(req, res) {
         desc: sale.desc, items, amount, updatedAt: new Date().toISOString(),
         ...(priorPayload?.source === "qr-table" ? { kitchenStatus: "new" } : {})
       };
+      if (priorPayload && orderFingerprint(priorPayload) !== orderFingerprint(draft)) {
+        delete draft.operations;
+        delete draft.baristaCycleCompletedAt;
+        delete draft.kitchenPreparedAt;
+        draft.kitchenStatus = "new";
+      }
       await client.query("INSERT INTO bella_cashier_open_invoices (id, owner_key, invoice_no, payload, updated_at) VALUES ($1, $2, $3, $4::jsonb, now()) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, invoice_no = EXCLUDED.invoice_no, updated_at = now()", [draftId, ownerKey, draftInvoiceNo, JSON.stringify(draft)]);
       const auditResult = await client.query("SELECT payload, has_changes FROM bella_cashier_order_audit WHERE order_id = $1 FOR UPDATE", [draftId]);
       const priorAudit = auditResult.rows[0]?.payload || {};
@@ -374,7 +390,7 @@ module.exports = async function handler(req, res) {
         sale.updatedAt = new Date().toISOString();
       }
     }
-    sale.kitchenStatus="new";
+    sale.kitchenStatus = sale.kitchenStatus || "new";
     await client.query("INSERT INTO bella_operations_orders(id,invoice_no,payload,created_at,updated_at) VALUES($1,$2,$3::jsonb,now(),now()) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload,updated_at=now()",[sale.id,sale.invoiceNo,JSON.stringify(sale)]);
     const nextTransactions = [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale];
     for (const readyExpense of readyExpenses) {
