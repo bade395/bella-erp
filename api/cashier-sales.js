@@ -148,6 +148,7 @@ module.exports = async function handler(req, res) {
   try {
     await client.query("CREATE TABLE IF NOT EXISTS bella_cashier_open_invoices (id UUID PRIMARY KEY, owner_key UUID NOT NULL, invoice_no TEXT NOT NULL, payload JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
     await client.query("CREATE TABLE IF NOT EXISTS bella_cashier_order_audit (order_id UUID PRIMARY KEY, invoice_no TEXT NOT NULL, payload JSONB NOT NULL, has_changes BOOLEAN NOT NULL DEFAULT false, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+    await client.query("CREATE TABLE IF NOT EXISTS bella_operations_orders (id UUID PRIMARY KEY, invoice_no TEXT NOT NULL, payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
     await client.query("BEGIN");
     const state = await client.query("SELECT payload FROM bella_app_state WHERE id = $1 FOR UPDATE", ["main"]);
     if (!state.rowCount) {
@@ -373,6 +374,8 @@ module.exports = async function handler(req, res) {
         sale.updatedAt = new Date().toISOString();
       }
     }
+    sale.kitchenStatus="new";
+    await client.query("INSERT INTO bella_operations_orders(id,invoice_no,payload,created_at,updated_at) VALUES($1,$2,$3::jsonb,now(),now()) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload,updated_at=now()",[sale.id,sale.invoiceNo,JSON.stringify(sale)]);
     const nextTransactions = [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale];
     for (const readyExpense of readyExpenses) {
       const existingExpenseIndex = nextTransactions.findIndex(item => String(item?.id || "") === String(readyExpense.id));
