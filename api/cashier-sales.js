@@ -14,7 +14,8 @@ const orderFingerprint = value => JSON.stringify({
     itemName: String(item.itemName || ""),
     category: String(item.category || ""),
     quantity: Number(item.quantity || 0),
-    unitPrice: Number(item.unitPrice || 0)
+    unitPrice: Number(item.unitPrice || 0),
+    note: String(item.note || "")
   }))
 });
 const describeOrderChanges = (before, after) => {
@@ -25,7 +26,7 @@ const describeOrderChanges = (before, after) => {
     const map = new Map();
     (Array.isArray(items) ? items : []).forEach(item => {
       const k = key(item); if (!k) return;
-      const row = map.get(k) || { name: String(item.itemName || "صنف"), quantity: 0, unitPrice: Number(item.unitPrice || 0) };
+      const row = map.get(k) || { name: String(item.itemName || "صنف"), quantity: 0, unitPrice: Number(item.unitPrice || 0), note: String(item.note || "") };
       row.quantity += Number(item.quantity || 0); row.unitPrice = Number(item.unitPrice || 0); map.set(k, row);
     });
     return map;
@@ -39,6 +40,7 @@ const describeOrderChanges = (before, after) => {
     else if (oldItem && newItem) {
       if (oldItem.quantity !== newItem.quantity) quantities.push(newItem.name + ": " + oldItem.quantity + " → " + newItem.quantity);
       if (oldItem.unitPrice !== newItem.unitPrice) prices.push(newItem.name + ": " + oldItem.unitPrice + " → " + newItem.unitPrice);
+      if (String(oldItem.note || "") !== String(newItem.note || "")) changes.push("تعديل ملاحظة الصنف: " + newItem.name);
     }
   }
   if (added.length) changes.push(...added.map(item => "إضافة صنف: " + item.name + " — الكمية " + item.quantity + " — السعر " + item.unitPrice + " ر.س."));
@@ -186,6 +188,7 @@ module.exports = async function handler(req, res) {
         ...(menuItem ? { menuItemId: String(menuItem.id) } : {}),
         itemName,
         category: String(menuItem?.category || submitted.category || "بيع يدوي").trim().slice(0, 80),
+        note: String(submitted.note || "").trim().slice(0, 240),
         quantity,
         unitPrice,
         total: Math.round(quantity * unitPrice * 100) / 100
