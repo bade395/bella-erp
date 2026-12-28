@@ -1343,8 +1343,8 @@ function confirmUnifiedMenuImport(){
  if(!ensureMenuSections().some(x=>x.id===target)){toast('اختر قسمًا صحيحًا');return;}
  activeMenuSection=target;renderMenuSectionControls();
  document.getElementById('menuUnifiedStatus').textContent='جارٍ قراءة الملف لإضافته إلى «'+getMenuSectionLabel(target)+'».';
- if(/\\.xlsx?$/.test(file.name.toLowerCase()))importMenuExcel({currentTarget:input});
- else if(/\\.html?$/.test(file.name.toLowerCase())||file.type==='text/html')previewMenuHtmlImport({currentTarget:input});
+ if(/\.xlsx?$/.test(file.name.toLowerCase()))importMenuExcel({currentTarget:input});
+ else if(/\.html?$/.test(file.name.toLowerCase())||file.type==='text/html')previewMenuHtmlImport({currentTarget:input});
  else document.getElementById('menuUnifiedStatus').textContent='نوع الملف غير مدعوم.';
 }
 function renderMenuManagement(){
