@@ -11,7 +11,26 @@ async function ensureTables(db) {
   await db.query("CREATE INDEX IF NOT EXISTS bella_dining_tables_active_idx ON bella_dining_tables(active)");
   await db.query("CREATE TABLE IF NOT EXISTS bella_kitchen_access (id INTEGER PRIMARY KEY CHECK (id = 1), token_hash TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
   await db.query("CREATE INDEX IF NOT EXISTS bella_cashier_qr_orders_idx ON bella_cashier_open_invoices ((payload->>'source'), updated_at DESC)");
+  await db.query("CREATE TABLE IF NOT EXISTS bella_operations_settings (id INTEGER PRIMARY KEY CHECK (id=1),settings JSONB NOT NULL DEFAULT '{}'::jsonb,updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+  await db.query("CREATE TABLE IF NOT EXISTS bella_operations_access (station TEXT PRIMARY KEY CHECK (station IN ('barista','shisha','waiter')),token_hash TEXT NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+  await db.query("CREATE TABLE IF NOT EXISTS bella_operations_orders (id UUID PRIMARY KEY,invoice_no TEXT NOT NULL,payload JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+  await db.query("CREATE INDEX IF NOT EXISTS bella_operations_orders_updated_idx ON bella_operations_orders(updated_at DESC)");
 }
+
+const OPS_DEFAULTS={baristaCategories:["المشروبات الساخنة","القهوة الباردة","المشروبات البارده","العصائر الطازجة","الميلك شيك","موهيتو وشاي مثلج","المشروبات الغازية والمياه"],shishaCategories:["الشيشه","عرض الشيشه"],targets:{barista:10,shisha:10,waiter:5}};
+async function getOpsSettings(db){const state=await db.query("SELECT payload FROM bella_app_state WHERE id=$1",["main"]),menu=Array.isArray(state.rows[0]?.payload?.menuItems)?state.rows[0].payload.menuItems:[],categories=[...new Set(menu.map(x=>String(x?.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar")),saved=await db.query("SELECT settings FROM bella_operations_settings WHERE id=1"),raw=saved.rows[0]?.settings||{};return {categories,settings:{baristaCategories:Array.isArray(raw.baristaCategories)?raw.baristaCategories:OPS_DEFAULTS.baristaCategories,shishaCategories:Array.isArray(raw.shishaCategories)?raw.shishaCategories:OPS_DEFAULTS.shishaCategories,targets:{...OPS_DEFAULTS.targets,...(raw.targets||{})}}};}
+function opsStationFor(item,s){const c=String(item?.category||"").trim();return s.shishaCategories.includes(c)?"shisha":s.baristaCategories.includes(c)?"barista":"kitchen";}
+function opsInitialState(p,s){const items=Array.isArray(p?.items)?p.items:[],old=Array.isArray(p?.operations)?p.operations:[];return items.map((item,i)=>{const x=old[i]||{};return {station:opsStationFor(item,s),status:x.status||"new",arrivedAt:x.arrivedAt||p.createdAt||p.updatedAt||new Date().toISOString(),startedAt:x.startedAt||null,preparedAt:x.preparedAt||null,receivedAt:x.receivedAt||null,servedAt:x.servedAt||null,startedBy:x.startedBy||"",preparedBy:x.preparedBy||"",receivedBy:x.receivedBy||"",servedBy:x.servedBy||"",events:Array.isArray(x.events)?x.events:[]};});}
+async function operationsAccess(db,station,token){if(!["barista","shisha","waiter"].includes(station)||String(token||"").length<30)return false;const r=await db.query("SELECT 1 FROM bella_operations_access WHERE station=$1 AND token_hash=$2",[station,hash(token)]);return r.rowCount>0;}
+async function getKitchenOrders(db,date){const [op,done,ho,hd,cfg]=await Promise.all([
+ db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'status'='open' AND COALESCE(payload->>'kitchenStatus','new')<>'prepared' ORDER BY updated_at ASC"),
+ db.query("SELECT payload FROM bella_operations_orders WHERE COALESCE(payload->>'kitchenStatus','new')<>'prepared' ORDER BY created_at ASC"),
+ db.query("SELECT payload,COALESCE(payload->>'kitchenPreparedAt',updated_at::text) prepared_at FROM bella_cashier_open_invoices WHERE payload->>'kitchenStatus'='prepared' AND ((COALESCE(payload->>'kitchenPreparedAt',updated_at::text))::timestamptz AT TIME ZONE 'Asia/Riyadh')::date=COALESCE($1::date,(now() AT TIME ZONE 'Asia/Riyadh')::date) ORDER BY (COALESCE(payload->>'kitchenPreparedAt',updated_at::text))::timestamptz DESC",[date]),
+ db.query("SELECT payload,COALESCE(payload->>'kitchenPreparedAt',updated_at::text) prepared_at FROM bella_operations_orders WHERE payload->>'kitchenStatus'='prepared' AND ((COALESCE(payload->>'kitchenPreparedAt',updated_at::text))::timestamptz AT TIME ZONE 'Asia/Riyadh')::date=COALESCE($1::date,(now() AT TIME ZONE 'Asia/Riyadh')::date) ORDER BY (COALESCE(payload->>'kitchenPreparedAt',updated_at::text))::timestamptz DESC",[date]),getOpsSettings(db)]);
+ const only=p=>({...p,items:(Array.isArray(p.items)?p.items:[]).filter(i=>opsStationFor(i,cfg.settings)==="kitchen")});
+ return {orders:[...op.rows.map(x=>x.payload),...done.rows.map(x=>x.payload)].map(only).filter(x=>x.items.length),historyDate:date||null,history:[...ho.rows,...hd.rows].map(x=>({...only(x.payload),kitchenPreparedAt:x.payload.kitchenPreparedAt||x.prepared_at})).filter(x=>x.items.length)};
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -19,6 +38,15 @@ module.exports = async function handler(req, res) {
   try {
     const db = getPool();
     await ensureTables(db);
+    if(req.method==="GET"&&req.query?.action==="operations-settings"){if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});return json(res,200,await getOpsSettings(db));}
+    if(req.method==="GET"&&req.query?.action==="operations-orders"){
+      const station=String(req.query?.station||""),access=String(req.query?.access||"");if(!(await operationsAccess(db,station,access))&&!verifySession(req))return json(res,401,{error:"رابط شاشة التشغيل غير صالح أو انتهت صلاحيته."});
+      const {settings}=await getOpsSettings(db),[open,completed]=await Promise.all([db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'status'='open' ORDER BY updated_at ASC"),db.query("SELECT payload FROM bella_operations_orders ORDER BY created_at ASC")]),all=[...open.rows.map(x=>x.payload),...completed.rows.map(x=>x.payload)],orders=[];
+      let pending=0,ready=0,overdue=0,waitingWaiter=0;const now=Date.now(),target=Number(settings.targets[station]||10);
+      for(const p of all){const states=opsInitialState(p,settings),items=(Array.isArray(p.items)?p.items:[]).map((item,index)=>({...item,_lineIndex:index,_ops:states[index]})).filter(item=>station==="waiter"?(item._ops.station==="barista"&&["prepared","received"].includes(item._ops.status)):(item._ops.station===station&&(station==="barista"?["new","preparing","prepared"].includes(item._ops.status):["new","preparing"].includes(item._ops.status)));
+       if(!items.length)continue;items.forEach(item=>{const o=item._ops;if(["new","preparing"].includes(o.status))pending++;if(o.status==="prepared")ready++;if(station==="waiter"&&o.status==="prepared")waitingWaiter++;const since=station==="waiter"?(o.preparedAt||o.arrivedAt):(o.arrivedAt||p.createdAt);if(["new","preparing","prepared","received"].includes(o.status)&&since&&(now-new Date(since).getTime())/60000>target)overdue++;});orders.push({...p,items});}
+      orders.sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));return json(res,200,{station,orders,settings,summary:{pending,ready,overdue,waitingWaiter},serverTime:new Date().toISOString()});
+    }
     if (req.method === "GET" && req.query?.action === "tables") {
       if (!verifySession(req) && String(req.query?.cashierKey || "") !== OWNER_KEY) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة." });
       const result = await db.query("SELECT id, table_number AS \"tableNumber\", active, token_value AS token, created_at AS \"createdAt\" FROM bella_dining_tables ORDER BY CASE WHEN table_number ~ '^[0-9]+$' THEN 0 ELSE 1 END, CASE WHEN table_number ~ '^[0-9]+$' THEN table_number::integer ELSE NULL END, CASE WHEN table_number LIKE 'خارجي %' THEN substring(table_number from '[0-9]+$')::integer ELSE NULL END, table_number");
@@ -38,6 +66,7 @@ module.exports = async function handler(req, res) {
       return table.rowCount ? json(res, 200, { tableNumber: table.rows[0].table_number }) : json(res, 403, { error: "رمز الطاولة غير صالح أو موقوف." });
     }
     if (req.method === "GET" && req.query?.action === "orders") {
+      if(String(req.query?.station||"")==="kitchen"){const requested=String(req.query?.date||""),d=/^\d{4}-\d{2}-\d{2}$/.test(requested)?requested:null,access=String(req.query?.access||"");let allowed=verifySession(req);if(!allowed&&access.length>=30&&access.length<=100){const link=await db.query("SELECT 1 FROM bella_kitchen_access WHERE id=1 AND token_hash=$1",[hash(access)]);allowed=link.rowCount>0;}if(!allowed)return json(res,401,{error:"الرابط غير صالح أو انتهت صلاحيته."});return json(res,200,await getKitchenOrders(db,d));}
       const access = String(req.query?.access || "");
       let allowed = verifySession(req);
       if (!allowed && access.length >= 30 && access.length <= 100) {
@@ -58,6 +87,24 @@ module.exports = async function handler(req, res) {
     if (req.method === "POST") {
       const body = bodyOf(req);
       if (!body || typeof body !== "object") return json(res, 400, { error: "البيانات غير صحيحة." });
+      if(body.action==="save-operations-settings"){
+        if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});const cur=await getOpsSettings(db),valid=new Set(cur.categories),baristaCategories=[...new Set((Array.isArray(body.baristaCategories)?body.baristaCategories:[]).map(String))],shishaCategories=[...new Set((Array.isArray(body.shishaCategories)?body.shishaCategories:[]).map(String))];
+        if(baristaCategories.some(x=>!valid.has(x))||shishaCategories.some(x=>!valid.has(x))||shishaCategories.some(x=>baristaCategories.includes(x)))return json(res,400,{error:"تحقق من التصنيفات؛ لا يمكن إسناد التصنيف لأكثر من قسم."});
+        const targets={};for(const s of ["barista","shisha","waiter"]){const n=Number(body.targets?.[s]);if(!Number.isInteger(n)||n<1||n>180)return json(res,400,{error:"زمن القسم يجب أن يكون من 1 إلى 180 دقيقة."});targets[s]=n;}
+        const settings={baristaCategories,shishaCategories,targets};await db.query("INSERT INTO bella_operations_settings(id,settings,updated_at) VALUES(1,$1::jsonb,now()) ON CONFLICT(id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=now()",[JSON.stringify(settings)]);return json(res,200,{ok:true,settings,categories:cur.categories});
+      }
+      if(body.action==="create-operations-link"){
+        if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});const station=String(body.station||"");if(!["barista","shisha","waiter"].includes(station))return json(res,400,{error:"القسم غير صحيح."});const token=crypto.randomBytes(32).toString("base64url");await db.query("INSERT INTO bella_operations_access(station,token_hash) VALUES($1,$2) ON CONFLICT(station) DO UPDATE SET token_hash=EXCLUDED.token_hash,updated_at=now()",[station,hash(token)]);return json(res,200,{ok:true,station,url:"/operations.html?station="+station+"&access="+token});
+      }
+      if(body.action==="operations-status"){
+        const station=String(body.station||""),id=String(body.id||""),status=String(body.status||""),access=String(body.access||"");if(!["barista","shisha","waiter"].includes(station)||!/^[0-9a-f-]{36}$/i.test(id))return json(res,400,{error:"بيانات تحديث الطلب غير صحيحة."});if(!(await operationsAccess(db,station,access))&&!verifySession(req))return json(res,401,{error:"رابط شاشة التشغيل غير صالح."});
+        const employeeName=String(body.employeeName||"").trim().slice(0,80);if(!employeeName)return json(res,400,{error:"اكتب اسم الموظف قبل تسجيل الحركة."});const indexes=Array.isArray(body.lineIndexes)?[...new Set(body.lineIndexes.map(Number))]:[];if(!indexes.length||indexes.some(x=>!Number.isInteger(x)||x<0||x>29))return json(res,400,{error:"لم يتم تحديد أصناف صالحة."});
+        const client=await db.connect();try{await client.query("BEGIN");let table="bella_cashier_open_invoices",found=await client.query("SELECT payload FROM bella_cashier_open_invoices WHERE id=$1 AND payload->>'status'='open' FOR UPDATE",[id]);if(!found.rowCount){table="bella_operations_orders";found=await client.query("SELECT payload FROM bella_operations_orders WHERE id=$1 FOR UPDATE",[id]);}if(!found.rowCount){await client.query("ROLLBACK");return json(res,404,{error:"الطلب غير موجود."});}
+          const p=found.rows[0].payload,{settings}=await getOpsSettings(client),ops=opsInitialState(p,settings),items=Array.isArray(p.items)?p.items:[],now=new Date().toISOString();
+          for(const i of indexes){const o=ops[i];if(!o||!items[i]){await client.query("ROLLBACK");return json(res,400,{error:"الصنف المحدد غير موجود."});}if(o.station!==(station==="waiter"?"barista":station)){await client.query("ROLLBACK");return json(res,403,{error:"الصنف لا يتبع هذه الشاشة."});}const valid=station==="waiter"?((o.status==="prepared"&&status==="received")||(o.status==="received"&&status==="served")):((o.status==="new"&&status==="preparing")||(o.status==="preparing"&&status==="prepared"));if(!valid){await client.query("ROLLBACK");return json(res,409,{error:"تغيرت حالة الصنف؛ حدّث الشاشة."});}o.status=status;o.events.push({at:now,action:status,employee:employeeName});if(status==="preparing"){o.startedAt=now;o.startedBy=employeeName;}if(status==="prepared"){o.preparedAt=now;o.preparedBy=employeeName;}if(status==="received"){o.receivedAt=now;o.receivedBy=employeeName;}if(status==="served"){o.servedAt=now;o.servedBy=employeeName;}}
+          p.operations=ops;if(ops.some(x=>x.station==="barista")&&ops.filter(x=>x.station==="barista").every(x=>x.status==="served"))p.baristaCycleCompletedAt=now;if(table==="bella_cashier_open_invoices")await client.query("UPDATE bella_cashier_open_invoices SET payload=$2::jsonb,updated_at=now() WHERE id=$1",[id,JSON.stringify(p)]);else await client.query("UPDATE bella_operations_orders SET payload=$2::jsonb,updated_at=now() WHERE id=$1",[id,JSON.stringify(p)]);await client.query("COMMIT");return json(res,200,{ok:true,order:p});
+        }catch(e){try{await client.query("ROLLBACK")}catch{}throw e}finally{client.release();}
+      }
       if (body.action === "create-kitchen-link") {
         if (!verifySession(req)) return json(res, 401, { error: "يلزم تسجيل دخول الإدارة لإنشاء رابط الباريستا." });
         const token = crypto.randomBytes(32).toString("base64url");
@@ -138,10 +185,10 @@ module.exports = async function handler(req, res) {
         if (!allowed) return json(res, 401, { error: "الرابط غير صالح أو انتهت صلاحيته." });
         if (!["preparing", "prepared"].includes(String(body.status))) return json(res, 400, { error: "حالة التحضير غير صحيحة." });
 
-        const result = body.status === "prepared"
-          ? await db.query("UPDATE bella_cashier_open_invoices SET payload = jsonb_set(payload, '{kitchenStatus}', to_jsonb('prepared'::text), true) || jsonb_build_object('kitchenPreparedAt', now(), 'updatedAt', now()), updated_at = now() WHERE id = $1 AND payload->>'status' = 'open' RETURNING payload", [String(body.id)])
-          : await db.query("UPDATE bella_cashier_open_invoices SET payload = jsonb_set(payload, '{kitchenStatus}', to_jsonb('preparing'::text), true) || jsonb_build_object('updatedAt', now()), updated_at = now() WHERE id = $1 AND payload->>'status' = 'open' RETURNING payload", [String(body.id)]);
-        return result.rowCount ? json(res, 200, { ok: true, order: result.rows[0].payload }) : json(res, 404, { error: "الطلب غير موجود أو تم إغلاقه." });
+        const sql=body.status==="prepared"?"UPDATE %T SET payload=jsonb_set(payload,'{kitchenStatus}',to_jsonb('prepared'::text),true)||jsonb_build_object('kitchenPreparedAt',now(),'updatedAt',now()),updated_at=now() WHERE id=$1%S RETURNING payload":"UPDATE %T SET payload=jsonb_set(payload,'{kitchenStatus}',to_jsonb('preparing'::text),true)||jsonb_build_object('updatedAt',now()),updated_at=now() WHERE id=$1%S RETURNING payload";
+        let result=await db.query(sql.replace("%T","bella_cashier_open_invoices").replace("%S"," AND payload->>'status'='open'"),[String(body.id)]);
+        if(!result.rowCount)result=await db.query(sql.replace("%T","bella_operations_orders").replace("%S",""),[String(body.id)]);
+        return result.rowCount?json(res,200,{ok:true,order:result.rows[0].payload}):json(res,404,{error:"الطلب غير موجود أو تم إغلاقه."});
       }
       return json(res, 400, { error: "الإجراء غير معروف." });
     }
