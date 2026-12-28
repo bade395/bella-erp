@@ -26,7 +26,7 @@ async function ensureTables(db) {
 }
 
 const OPS_DEFAULTS={baristaCategories:["المشروبات الساخنة","القهوة الباردة","المشروبات البارده","العصائر الطازجة","الميلك شيك","موهيتو وشاي مثلج","المشروبات الغازية والمياه"],shishaCategories:["الشيشه","عرض الشيشه"],targets:{barista:10,shisha:10,waiter:5}};
-function normalizeOpsSettings(raw={}){return {baristaCategories:Array.isArray(raw.baristaCategories)?raw.baristaCategories:OPS_DEFAULTS.baristaCategories,shishaCategories:Array.isArray(raw.shishaCategories)?raw.shishaCategories:OPS_DEFAULTS.shishaCategories,targets:{...OPS_DEFAULTS.targets,...(raw.targets||{})}};}
+function normalizeOpsSettings(raw={}){return {baristaCategories:Array.isArray(raw.baristaCategories)?raw.baristaCategories:OPS_DEFAULTS.baristaCategories,shishaCategories:Array.isArray(raw.shishaCategories)?raw.shishaCategories:OPS_DEFAULTS.shishaCategories,targets:{...OPS_DEFAULTS.targets,...(raw.targets||{})},screenLinks:raw.screenLinks&&typeof raw.screenLinks==="object"?raw.screenLinks:{}};}
 async function getOpsSettings(db){const [state,saved]=await Promise.all([db.query("SELECT payload->'menuItems' AS menu_items,payload->'menuSections' AS menu_sections FROM bella_app_state WHERE id=$1",["main"]),db.query("SELECT settings FROM bella_operations_settings WHERE id=1")]),menu=Array.isArray(state.rows[0]?.menu_items)?state.rows[0].menu_items:[],categories=[...new Set(menu.map(x=>String(x?.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));return {categories,settings:normalizeOpsSettings(saved.rows[0]?.settings||{}),menuItems:menu,menuSections:Array.isArray(state.rows[0]?.menu_sections)?state.rows[0].menu_sections:[]};}
 async function getOpsRuntimeSettings(db){const [saved,state]=await Promise.all([db.query("SELECT settings FROM bella_operations_settings WHERE id=1"),db.query("SELECT payload->'menuItems' AS menu_items,payload->'menuSections' AS menu_sections FROM bella_app_state WHERE id=$1",["main"])]);return {...normalizeOpsSettings(saved.rows[0]?.settings||{}),menuItems:Array.isArray(state.rows[0]?.menu_items)?state.rows[0].menu_items:[],menuSections:Array.isArray(state.rows[0]?.menu_sections)?state.rows[0].menu_sections:[]};}
 function isShishaDrinkCombo(item){const n=String(item?.itemName||item?.name||"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/\s+/g," ").trim();return n.includes("شيشه")&&n.includes("مشروب");}
@@ -101,11 +101,19 @@ module.exports = async function handler(req, res) {
     if (req.method === "POST") {
       const body = bodyOf(req);
       if (!body || typeof body !== "object") return json(res, 400, { error: "البيانات غير صحيحة." });
+      if(body.action==="save-operations-links"){
+        if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});
+        const stations=["barista","shisha","waiter","weshna","hala"],screenLinks={};
+        for(const station of stations){const value=String(body.screenLinks?.[station]||"").trim();if(!value||value.length>500)return json(res,400,{error:"أدخل رابطًا صحيحًا لكل شاشة."});let parsed;try{parsed=new URL(value);}catch{return json(res,400,{error:"أحد روابط الشاشات غير صحيح."});}if(!["https:","http:"].includes(parsed.protocol))return json(res,400,{error:"يجب أن يبدأ الرابط بـ http:// أو https://"});screenLinks[station]=parsed.toString();}
+        const cur=await getOpsSettings(db),settings={...cur.settings,screenLinks};
+        await db.query("INSERT INTO bella_operations_settings(id,settings,updated_at) VALUES(1,$1::jsonb,now()) ON CONFLICT(id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=now()",[JSON.stringify(settings)]);
+        return json(res,200,{ok:true,screenLinks});
+      }
       if(body.action==="save-operations-settings"){
         if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});const cur=await getOpsSettings(db),valid=new Set(cur.categories),baristaCategories=[...new Set((Array.isArray(body.baristaCategories)?body.baristaCategories:[]).map(String))],shishaCategories=[...new Set((Array.isArray(body.shishaCategories)?body.shishaCategories:[]).map(String))];
         if(baristaCategories.some(x=>!valid.has(x))||shishaCategories.some(x=>!valid.has(x))||shishaCategories.some(x=>baristaCategories.includes(x)))return json(res,400,{error:"تحقق من التصنيفات؛ لا يمكن إسناد التصنيف لأكثر من قسم."});
         const targets={};for(const s of ["barista","shisha","waiter"]){const n=Number(body.targets?.[s]);if(!Number.isInteger(n)||n<1||n>180)return json(res,400,{error:"زمن القسم يجب أن يكون من 1 إلى 180 دقيقة."});targets[s]=n;}
-        const settings={baristaCategories,shishaCategories,targets};await db.query("INSERT INTO bella_operations_settings(id,settings,updated_at) VALUES(1,$1::jsonb,now()) ON CONFLICT(id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=now()",[JSON.stringify(settings)]);return json(res,200,{ok:true,settings,categories:cur.categories});
+        const settings={...cur.settings,baristaCategories,shishaCategories,targets};await db.query("INSERT INTO bella_operations_settings(id,settings,updated_at) VALUES(1,$1::jsonb,now()) ON CONFLICT(id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=now()",[JSON.stringify(settings)]);return json(res,200,{ok:true,settings,categories:cur.categories});
       }
       if(body.action==="create-operations-link"){
         if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});const station=String(body.station||"");if(!["barista","shisha","waiter","weshna","hala"].includes(station))return json(res,400,{error:"القسم غير صحيح."});const shortPaths={barista:"/barista",shisha:"/shisha",waiter:"/waiter",weshna:"/washna",hala:"/hala-kebab"};return json(res,200,{ok:true,station,url:shortPaths[station]});
