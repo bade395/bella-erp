@@ -1,0 +1,106 @@
+/* Bella Roses brand identity — visual-only layer for Bella ERP */
+:root{
+  --br-cream:#FFF1ED;
+  --br-paper:#FFFFFF;
+  --br-rose:#F8BDB7;
+  --br-rose-dark:#2B211D;
+  --br-rose-pale:#FCE4E0;
+  --br-ink:#2B211D;
+  --br-muted:#6B5B56;
+  --br-line:#F1DFDA;
+  --br-shadow:rgba(43,33,29,.07);
+}
+html,body{font-family:'Tajawal',Arial,sans-serif!important}
+body{background:var(--br-cream)!important;color:var(--br-ink)!important;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit}
+a{accent-color:var(--br-rose-dark)}
+/* Main ERP shell */
+.topbar,.top{background:linear-gradient(105deg,#2B211D 0%,#3A2B27 55%,#2B211D 100%)!important;color:#FFF1ED!important;border-color:#F8BDB7!important;box-shadow:0 8px 28px rgba(43,33,29,.10)}
+.topbtn{border-color:rgba(248,189,183,.42)!important;background:rgba(255,255,255,.08)!important;color:#FFF1ED!important}
+.topbtn.gold{background:#F8BDB7!important;border-color:#F8BDB7!important;color:#2B211D!important}
+.sidebar{background:#FFFFFF!important;border-color:#F1DFDA!important}
+.nav-group-label{color:#8A7770!important}
+.nav-group-label:not(:first-child){border-color:#F1DFDA!important}
+.navbtn{color:#51433E!important}
+.navbtn:hover{background:#FFF1ED!important;color:#2B211D!important}
+.navbtn.active{background:#2B211D!important;color:#FFF1ED!important;box-shadow:0 5px 14px rgba(43,33,29,.15)!important}
+.navico{color:#B97870!important}
+.navbtn.active .navico{color:#F8BDB7!important}
+.main{color:#2B211D}
+.panel,.card,.stat:not(.gold){background:#FFFFFF!important;border-color:#F1DFDA!important;box-shadow:0 4px 16px rgba(43,33,29,.045)!important}
+.stat .ico{background:#FCE4E0!important;color:#2B211D!important}
+.stat .value,.table,.line-total{color:#2B211D!important}
+.stat small,.muted,.small,.meta{color:#6B5B56!important}
+.stat.gold{background:linear-gradient(135deg,#FCE4E0,#FFF1ED)!important;border-color:#F8BDB7!important;color:#2B211D!important}
+.stat.gold .value,.stat.gold small,.stat.gold .ico{color:#2B211D!important}
+.field,input,select,textarea{background:#FFFFFF!important;color:#2B211D!important;border-color:#EAD8D2!important}
+.field:focus,input:focus,select:focus,textarea:focus{border-color:#F8BDB7!important;box-shadow:0 0 0 3px rgba(248,189,183,.24)!important;outline:none}
+.btn.primary,.primary,.login-submit{background:#2B211D!important;color:#FFFFFF!important;border-color:#2B211D!important;box-shadow:0 5px 14px rgba(43,33,29,.12)}
+.btn.soft,.soft{background:#FCE4E0!important;color:#2B211D!important;border-color:#F8BDB7!important}
+th{background:#FFF1ED!important;color:#6B5B56!important;border-color:#F1DFDA!important}
+td{border-color:#F1DFDA!important}
+.tablewrap{border-color:#F1DFDA!important}
+.toast{background:#2B211D!important;color:#FFF1ED!important}
+.brandlogo,.sidebrand{border-color:#F8BDB7!important}
+.navbtn.active,.pill.active{border-color:#F8BDB7!important}
+/* Login screen — cream, rose and warm ink */
+.login-screen{background:radial-gradient(ellipse at 18% 18%,#F8BDB7 0,transparent 38%),radial-gradient(ellipse at 84% 86%,#FCE4E0 0,transparent 42%),linear-gradient(135deg,#FFF1ED 0%,#FCE4E0 52%,#FFF1ED 100%)!important}
+.login-glow-one{background:#F8BDB7!important}
+.login-glow-two{background:#E8A9A2!important}
+.login-card{background:rgba(255,255,255,.92)!important;border-color:rgba(248,189,183,.7)!important;box-shadow:0 28px 80px rgba(43,33,29,.14),0 0 0 8px rgba(255,255,255,.25)!important}
+.login-card:before{background:linear-gradient(90deg,#F8BDB7,#E9A49D,#F8BDB7)!important}
+.login-heading,.login-label,.login-card{color:#2B211D}
+.login-kicker,.password-icon{color:#A8756E!important}
+.login-input{background:#FFFAF8!important;border-color:#F1DFDA!important;color:#2B211D!important}
+.login-submit{background:#2B211D!important}
+/* Cashier and forms */
+.wrap{color:#2B211D}
+.line,.suggestions,.line,.menu-dialog,.menu-dialog-head{background:#FFFFFF!important;border-color:#F1DFDA!important}
+.suggestion:hover{background:#FFF1ED!important}
+.item-note-label{color:#6B5B56!important}
+.total{background:#FCE4E0!important;color:#2B211D!important}
+.total strong,.line-total{color:#2B211D!important}
+.table-picker{background:linear-gradient(145deg,#FFFFFF,#FFF1ED)!important;border-color:#F1DFDA!important}
+.table-choice{border-color:#F1DFDA!important;color:#2B211D!important}
+.table-choice.active,.table-choice.selected{background:#2B211D!important;color:#FFFFFF!important;border-color:#2B211D!important}
+/* Customer menu — match the warm, editorial Bella Roses look */
+:root{--wine:#2B211D;--rose:#B97870;--gold:#F8BDB7;--paper:#FFF1ED;--line:#F1DFDA}
+.hero{background:linear-gradient(180deg,#FFF1ED,#FCE4E0)!important;color:#2B211D!important;border-bottom:1px solid #F1DFDA}
+.hero p,.summary,.section-head p,.cat-head small{color:#6B5B56!important}
+.eyebrow,.orn{color:#A8756E!important}
+.brandlogo{border-color:#F8BDB7!important;box-shadow:0 8px 24px rgba(43,33,29,.08)!important}
+.toolbar,.category,.foods-wrap,.subcats{background:#FFFFFF!important;border-color:#F1DFDA!important;box-shadow:0 8px 24px rgba(43,33,29,.045)!important}
+.pill{color:#6B5B56!important;border-color:#F1DFDA!important}
+.pill.active,.pill:hover,.subcat:hover{background:#2B211D!important;color:#FFFFFF!important;border-color:#2B211D!important}
+.section h2,.summary b,.cat-head h3,.subcat{color:#2B211D!important}
+.ico,.subcat-icon{background:#FCE4E0!important;color:#2B211D!important}
+.cat-head{background:#FFF1ED!important;border-color:#F1DFDA!important}
+.item{border-color:#F1DFDA!important}
+.price{color:#A8756E!important}
+/* Operations, barista, shisha and kitchen screens */
+.stats .stat,.grid .card{background:#FFFFFF!important;border-color:#F1DFDA!important}
+.stat span,.meta,.footer{color:#6B5B56!important}
+.stat b,.table{color:#2B211D!important}
+.badge{background:#FCE4E0!important;color:#2B211D!important}
+.timeline span{background:#FFF1ED!important;color:#6B5B56!important}
+.line,.item{border-color:#F1DFDA!important}
+.hint,.note{background:#FFF1ED!important;border-color:#F1DFDA!important;color:#6B5B56!important}
+.empty{background:#FFFFFF!important;color:#6B5B56!important;border-color:#F1DFDA!important}
+.error{background:#FFF0F0!important;color:#A12642!important}
+/* Dark mode remains supported, with the same brand accents */
+.dark body,html.dark body{background:#211B19!important;color:#FFF1ED!important}
+.dark .sidebar,.dark .panel,.dark .card,.dark .stat:not(.gold){background:#302724!important;border-color:#51413B!important}
+.dark .main,.dark .navbtn,.dark .field,.dark input,.dark select,.dark textarea{color:#FFF1ED!important}
+.dark .navbtn{color:#E9DAD4!important}
+.dark .navbtn:hover{background:#493832!important;color:#FFF1ED!important}
+.dark .navbtn.active{background:#F8BDB7!important;color:#2B211D!important}
+.dark .navbtn.active .navico{color:#2B211D!important}
+.dark .field,.dark input,.dark select,.dark textarea{background:#3A302C!important;border-color:#66534B!important}
+.dark th{background:#3A302C!important;color:#FCE4E0!important}
+.dark td{border-color:#51413B!important}
+.dark .muted,.dark small,.dark .meta,.dark .stat span{color:#D3BFB6!important}
+.dark .btn.soft,.dark .soft,.dark .badge{background:#493832!important;color:#FCE4E0!important;border-color:#66534B!important}
+.dark .stat.gold{background:#493832!important;color:#FFF1ED!important;border-color:#66534B!important}
+.dark .hero{background:linear-gradient(180deg,#302724,#211B19)!important;color:#FFF1ED!important}
+.dark .toolbar,.dark .category,.dark .foods-wrap,.dark .subcats,.dark .line,.dark .empty{background:#302724!important;border-color:#51413B!important}
+@media(prefers-reduced-motion:no-preference){.navbtn,.btn,.primary,.pill,.subcat{transition:background-color .2s ease,color .2s ease,border-color .2s ease,transform .2s ease}}
