@@ -1370,7 +1370,7 @@ function renderMenuManagement(){
  const count=document.getElementById('menuManagementCount');if(count)count.textContent=sectionItems.length;
  const host=document.getElementById('menuManagementTable');if(!host)return;
  const sections=ensureMenuSections();
- const headers=['تحديد','الصورة','اسم الصنف','التصنيف','قسم المنيو','الوصف','السعر (⃁)','التحكم'];
+ const headers=['تحديد','الصورة','اسم الصنف','التصنيف','قسم المنيو','الوصف','السعر الحالي (⃁)','السعر الجديد (⃁)','التحكم'];
  host.innerHTML=table(headers,filtered.map(x=>{
   const id=String(x.id),editing=editingMenuItemId===id,image=String(x.imageUrl||x.image||''),description=String(x.description||x.details||'');
   const sectionOptions=sections.map(sec=>'<option value="'+esc(sec.id)+'" '+(getMenuSection(x)===sec.id?'selected':'')+'>'+esc(sec.name)+'</option>').join('');
@@ -1383,6 +1383,7 @@ function renderMenuManagement(){
    '<td>'+(editing?'<select class="field !w-40" data-menu-edit-field="section">'+sectionOptions+'</select>':esc(getMenuSectionLabel(getMenuSection(x))))+'</td>'+
    '<td>'+(editing?'<input class="field !w-48" data-menu-edit-field="description" value="'+esc(description)+'" placeholder="وصف الصنف">':esc(description||'—'))+'</td>'+
    '<td>'+(editing?'<input class="field !w-32" data-menu-edit-field="price" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'">':money(x.price))+'</td>'+
+   '<td>'+(editing?'<span class="muted">—</span>':'<input class="field !w-36 menu-price-input" type="number" min="0" step="0.01" value="'+Number(x.price||0)+'" data-menu-price-id="'+esc(id)+'" aria-label="السعر الجديد للصنف '+esc(x.name)+'">')+'</td>'+
    '<td class="whitespace-nowrap">'+(editing?'<button type="button" class="btn primary text-xs" onclick="saveMenuItemEditor(event,\''+esc(id)+'\')">حفظ التعديل</button> <button type="button" class="btn soft text-xs" onclick="closeMenuItemEditor()">إلغاء</button>':'<button type="button" class="btn soft text-xs" data-menu-edit-id="'+esc(id)+'" onclick="openMenuItemEditor(this.dataset.menuEditId)">✎ تعديل كل البيانات</button>')+'</td></tr>';
  }));
  const all=document.getElementById('menuSelectAll');if(all)all.checked=false;
