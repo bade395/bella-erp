@@ -108,7 +108,7 @@ module.exports = async function handler(req, res) {
         const settings={baristaCategories,shishaCategories,targets};await db.query("INSERT INTO bella_operations_settings(id,settings,updated_at) VALUES(1,$1::jsonb,now()) ON CONFLICT(id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=now()",[JSON.stringify(settings)]);return json(res,200,{ok:true,settings,categories:cur.categories});
       }
       if(body.action==="create-operations-link"){
-        if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});const station=String(body.station||"");if(!["barista","shisha","waiter","weshna","hala"].includes(station))return json(res,400,{error:"القسم غير صحيح."});const shortPaths={barista:"/barista",shisha:"/shisha",waiter:"/waiter",weshna:"/weshna",hala:"/hala-kebab"};return json(res,200,{ok:true,station,url:shortPaths[station]});
+        if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});const station=String(body.station||"");if(!["barista","shisha","waiter","weshna","hala"].includes(station))return json(res,400,{error:"القسم غير صحيح."});const shortPaths={barista:"/barista",shisha:"/shisha",waiter:"/waiter",weshna:"/washna",hala:"/hala-kebab"};return json(res,200,{ok:true,station,url:shortPaths[station]});
       }
       if(body.action==="operations-status"){
         const station=String(body.station||""),id=String(body.id||""),status=String(body.status||""),access=String(body.access||"");if(!["barista","shisha","waiter","weshna","hala"].includes(station)||!/^[0-9a-f-]{36}$/i.test(id))return json(res,400,{error:"بيانات تحديث الطلب غير صحيحة."});if(!(await operationsAccess(db,station,access))&&!verifySession(req))return json(res,401,{error:"رابط شاشة التشغيل غير صالح."});
