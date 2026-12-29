@@ -385,7 +385,7 @@ module.exports = async function handler(req, res) {
     }
     // Automatically route any "بقشيش" line on the sales invoice to operating expenses.
     // The stable invoice-based ID makes retries idempotent and prevents duplicate tip expenses.
-    const tipLines = items.filter(item => /بقشيش|\\btip\\b/i.test(String(item.itemName || "") + " " + String(item.category || "")));
+    const tipLines = items.filter(item => /بقشيش|tip/i.test(String(item.itemName || "") + " " + String(item.category || "")));
     const tipAmount = Math.round(tipLines.reduce((sum, item) => sum + Number(item.total || 0), 0) * 100) / 100;
     const tipExpense = tipAmount > 0 ? {
       id: "invoice-tip-" + String(sale.id),
