@@ -64,7 +64,9 @@ module.exports = async function handler(req, res) {
           id: String(item.id), name: String(item.name), category: String(item.category || ""),
           price: Number(item.price), menuSection: String(item.menuSection || "bellaRose"),
           ...(typeof item.description === "string" ? { description: item.description } : {}),
-          ...(typeof item.imageUrl === "string" ? { imageUrl: item.imageUrl } : {}),
+          ...(item.imageFileId
+            ? { imageUrl: "https://bella-menu-assets.pages.dev/assets/menu/" + encodeURIComponent(String(item.id)) + ".webp" }
+            : typeof item.imageUrl === "string" ? { imageUrl: item.imageUrl } : {}),
           ...(typeof item.image === "string" ? { image: item.image } : {})
         }))
     });
