@@ -3495,7 +3495,7 @@ async function applyOpsHandover(operation){
  const status=document.getElementById("opsHandoverStatus");status.textContent="جارٍ تنفيذ الإجراء...";
  try{const r=await fetch("/api/table-orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"bulk-operations-handover",operation,orderIds:ids})}),j=await r.json();if(!r.ok)throw Error(j.error||"تعذر تنفيذ الإجراء");status.textContent="تم تحديث "+j.updated+" طلب.";await loadOperationsHandover();}catch(e){status.textContent=e.message;toast(e.message);}
 }
-if(!window.__bellaOpsHandoverTimer){window.__bellaOpsHandoverTimer=setInterval(()=>{const page=document.getElementById("shiftHandover");if(page&&!page.classList.contains("hiddenpage"))loadOperationsHandover();},30000);}
+if(!window.__bellaOpsHandoverTimer){window.__bellaOpsHandoverTimer=setInterval(async()=>{const page=document.getElementById("shiftHandover");if(page&&!page.classList.contains("hiddenpage"))loadOperationsHandover();try{const r=await fetch("/api/table-orders?action=shift-operations",{cache:"no-store"});if(!r.ok)return;const j=await r.json(),pending=(j.orders||[]).some(x=>!x.handoverAction),key=String(j.businessDate)+"-"+String(j.shiftEnd);if(j.due&&pending&&window.__bellaLastAutoHandoverKey!==key){window.__bellaLastAutoHandoverKey=key;nav("shiftHandover");toast("انتهت الوردية وهناك طلبات ما زالت على شاشات التشغيل.");}}catch{}},30000);}
 function renderShiftHandovers(){
  ensureManagerOpsData();const form=document.getElementById('shiftHandoverForm');if(form&&!form.elements.date.value)form.elements.date.value=opsToday();if(form)refreshShiftHandoverAutoData();
  const count=document.getElementById('shiftHandoverCount');if(count)count.textContent=data.shiftHandovers.length+' محضر';
