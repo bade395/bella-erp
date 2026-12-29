@@ -1055,8 +1055,9 @@ async function loadCloud(){
   }
   localStorage.setItem(KEY,JSON.stringify(data));
   cloudReady=true;
+  const backfilledTipExpenses=ensureTipExpensesForExistingSales();
   document.getElementById('loginGate').classList.add('hidden');
-  render();
+  if(backfilledTipExpenses)save();else render();
   setCloudStatus('✓ متصل بقاعدة Neon');
   clearInterval(pollTimer);
   pollTimer=setInterval(async()=>{
@@ -2034,6 +2035,31 @@ function createReadyExpenseForSale(tx,menuId,line,meta){
  const expense={id,type:'expense',date:tx.date||settlementDay(tx)||opsToday(),createdAt:new Date().toISOString(),category:'مصروفات تشغيلية – مطاعم متعاونة',paymentMethod:'نقدي',fundingSource:'إيراد المبيعات',desc:'تسوية صنف جاهز — '+description+supplierLabel+' — فاتورة '+(tx.invoiceNo||tx.id),restaurantName:source==='manual'?String(meta.readyVendorName||'مصدر آخر'):source,items:[item],subtotal:amount,discountAmount:0,amount,readySettlement:true,sourceSaleId:tx.id,sourceMenuItemId:menuId,supplierDiscountPercent:discountPercent,sourceUnitPrice};
  data.transactions.push(expense);tx.readyExpenseSettlements[menuId]=id;return {created:true,exists:false};
 }
+function ensureTipExpensesForExistingSales(){
+ if(!Array.isArray(data.transactions))return 0;
+ const existingIds=new Set(data.transactions.map(tx=>String(tx?.id||'')));
+ const sales=data.transactions.filter(tx=>tx?.type==='income'&&Array.isArray(tx.items));
+ let created=0;
+ sales.forEach(tx=>{
+  const tipLines=tx.items.filter(line=>/بقشيش|tip/i.test(String(line?.itemName||'')+' '+String(line?.category||'')));
+  const amount=Math.round(tipLines.reduce((sum,line)=>sum+Number(line?.total??(Number(line?.quantity||0)*Number(line?.unitPrice||0))),0)*100)/100;
+  const expenseId='invoice-tip-'+String(tx.id||'');
+  if(!(amount>0)||!tx.id||existingIds.has(expenseId))return;
+  const invoiceNo=String(tx.invoiceNo||tx.id),table=String(tx.tableNumber||'غير محددة');
+  data.transactions.push({
+   id:expenseId,type:'expense',date:tx.date||opsToday(),
+   createdAt:tx.completedAt||tx.createdAt||new Date().toISOString(),
+   category:'صرف بقشيش',paymentMethod:'نقدي',fundingSource:'إيراد المبيعات',
+   desc:'صرف بقشيش تلقائي من فاتورة '+invoiceNo+' — طاولة '+table,
+   notes:'تم ترحيل المصروف تلقائياً من فاتورة مبيعات محفوظة مسبقاً.',
+   tipAmount:amount,amount,
+   items:tipLines.map(line=>({description:String(line.itemName||'بقشيش'),itemName:String(line.itemName||'بقشيش'),quantity:Number(line.quantity||0),unitPrice:Number(line.unitPrice||0),total:Number(line.total??(Number(line.quantity||0)*Number(line.unitPrice||0)))})),
+   sourceSaleId:tx.id,automaticTipExpense:true
+  });
+  existingIds.add(expenseId);created++;
+ });
+ return created;
+}
 function applyTransactionRecipeConsumption(tx){
  ensureRecipeData();if(tx.type!=='income'||!Array.isArray(tx.items))return {applied:0,missing:0,readyCreated:0};
  tx.stockConsumption=tx.stockConsumption||{};tx.readyExpenseSettlements=tx.readyExpenseSettlements||{};
@@ -2972,6 +2998,8 @@ function toggleExpenseRestaurant(){
  if(!restaurant){f.elements.restaurantName.value='';f.elements.restaurantNameOther.value='';}
  if(tip){f.elements.paymentMethod.value='نقدي';f.elements.fundingSource.value='إيراد المبيعات';}
  document.getElementById('expenseLines').parentElement.classList.toggle('hidden',tip);document.getElementById('expenseSubtotal').parentElement.parentElement.classList.toggle('hidden',tip);
+ // Hidden expense-line fields must not block native form validation for tip-only expenses.
+ document.querySelectorAll('#expenseLines input, #expenseLines select, #expenseLines textarea, #expenseLines button').forEach(el=>{el.disabled=tip;});
 }
 function expenseLineMarkup(line={}){
  const row=document.createElement('div');row.className='expense-line grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_90px_115px_115px_115px_115px_42px] gap-2 items-end rounded-xl border border-stone-200 p-3';
