@@ -383,6 +383,32 @@ module.exports = async function handler(req, res) {
       lines.forEach(item => { sale.readyExpenseSettlements[item.sourceMenuItemId] = expenseId; });
       if (supplierName === "مطعم وشنه") sale.readyExpenseSettlementId = expenseId;
     }
+    // Automatically route any "بقشيش" line on the sales invoice to operating expenses.
+    // The stable invoice-based ID makes retries idempotent and prevents duplicate tip expenses.
+    const tipLines = items.filter(item => /بقشيش|tip/i.test(String(item.itemName || "") + " " + String(item.category || "")));
+    const tipAmount = Math.round(tipLines.reduce((sum, item) => sum + Number(item.total || 0), 0) * 100) / 100;
+    const tipExpense = tipAmount > 0 ? {
+      id: "invoice-tip-" + String(sale.id),
+      type: "expense",
+      date,
+      createdAt: sale.completedAt,
+      category: "صرف بقشيش",
+      paymentMethod: "نقدي",
+      fundingSource: "إيراد المبيعات",
+      desc: "صرف بقشيش تلقائي من فاتورة " + invoiceNo + " — طاولة " + (sale.tableNumber || "غير محددة"),
+      notes: "تم إنشاء المصروف تلقائياً من صنف البقشيش داخل فاتورة المبيعات.",
+      tipAmount,
+      amount: tipAmount,
+      items: tipLines.map(item => ({
+        description: item.itemName,
+        itemName: item.itemName,
+        quantity: Number(item.quantity || 0),
+        unitPrice: Number(item.unitPrice || 0),
+        total: Number(item.total || 0)
+      })),
+      sourceSaleId: sale.id,
+      automaticTipExpense: true
+    } : null;
     if (body.draftId) await client.query("DELETE FROM bella_cashier_open_invoices WHERE id = $1 AND owner_key = $2", [String(body.draftId), ownerKey]);
     if (body.draftId && linkedDraft) {
       const priorAuditState = await client.query("SELECT has_changes FROM bella_cashier_order_audit WHERE order_id = $1", [String(body.draftId)]);
@@ -393,10 +419,10 @@ module.exports = async function handler(req, res) {
     sale.kitchenStatus = sale.kitchenStatus || "new";
     await client.query("INSERT INTO bella_operations_orders(id,invoice_no,payload,created_at,updated_at) VALUES($1,$2,$3::jsonb,now(),now()) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload,updated_at=now()",[sale.id,sale.invoiceNo,JSON.stringify(sale)]);
     const nextTransactions = [...(Array.isArray(payload.transactions) ? payload.transactions : []), sale];
-    for (const readyExpense of readyExpenses) {
-      const existingExpenseIndex = nextTransactions.findIndex(item => String(item?.id || "") === String(readyExpense.id));
-      if (existingExpenseIndex >= 0) nextTransactions[existingExpenseIndex] = readyExpense;
-      else nextTransactions.push(readyExpense);
+    for (const autoExpense of [...readyExpenses, ...(tipExpense ? [tipExpense] : [])]) {
+      const existingExpenseIndex = nextTransactions.findIndex(item => String(item?.id || "") === String(autoExpense.id));
+      if (existingExpenseIndex >= 0) nextTransactions[existingExpenseIndex] = autoExpense;
+      else nextTransactions.push(autoExpense);
     }
     const updatedPayload = { ...payload, transactions: nextTransactions, inventoryItems, inventoryMovements };
     await client.query(
