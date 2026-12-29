@@ -1199,7 +1199,7 @@ function nav(page,updateHistory=true){
   if(page==='employeePortals'){renderEmployeePortals();loadAttendanceEvents(true);}
   if(page==='recipes'){ensureOpsData();ensureRecipeData();renderRecipes();}
   if(page==='salesSettlement'){ensureOpsData();ensureRecipeData();renderPendingSettlements();}
-  if(page==='menuManagement')renderMenuManagement();
+  if(page==='menuManagement'){renderMenuManagement();syncMenuManagementImages();}
   if(page==='shiftHandover')renderShiftHandovers();
   if(page==='development')renderImprovementActions();
   if(page==='suppliers')renderSuppliers();
@@ -1375,6 +1375,23 @@ function confirmUnifiedMenuImport(){
  if(/\.xlsx?$/.test(file.name.toLowerCase()))importMenuExcel({currentTarget:input});
  else if(/\.html?$/.test(file.name.toLowerCase())||file.type==='text/html')previewMenuHtmlImport({currentTarget:input});
  else document.getElementById('menuUnifiedStatus').textContent='نوع الملف غير مدعوم.';
+}
+async function syncMenuManagementImages(){
+ try{
+  const response=await fetch('/api/cashier-menu',{cache:'no-store',credentials:'same-origin'});
+  const result=await response.json();
+  if(!response.ok||!Array.isArray(result.items))throw new Error(result.error||'تعذر تحديث صور المنيو');
+  const liveItems=new Map(result.items.map(item=>[String(item.id),item]));
+  let changed=false;
+  for(const item of (Array.isArray(data.menuItems)?data.menuItems:[])){
+   const live=liveItems.get(String(item.id));
+   const image=String(live?.imageUrl||live?.image||'').trim();
+   if(image&&(String(item.imageUrl||'')!==image||String(item.image||'')!==image)){
+    item.imageUrl=image;item.image=image;changed=true;
+   }
+  }
+  if(changed&&document.getElementById('menuManagement')&&!document.getElementById('menuManagement').classList.contains('hiddenpage'))renderMenuManagement();
+ }catch(error){console.warn('Bella menu image sync failed:',error);}
 }
 function renderMenuManagement(){
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
