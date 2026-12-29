@@ -1381,18 +1381,29 @@ async function syncMenuManagementImages(){
   const response=await fetch('/api/cashier-menu',{cache:'no-store',credentials:'same-origin'});
   const result=await response.json();
   if(!response.ok||!Array.isArray(result.items))throw new Error(result.error||'تعذر تحديث صور المنيو');
-  const liveItems=new Map(result.items.map(item=>[String(item.id),item]));
+  const byId=new Map(),byName=new Map();
+  for(const live of result.items){
+   const image=String(live.imageUrl||live.image||'').trim();
+   if(!image)continue;
+   byId.set(String(live.id),image);
+   const key=normalizeSalesSearch(live.name)+'|'+normalizeSalesSearch(live.category||'');
+   if(key!=='|')byName.set(key,image);
+  }
   let changed=false;
   for(const item of (Array.isArray(data.menuItems)?data.menuItems:[])){
-   const live=liveItems.get(String(item.id));
-   const image=String(live?.imageUrl||live?.image||'').trim();
-   if(image&&(String(item.imageUrl||'')!==image||String(item.image||'')!==image)){
+   let image=byId.get(String(item.id));
+   if(!image){
+    const key=normalizeSalesSearch(item.name)+'|'+normalizeSalesSearch(item.category||'');
+    image=byName.get(key);
+   }
+   if(image){
     item.imageUrl=image;item.image=image;changed=true;
    }
   }
   if(changed&&document.getElementById('menuManagement')&&!document.getElementById('menuManagement').classList.contains('hiddenpage'))renderMenuManagement();
  }catch(error){console.warn('Bella menu image sync failed:',error);}
 }
+
 function renderMenuManagement(){
  const items=Array.isArray(data.menuItems)?data.menuItems:[];
  renderMenuSectionControls();
@@ -1407,8 +1418,8 @@ function renderMenuManagement(){
   const id=String(x.id),editing=editingMenuItemId===id,image=String(x.imageUrl||x.image||''),description=String(x.description||x.details||'');
   const sectionOptions=sections.map(sec=>'<option value="'+esc(sec.id)+'" '+(getMenuSection(x)===sec.id?'selected':'')+'>'+esc(sec.name)+'</option>').join('');
   const imageCell=editing
-   ? '<div class="min-w-52 space-y-2">'+(image?'<img src="'+esc(image)+'" alt="" class="w-14 h-14 rounded-xl object-cover border">':'<span class="text-xs muted">لا توجد صورة</span>')+'<input class="field !w-52" type="url" data-menu-edit-field="image" value="'+esc(image)+'" placeholder="رابط الصورة">'+(x.imageFileId?'<span class="text-xs muted block">الصورة الحالية مرفوعة</span>':'')+'</div>'
-   : '<div class="flex items-center gap-2 min-w-44">'+(image?'<img src="'+esc(image)+'" alt="" class="w-14 h-14 rounded-xl object-cover border">':'<span class="w-14 h-14 rounded-xl grid place-items-center bg-rose-50 text-2xl">🌹</span>')+'<label class="btn soft text-xs cursor-pointer whitespace-nowrap">'+(image?'تغيير الصورة':'رفع صورة')+'<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" class="hidden" onchange="uploadMenuItemImage(event,\''+esc(id)+'\')"></label>'+(x.imageFileId?'<button type="button" class="text-xs text-red-600" onclick="removeMenuItemImage(\''+esc(id)+'\')">حذف</button>':'')+'</div>';
+   ? '<div class="min-w-52 space-y-2">'+(image?'<img src="'+esc(image)+'" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="if(!this.dataset.fallback){this.dataset.fallback=\'1\';this.src=this.src.replace(\'/preview?\',\'/view?\').replace(/&width=[^&]*/g,\'\').replace(/&quality=[^&]*/g,\'\').replace(/&output=[^&]*/g,\'\');}else{this.style.display=\'none\';}" class="w-14 h-14 rounded-xl object-cover border">':'<span class="text-xs muted">لا توجد صورة</span>')+'<input class="field !w-52" type="url" data-menu-edit-field="image" value="'+esc(image)+'" placeholder="رابط الصورة">'+(x.imageFileId?'<span class="text-xs muted block">الصورة الحالية مرفوعة</span>':'')+'</div>'
+   : '<div class="flex items-center gap-2 min-w-44">'+(image?'<img src="'+esc(image)+'" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="if(!this.dataset.fallback){this.dataset.fallback=\'1\';this.src=this.src.replace(\'/preview?\',\'/view?\').replace(/&width=[^&]*/g,\'\').replace(/&quality=[^&]*/g,\'\').replace(/&output=[^&]*/g,\'\');}else{this.style.display=\'none\';}" class="w-14 h-14 rounded-xl object-cover border">':'<span class="w-14 h-14 rounded-xl grid place-items-center bg-rose-50 text-2xl">🌹</span>')+'<label class="btn soft text-xs cursor-pointer whitespace-nowrap">'+(image?'تغيير الصورة':'رفع صورة')+'<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" class="hidden" onchange="uploadMenuItemImage(event,\''+esc(id)+'\')"></label>'+(x.imageFileId?'<button type="button" class="text-xs text-red-600" onclick="removeMenuItemImage(\''+esc(id)+'\')">حذف</button>':'')+'</div>';
   return '<tr data-menu-row-id="'+esc(id)+'"><td><input type="checkbox" data-menu-select-id="'+esc(id)+'" aria-label="تحديد '+esc(x.name)+'" onchange="updateMenuSelectionCount()"></td><td>'+imageCell+'</td>'+
    '<td class="font-bold">'+(editing?'<input class="field !w-44" data-menu-edit-field="name" maxlength="120" value="'+esc(x.name||'')+'" aria-label="اسم الصنف">':esc(x.name))+'</td>'+
    '<td>'+(editing?'<input class="field !w-36" data-menu-edit-field="category" maxlength="80" value="'+esc(x.category||'')+'" aria-label="التصنيف">':esc(x.category||'—'))+'</td>'+
