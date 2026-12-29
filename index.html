@@ -2965,8 +2965,8 @@ document.getElementById('salesForm').addEventListener('submit',e=>{
  else{const saleTx={id:crypto.randomUUID(),type:'income',status:'مكتملة',createdAt:new Date().toISOString(),date:fd.get('date'),paymentMethod,paymentBreakdown,subtotal,discountAmount,tableNumber:String(fd.get('tableNumber')||'').trim(),desc:fd.get('desc')||('فاتورة بيع — '+items.length+' أصناف'),category:items.length===1?items[0].itemName:'فاتورة متعددة الأصناف',itemName:items.length===1?items[0].itemName:'عدة أصناف',menuCategory:items.length===1?items[0].category:'متعدد',items,subtotal,discountAmount,amount,invoiceNo:'BR-'+Date.now()};applyTransactionRecipeConsumption(saleTx);data.transactions.push(saleTx);toast('تم حفظ الفاتورة بإجمالي '+money(amount));}
  save();form.reset();form.elements.id.value='';document.getElementById('salesLines').innerHTML='';addSalesLine();updateSalesInvoiceTotal();form.elements.date.value=new Date().toISOString().slice(0,10);document.getElementById('salesModalTitle').textContent='إضافة فاتورة بيع';document.getElementById('salesSubmitBtn').textContent='حفظ الفاتورة';closeModal('salesModal');
 });
-document.getElementById('expenseCategory').addEventListener('change',()=>{toggleExpenseRestaurant();rebuildExpenseLines();});
-document.getElementById('expenseRestaurantName')?.addEventListener('change',()=>{toggleExpenseRestaurant();rebuildExpenseLines();});
+document.getElementById('expenseCategory').addEventListener('change',()=>{rebuildExpenseLines();toggleExpenseRestaurant();});
+document.getElementById('expenseRestaurantName')?.addEventListener('change',()=>{rebuildExpenseLines();toggleExpenseRestaurant();});
 function isWeshnaExpense(){const f=document.getElementById('expensesForm');return f?.elements.category.value==='مصروفات تشغيلية – مطاعم متعاونة'&&['مطعم وشنه','مطعم هلا كباب'].includes(f?.elements.restaurantName.value);}
 function toggleExpenseRestaurant(){
  const f=document.getElementById('expensesForm'),restaurant=f.elements.category.value==='مصروفات تشغيلية – مطاعم متعاونة',tip=f.elements.category.value==='صرف بقشيش',other=restaurant&&f.elements.restaurantName.value==='other';
