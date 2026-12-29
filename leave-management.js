@@ -111,3 +111,50 @@ try{store();ensurePage();modal();bind();render();
  if(typeof oldRender==='function'&&!window.__bellaLeaveRenderWrapped){window.__bellaLeaveRenderWrapped=true;window.render=function(){const out=oldRender.apply(this,arguments);try{render();}catch(e){console.error('Leave render failed',e);}return out;};}
 }catch(err){console.error('Bella leave module initialization failed',err);const p=$('leaves');if(p){const box=document.createElement('p');box.className='panel p-4';box.textContent='تعذر تحميل بيانات إدارة الإجازات. أعد فتح القسم بعد اكتمال تحميل بيانات النظام.';p.appendChild(box);}}
 })();
+/* Bella ERP — shared shift-based business date */
+(function(){
+ 'use strict';
+ const timeZone='Asia/Riyadh';
+ function partsAt(value){
+  return new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(value||new Date()).reduce((out,part)=>{out[part.type]=part.value;return out;},{});
+ }
+ function businessDate(value){
+  const parts=partsAt(value),today=parts.year+'-'+parts.month+'-'+parts.day;
+  const [year,month,day]=today.split('-').map(Number);
+  const previous=new Date(Date.UTC(year,month-1,day-1));
+  const closingHour=[4,5,6].includes(previous.getUTCDay())?4:2;
+  if(Number(parts.hour)<closingHour){
+   return previous.getUTCFullYear()+'-'+String(previous.getUTCMonth()+1).padStart(2,'0')+'-'+String(previous.getUTCDate()).padStart(2,'0');
+  }
+  return today;
+ }
+ window.bellaBusinessDate=businessDate;
+ if(typeof window.opsToday==='function')window.opsToday=()=>businessDate();
+ if(typeof window.setOpsReportToday==='function'){
+  window.setOpsReportToday=function(){
+   const input=document.getElementById('opsReportDate');if(!input)return;
+   input.value=businessDate();
+   const range=document.getElementById('opsReportRange');if(range)range.textContent='تاريخ التشغيل المحدد: '+input.value;
+   input.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+ }
+ if(typeof window.setFinanceToday==='function'){
+  window.setFinanceToday=function(){
+   const today=businessDate(),from=document.getElementById('financeFrom'),to=document.getElementById('financeTo');
+   if(from)from.value=today;if(to)to.value=today;
+   if(typeof window.renderFinance==='function')window.renderFinance();
+  };
+ }
+ if(typeof window.renderFinance==='function'&&!window.__bellaBusinessDateFinanceWrapped){
+  window.__bellaBusinessDateFinanceWrapped=true;
+  const original=window.renderFinance;
+  window.renderFinance=function(){
+   const today=businessDate(),from=document.getElementById('financeFrom'),to=document.getElementById('financeTo');
+   if(from&&!from.value)from.value=today.slice(0,7)+'-01';
+   if(to&&!to.value)to.value=today;
+   return original.apply(this,arguments);
+  };
+ }
+ const reportDate=document.getElementById('opsReportDate');
+ if(reportDate){reportDate.value=businessDate();reportDate.dispatchEvent(new Event('change',{bubbles:true}));}
+})();
