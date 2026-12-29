@@ -111,6 +111,7 @@ try{store();ensurePage();modal();bind();render();
  if(typeof oldRender==='function'&&!window.__bellaLeaveRenderWrapped){window.__bellaLeaveRenderWrapped=true;window.render=function(){const out=oldRender.apply(this,arguments);try{render();}catch(e){console.error('Leave render failed',e);}return out;};}
 }catch(err){console.error('Bella leave module initialization failed',err);const p=$('leaves');if(p){const box=document.createElement('p');box.className='panel p-4';box.textContent='تعذر تحميل بيانات إدارة الإجازات. أعد فتح القسم بعد اكتمال تحميل بيانات النظام.';p.appendChild(box);}}
 })();
+
 /* Bella ERP — shared shift-based business date */
 (function(){
  'use strict';
@@ -120,22 +121,23 @@ try{store();ensurePage();modal();bind();render();
  }
  function businessDate(value){
   const parts=partsAt(value),today=parts.year+'-'+parts.month+'-'+parts.day;
-  const [year,month,day]=today.split('-').map(Number);
-  const previous=new Date(Date.UTC(year,month-1,day-1));
+  const [year,month,day]=today.split('-').map(Number),previous=new Date(Date.UTC(year,month-1,day-1));
   const closingHour=[4,5,6].includes(previous.getUTCDay())?4:2;
-  if(Number(parts.hour)<closingHour){
-   return previous.getUTCFullYear()+'-'+String(previous.getUTCMonth()+1).padStart(2,'0')+'-'+String(previous.getUTCDate()).padStart(2,'0');
-  }
+  if(Number(parts.hour)<closingHour)return previous.getUTCFullYear()+'-'+String(previous.getUTCMonth()+1).padStart(2,'0')+'-'+String(previous.getUTCDate()).padStart(2,'0');
   return today;
  }
  window.bellaBusinessDate=businessDate;
  if(typeof window.opsToday==='function')window.opsToday=()=>businessDate();
  if(typeof window.setOpsReportToday==='function'){
   window.setOpsReportToday=function(){
-   const input=document.getElementById('opsReportDate');if(!input)return;
-   input.value=businessDate();
-   const range=document.getElementById('opsReportRange');if(range)range.textContent='تاريخ التشغيل المحدد: '+input.value;
+   const today=businessDate(),input=document.getElementById('opsReportDate');if(!input)return;
+   input.value=today;
+   const month=document.getElementById('opsReportMonth');if(month)month.value=today.slice(0,7);
+   const range=document.getElementById('opsReportRange');if(range)range.textContent='تاريخ التشغيل المحدد: '+today;
    input.dispatchEvent(new Event('change',{bubbles:true}));
+   if(typeof window.updateOpsWeeklyRangeLabel==='function')window.updateOpsWeeklyRangeLabel(true);
+   if(typeof window.updateOpsMonthlyRangeLabel==='function')window.updateOpsMonthlyRangeLabel();
+   if(typeof window.renderOpsDailyCalendar==='function')window.renderOpsDailyCalendar();
   };
  }
  if(typeof window.setFinanceToday==='function'){
@@ -155,6 +157,5 @@ try{store();ensurePage();modal();bind();render();
    return original.apply(this,arguments);
   };
  }
- const reportDate=document.getElementById('opsReportDate');
- if(reportDate){reportDate.value=businessDate();reportDate.dispatchEvent(new Event('change',{bubbles:true}));}
+ if(document.getElementById('opsReportDate'))window.setOpsReportToday();
 })();
