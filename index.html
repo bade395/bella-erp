@@ -1055,12 +1055,8 @@ async function loadCloud(){
   }
   localStorage.setItem(KEY,JSON.stringify(data));
   cloudReady=true;
-  // Remove only tip-expense rows created by the historical backfill. Never touch sales invoices or manual expenses.
-  const beforeTipCleanup=data.transactions.length;
-  data.transactions=data.transactions.filter(tx=>!(tx?.type==='expense'&&(tx.automaticTipExpense===true||String(tx.id||'').startsWith('invoice-tip-'))));
-  const removedHistoricalTipExpenses=beforeTipCleanup-data.transactions.length;
   document.getElementById('loginGate').classList.add('hidden');
-  if(removedHistoricalTipExpenses)save();else render();
+  render();
   setCloudStatus('✓ متصل بقاعدة Neon');
   clearInterval(pollTimer);
   pollTimer=setInterval(async()=>{
@@ -2976,8 +2972,6 @@ function toggleExpenseRestaurant(){
  if(!restaurant){f.elements.restaurantName.value='';f.elements.restaurantNameOther.value='';}
  if(tip){f.elements.paymentMethod.value='نقدي';f.elements.fundingSource.value='إيراد المبيعات';}
  document.getElementById('expenseLines').parentElement.classList.toggle('hidden',tip);document.getElementById('expenseSubtotal').parentElement.parentElement.classList.toggle('hidden',tip);
- // Hidden expense-line fields must not block native form validation for tip-only expenses.
- document.querySelectorAll('#expenseLines input, #expenseLines select, #expenseLines textarea, #expenseLines button').forEach(el=>{el.disabled=tip;});
 }
 function expenseLineMarkup(line={}){
  const row=document.createElement('div');row.className='expense-line grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_90px_115px_115px_115px_115px_42px] gap-2 items-end rounded-xl border border-stone-200 p-3';
