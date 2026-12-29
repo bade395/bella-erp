@@ -20,6 +20,7 @@ async function ensureTables(db) {
       await db.query("ALTER TABLE bella_operations_access ADD CONSTRAINT bella_operations_access_station_check CHECK (station IN ('barista','shisha','waiter','weshna','hala'))");
       await db.query("CREATE TABLE IF NOT EXISTS bella_operations_orders (id UUID PRIMARY KEY,invoice_no TEXT NOT NULL,payload JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
       await db.query("CREATE INDEX IF NOT EXISTS bella_operations_orders_updated_idx ON bella_operations_orders(updated_at DESC)");
+      await db.query("CREATE TABLE IF NOT EXISTS bella_operations_handover (order_id TEXT PRIMARY KEY,action TEXT NOT NULL CHECK(action IN ('closed','cancelled')),updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
     })().catch(error => { schemaReady = null; throw error; });
   }
   return schemaReady;
@@ -53,6 +54,15 @@ module.exports = async function handler(req, res) {
     const db = getPool();
     await ensureTables(db);
     if(req.method==="GET"&&req.query?.action==="operations-settings"){if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});return json(res,200,await getOpsSettings(db));}
+    if(req.method==="GET"&&req.query?.action==="shift-operations"){
+      if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});
+      const [settings,open,done,hidden]=await Promise.all([getOpsRuntimeSettings(db),db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'status'='open' ORDER BY created_at ASC"),db.query("SELECT payload FROM bella_operations_orders ORDER BY created_at ASC"),db.query("SELECT order_id,action FROM bella_operations_handover")]);
+      const tx=await db.query("SELECT payload->'transactions' AS transactions FROM bella_app_state WHERE id=$1",["main"]),sales=Array.isArray(tx.rows[0]?.transactions)?tx.rows[0].transactions:[],completed=new Set(sales.filter(x=>x?.cashierOrder===true).flatMap(x=>[String(x.id||""),String(x.invoiceNo||"")]).filter(Boolean)),actions=new Map(hidden.rows.map(x=>[String(x.order_id),x.action])),unique=new Map();
+      for(const p of [...open.rows.map(x=>x.payload),...done.rows.map(x=>x.payload)]){if(!p?.id||completed.has(String(p.id))||completed.has(String(p.invoiceNo)))continue;unique.set(String(p.id),p);}
+      const orders=[...unique.values()].filter(p=>!actions.has(String(p.id))).map(p=>{const ops=opsInitialState(p,settings),stations=[...new Set(ops.map(x=>x.station==="combo"?"البارستا / الشيشة":({barista:"البارستا",shisha:"الشيشة",weshna:"مطبخ وشنه",hala:"هلا كباب",waiter:"الويتر",kitchen:"المطبخ"}[x.station]||x.station)))];return {...p,stations,items:(p.items||[]).map((x,i)=>({...x,operationStatus:ops[i]?.status||"new"}))};}).sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
+      const now=new Date(),parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Riyadh",hour:"2-digit",minute:"2-digit",weekday:"short",hourCycle:"h23"}).formatToParts(now),part=k=>parts.find(x=>x.type===k)?.value||"",hour=Number(part("hour")),minute=Number(part("minute")),weekday=part("weekday"),minutes=hour*60+minute,end=(["Thu","Fri","Sat"].includes(weekday)?240:120),due=minutes>=1200||minutes<end;
+      return json(res,200,{orders,serverTime:now.toISOString(),due,shiftEnd:minutes>=1200?"20:00":(end===240?"04:00":"02:00"),businessDate:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh"}).format(now)});
+    }
     if(req.method==="GET"&&req.query?.action==="operations-orders"){
       const station=String(req.query?.station||""),access=String(req.query?.access||"");if(!(await operationsAccess(db,station,access))&&!verifySession(req))return json(res,401,{error:"رابط شاشة التشغيل غير صالح أو انتهت صلاحيته."});
       const [settings,open,completed,state]=await Promise.all([getOpsRuntimeSettings(db),db.query("SELECT payload FROM bella_cashier_open_invoices WHERE payload->>'status'='open' ORDER BY updated_at ASC"),db.query("SELECT payload FROM bella_operations_orders ORDER BY created_at ASC"),db.query("SELECT payload->'transactions' AS transactions FROM bella_app_state WHERE id=$1",["main"])]);const completedSales=Array.isArray(state.rows[0]?.transactions)?state.rows[0].transactions:[],completedIds=new Set(completedSales.filter(x=>x?.cashierOrder===true).flatMap(x=>[String(x.id||""),String(x.invoiceNo||"")]).filter(Boolean)),all=[...open.rows.map(x=>x.payload),...completed.rows.map(x=>x.payload).filter(x=>!completedIds.has(String(x.id||""))&&!completedIds.has(String(x.invoiceNo||"")))],orders=[];
@@ -101,6 +111,14 @@ module.exports = async function handler(req, res) {
     if (req.method === "POST") {
       const body = bodyOf(req);
       if (!body || typeof body !== "object") return json(res, 400, { error: "البيانات غير صحيحة." });
+      if(body.action==="bulk-operations-handover"){
+        if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});
+        const action=String(body.operation||""),ids=Array.isArray(body.orderIds)?[...new Set(body.orderIds.map(String))]:[];
+        if(!["closed","cancelled","restore"].includes(action)||!ids.length||ids.length>500)return json(res,400,{error:"حدد طلبًا واحدًا على الأقل وإجراءً صحيحًا."});
+        if(action==="restore"){await db.query("DELETE FROM bella_operations_handover WHERE order_id=ANY($1::text[])",[ids]);}
+        else{for(const id of ids)await db.query("INSERT INTO bella_operations_handover(order_id,action,updated_at) VALUES($1,$2,now()) ON CONFLICT(order_id) DO UPDATE SET action=EXCLUDED.action,updated_at=now()",[id,action]);}
+        return json(res,200,{ok:true,updated:ids.length,operation:action});
+      }
       if(body.action==="save-operations-links"){
         if(!verifySession(req))return json(res,401,{error:"يلزم تسجيل دخول الإدارة."});
         const stations=["barista","shisha","waiter","weshna","hala"],screenLinks={};
