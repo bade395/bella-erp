@@ -2972,6 +2972,8 @@ function toggleExpenseRestaurant(){
  if(!restaurant){f.elements.restaurantName.value='';f.elements.restaurantNameOther.value='';}
  if(tip){f.elements.paymentMethod.value='نقدي';f.elements.fundingSource.value='إيراد المبيعات';}
  document.getElementById('expenseLines').parentElement.classList.toggle('hidden',tip);document.getElementById('expenseSubtotal').parentElement.parentElement.classList.toggle('hidden',tip);
+ // Hidden expense-line fields must not block native form validation for tip-only expenses.
+ document.querySelectorAll('#expenseLines input, #expenseLines select, #expenseLines textarea, #expenseLines button').forEach(el=>{el.disabled=tip;});
 }
 function expenseLineMarkup(line={}){
  const row=document.createElement('div');row.className='expense-line grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_90px_115px_115px_115px_115px_42px] gap-2 items-end rounded-xl border border-stone-200 p-3';
