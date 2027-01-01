@@ -2266,7 +2266,8 @@ function renderFinance(){
  const systemCashAdvances=sum(all.filter(x=>String(x.date||'')<=to&&x._financeType==='advance'));
  const systemCashNet=systemCashSales-systemCashOut-systemCashAdvances;
  // حساب تمويل صاحب رأس المال مستقل: الإيداعات مطروحاً منها ما صُرف من هذا التمويل.
- const capitalIn=sum(accountRows.filter(x=>x._financeType==='capital'));\n const cashCapitalIn=sum(accountRows.filter(x=>x._financeType==='cash_capital'));
+ const capitalIn=sum(accountRows.filter(x=>x._financeType==='capital'));
+ const cashCapitalIn=sum(accountRows.filter(x=>x._financeType==='cash_capital'));
  const capitalPurchases=sum(accountRows.filter(x=>x._financeType==='purchase'&&x.fundingSource==='صاحب رأس المال'));
  const capitalExpenses=sum(accountRows.filter(x=>x._financeType==='expense'&&x.fundingSource==='صاحب رأس المال'));
  const capitalAdvances=sum(accountRows.filter(x=>x._financeType==='advance'&&x.fundingSource==='صاحب رأس المال'));
