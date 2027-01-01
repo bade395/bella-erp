@@ -2246,7 +2246,7 @@ function renderFinance(){
  if(!fromEl.value)fromEl.value=monthStart;if(!toEl.value)toEl.value=today;
  const from=fromEl.value||'0000-00-00',to=toEl.value||'9999-99-99',type=document.getElementById('financeType').value||'all',method=document.getElementById('financeMethod').value||'all';
  const deposits=(data.capitalDeposits||[]).map(x=>({...x,type:'capital_deposit',category:'تمويل رأس مال',desc:x.notes||'إيداع من صاحب رأس المال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي'}));
- const cashCapitalDeposits=(data.cashCapitalDeposits||[]).map(x=>({...x,type:'cash_capital_deposit',category:'إيداع نقدي من صاحب رأس المال',desc:x.notes||'إيداع نقدي من صاحب رأس المال',fundingSource:'إيراد المبيعات',paymentMethod:'نقدي'}));
+ const cashCapitalDeposits=(data.cashCapitalDeposits||[]).map(x=>({...x,type:'cash_capital_deposit',category:'إيداع نقدي من صاحب رأس المال',desc:x.notes||'إيداع نقدي من صاحب رأس المال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي'}));
  const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance'&&!['pending','rejected'].includes(x.status)).map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',desc:'صرف سلفة للموظف '+((data.staff||[]).find(e=>String(e.id)===String(x.employeeId))?.name||'موظف'),fundingSource:x.fundingSource||'غير محدد',paymentMethod:'نقدي',_staffAdvance:true}));
  const deductions=(data.staffAdjustments||[]).filter(x=>x.kind==='deduction'&&x.status==='active').map(x=>({id:'staff-deduction-'+x.id,type:'staff_deduction',date:x.date,amount:Number(x.amount||0),category:x.deductionType||'خصم موظف',desc:'خصم راتب للموظف '+((data.staff||[]).find(e=>String(e.id)===String(x.employeeId))?.name||'موظف')+' — '+(x.reason||''),fundingSource:'إيراد المبيعات',paymentMethod:'خصم راتب',_staffDeduction:true}));
  const transactions=(data.transactions||[]).filter(x=>['income','expense'].includes(x.type)).flatMap(x=>{if(x.type!=='income'||!x.paymentBreakdown)return[x];const p=[],cash=Number(x.paymentBreakdown.cash||0),mada=Number(x.paymentBreakdown.mada||0);if(cash>0)p.push({...x,id:x.id+'-cash',amount:cash,paymentMethod:'نقدي',_splitPayment:true});if(mada>0)p.push({...x,id:x.id+'-mada',amount:mada,paymentMethod:'مدى',_splitPayment:true});return p;});
@@ -2259,7 +2259,7 @@ function renderFinance(){
  const salesCashPurchases=sum(accountRows.filter(x=>x._financeType==='purchase'&&x._financeMethod==='نقدي'&&x.fundingSource==='إيراد المبيعات'));
  const salesCashExpenses=sum(accountRows.filter(x=>x._financeType==='expense'&&x._financeMethod==='نقدي'&&x.fundingSource==='إيراد المبيعات'));
  const salesCashAdvances=sum(accountRows.filter(x=>x._financeType==='advance'&&x.fundingSource==='إيراد المبيعات'));
- const salesAccountBalance=sum(all.filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to&&(x._financeType==='income'||x._financeType==='cash_capital')&&x._financeMethod==='نقدي'))-salesCashPurchases-salesCashExpenses-salesCashAdvances;
+ const salesAccountBalance=sum(all.filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to&&x._financeType==='income'&&x._financeMethod==='نقدي'))-salesCashPurchases-salesCashExpenses-salesCashAdvances;
  // صافي النقدي حسب النظام تراكمي حتى تاريخ النهاية، ولا يدخل فيه رأس المال أو الخصومات غير النقدية.
  const systemCashSales=sum(all.filter(x=>String(x.date||'')<=to&&(x._financeType==='income'||x._financeType==='cash_capital')&&x._financeMethod==='نقدي'));
  const systemCashOut=sum(all.filter(x=>String(x.date||'')<=to&&x._financeMethod==='نقدي'&&x.fundingSource==='إيراد المبيعات'&&['purchase','expense'].includes(x._financeType)));
@@ -2270,7 +2270,7 @@ function renderFinance(){
  const capitalPurchases=sum(accountRows.filter(x=>x._financeType==='purchase'&&x.fundingSource==='صاحب رأس المال'));
  const capitalExpenses=sum(accountRows.filter(x=>x._financeType==='expense'&&x.fundingSource==='صاحب رأس المال'));
  const capitalAdvances=sum(accountRows.filter(x=>x._financeType==='advance'&&x.fundingSource==='صاحب رأس المال'));
- const salesAccountRows=accountRows.filter(x=>((x._financeType==='income'||x._financeType==='cash_capital')&&x._financeMethod==='نقدي')||((x._financeType==='purchase'||x._financeType==='expense')&&x._financeMethod==='نقدي'&&x.fundingSource==='إيراد المبيعات')||(x._financeType==='advance'&&x.fundingSource==='إيراد المبيعات')||x._financeType==='deduction');
+ const salesAccountRows=accountRows.filter(x=>(x._financeType==='income'&&x._financeMethod==='نقدي')||((x._financeType==='purchase'||x._financeType==='expense')&&x._financeMethod==='نقدي'&&x.fundingSource==='إيراد المبيعات')||(x._financeType==='advance'&&x.fundingSource==='إيراد المبيعات')||x._financeType==='deduction');
  const capitalAccountRows=accountRows.filter(x=>x._financeType==='capital'||((x._financeType==='purchase'||x._financeType==='expense'||x._financeType==='advance')&&x.fundingSource==='صاحب رأس المال'));
  const line=(label,value,color)=>'<div class="flex items-center justify-between gap-3 py-2 border-b border-black/5 dark:border-white/10"><span class="text-sm muted">'+label+'</span><b class="font-black '+color+'">'+money(value)+'</b></div>';
  const accountCard=(title,icon,description,count,body,balance,footer)=>'<div class="panel p-5"><div class="flex items-start justify-between gap-3 mb-3"><div><div class="text-xs muted font-bold">حساب نقدي مستقل</div><h4 class="text-lg font-black mt-1">'+icon+' '+title+'</h4><p class="text-xs muted mt-1">'+description+'</p></div><span class="text-xs muted whitespace-nowrap">'+count+' حركة</span></div>'+body+'<div class="finance-net"><span>الرصيد المتبقي في '+title+'</span><b>'+money(balance)+'</b></div>'+footer+'</div>';
@@ -3633,7 +3633,7 @@ function printOperationsReport(period='monthly'){
    const tips=[];
   const purchases=(data.purchases||[]).filter(inRange);
   const deposits=(data.capitalDeposits||[]).filter(inRange).map(x=>({...x,type:'capital_deposit',category:'تمويل رأس مال',desc:x.notes||'إيداع من صاحب رأس المال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي',amount:Number(x.amount||0)}));
-  const cashDeposits=(data.cashCapitalDeposits||[]).filter(inRange).map(x=>({...x,type:'cash_capital_deposit',category:'إيداع نقدي من صاحب رأس المال',desc:x.notes||'إيداع نقدي من صاحب رأس المال',fundingSource:'إيراد المبيعات',paymentMethod:'نقدي',amount:Number(x.amount||0),_financeType:'cash_capital',_financeMethod:'نقدي'}));
+  const cashDeposits=(data.cashCapitalDeposits||[]).filter(inRange).map(x=>({...x,type:'cash_capital_deposit',category:'إيداع نقدي من صاحب رأس المال',desc:x.notes||'إيداع نقدي من صاحب رأس المال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي',amount:Number(x.amount||0),_financeType:'cash_capital',_financeMethod:'نقدي'}));
   const advances=(data.staffAdjustments||[]).filter(x=>x.kind==='advance'&&!['pending','rejected'].includes(x.status)&&inRange(x)).map(x=>({id:'staff-advance-'+x.id,type:'expense',date:x.date,amount:Number(x.amount||0),category:'سلف موظفين',desc:'صرف سلفة للموظف '+((data.staff||[]).find(e=>String(e.id)===String(x.employeeId))?.name||'موظف'),fundingSource:x.fundingSource||'غير محدد',paymentMethod:'نقدي',_staffAdvance:true}));
   const rows=[];
   sales.forEach(x=>{
@@ -3674,7 +3674,7 @@ function printOperationsReport(period='monthly'){
    historicalRows.push({...x,type:'expense',amount:Number(x.amount??(net+vat)),category:'مشتريات مخزون',desc:x.itemName||'مشتريات مخزون',fundingSource:x.fundingSource||'غير محدد',_financeType:'purchase',paymentMethod:x.paymentMethod||'نقدي'});
   });
   (data.capitalDeposits||[]).filter(beforeDay).forEach(x=>historicalRows.push({...x,type:'capital_deposit',category:'تمويل رأس مال',desc:x.notes||'إيداع من صاحب رأس المال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي',amount:Number(x.amount||0),_financeType:'capital'}));
-  (data.cashCapitalDeposits||[]).filter(beforeDay).forEach(x=>historicalRows.push({...x,type:'cash_capital_deposit',category:'إيداع نقدي من صاحب رأس المال',desc:x.notes||'إيداع نقدي من صاحب رأس المال',fundingSource:'إيراد المبيعات',paymentMethod:'نقدي',amount:Number(x.amount||0),_financeType:'cash_capital',_financeMethod:'نقدي'}));
+  (data.cashCapitalDeposits||[]).filter(beforeDay).forEach(x=>historicalRows.push({...x,type:'cash_capital_deposit',category:'إيداع نقدي من صاحب رأس المال',desc:x.notes||'إيداع نقدي من صاحب رأس المال',fundingSource:'صاحب رأس المال',paymentMethod:'نقدي',amount:Number(x.amount||0),_financeType:'cash_capital',_financeMethod:'نقدي'}));
   historicalRows.forEach(x=>{x._financeMethod=x._financeMethod||financeMethod(x);});
   const ledgerRows=historicalRows.concat(rows);
   const byMethod=method=>rows.filter(x=>x._financeMethod===method);
