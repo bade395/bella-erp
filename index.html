@@ -2263,7 +2263,7 @@ function renderFinance(){
  const systemCashSales=sum(all.filter(x=>String(x.date||'')<=to&&x._financeType==='income'&&x._financeMethod==='نقدي'))+sum((data.cashCapitalDeposits||[]).filter(x=>String(x.date||'')<=to));
  const systemCashOut=sum(all.filter(x=>String(x.date||'')<=to&&x._financeMethod==='نقدي'&&x.fundingSource==='إيراد المبيعات'&&['purchase','expense'].includes(x._financeType)));
  const systemCashAdvances=sum(all.filter(x=>String(x.date||'')<=to&&x._financeType==='advance'&&x.fundingSource==='إيراد المبيعات'));
- const systemCashNet=systemCashSales-systemCashOut-systemCashAdvances;
+ const systemCashNet=salesAccountBalance;
  // حساب تمويل صاحب رأس المال مستقل: الإيداعات مطروحاً منها ما صُرف من هذا التمويل.
  const capitalIn=sum(accountRows.filter(x=>x._financeType==='capital'));
  const capitalPurchases=sum(accountRows.filter(x=>x._financeType==='purchase'&&x.fundingSource==='صاحب رأس المال'));
