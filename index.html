@@ -3723,6 +3723,7 @@ function printOperationsReport(period='monthly'){
     const leave=approvedLeaveForDate(employee.id,start);
     let status;
     if(leave)status='إجازة';
+    else if(rec.status)status=rec.status;
     else if(!isEmployeeWorkday(employee,day))status='راحة';
     else status=effectiveAttendanceStatus(employee,day,rec)||'لم يسجل';
     if(!['حاضر','متأخر','غائب','راحة','إجازة','لم يسجل'].includes(status))status='لم يسجل';
