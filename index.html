@@ -804,24 +804,7 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
  <div><div class="text-xs font-black tracking-widest text-amber-700">BELLA ROSE · FINANCE</div><h3 class="font-black text-2xl mt-1">الخزينة والمحاسبة</h3><p class="muted text-sm mt-1">حسابان نقديان مستقلان: إيرادات المبيعات، وتمويلات صاحب رأس المال — دون خلط بين مصادر الأموال</p></div>
  <div class="flex flex-wrap gap-2"><button class="btn soft" type="button" onclick="printFinanceReport()">طباعة التقرير</button><button class="btn primary" type="button" onclick="renderFinance()">تحديث البيانات ↻</button></div>
 </div>
-<div class="panel p-4">
- <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-end">
-  <label class="text-xs font-bold">من تاريخ<input id="financeFrom" class="field mt-1" type="date" onchange="renderFinance()"></label>
-  <label class="text-xs font-bold">إلى تاريخ<input id="financeTo" class="field mt-1" type="date" onchange="renderFinance()"></label>
-  <label class="text-xs font-bold">نوع الحركة<select id="financeType" class="field mt-1" onchange="renderFinance()"><option value="all">كل الحركات</option><option value="income">المبيعات</option><option value="purchase">المشتريات</option><option value="expense">المصروفات</option><option value="advance">سلف الموظفين</option><option value="deduction">خصومات الموظفين</option><option value="capital">إيداعات رأس المال</option><option value="cash_capital">إيداع نقدي من صاحب رأس المال</option></select></label>
-  <label class="text-xs font-bold">طريقة الدفع<select id="financeMethod" class="field mt-1" onchange="renderFinance()"><option value="all">كل طرق الدفع</option><option value="نقدي">نقدي (Cash)</option><option value="مدى">مدى</option><option value="نقدي + مدى">نقدي + مدى</option><option value="تحويل بنكي">تحويل بنكي</option><option value="بطاقة ائتمانية">بطاقة ائتمانية</option><option value="تطبيق توصيل">تطبيق توصيل</option><option value="غير محدد">غير محدد</option><option value="خصم راتب">خصم راتب (تسوية غير نقدية)</option></select></label>
- </div>
- <div class="flex flex-wrap justify-between items-center gap-2 mt-3"><span id="financeFilterCaption" class="text-xs muted">كل الحركات المالية</span><div class="flex flex-wrap gap-2"><button class="btn soft text-xs" type="button" onclick="setFinanceToday()">◷ عرض اليوم</button><button class="btn soft text-xs" type="button" onclick="resetFinanceFilters()">إعادة ضبط التصفية</button></div></div>
-</div>
-<div id="financeSummary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
-<div id="financeAccountBalances" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
-
-
-<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
- <div class="panel p-4"><div class="flex items-center justify-between gap-2"><h4 class="font-black">ملخص طرق الدفع</h4><span class="text-xs muted">حسب التصفية الحالية</span></div><div id="financeMethods" class="mt-3 space-y-2"></div></div>
- <div class="panel p-4"><div class="flex items-center justify-between gap-2"><h4 class="font-black">ملخص نوع الحركة</h4><span class="text-xs muted">صافي التدفق</span></div><div id="financeTypes" class="mt-3 space-y-3"></div></div>
-</div>
-<div class="panel p-4"><div class="flex flex-wrap justify-between items-center gap-2 mb-3"><div><h4 class="font-black">سجل الخزينة التفصيلي</h4><p class="text-xs muted mt-1">كل عملية مرتبطة بسجلها الأصلي في المبيعات أو المشتريات أو المصروفات</p></div><span id="financeCount" class="text-xs muted"></span></div><div id="financeTable" class="tablewrap"></div></div>
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
 <section id="capitalDepositModule" class="panel p-5 space-y-4">
  <div class="flex flex-wrap items-start justify-between gap-3">
   <div><div class="text-xs font-black tracking-wide text-rose-700">رأس المال • الخزينة</div><h4 class="font-black text-xl mt-1">إيداع / تمويل من صاحب رأس المال</h4><p class="text-sm muted mt-1">سجّل التمويلات النقدية، وتابع سجلها وتعديلها أو حذفها. كل إيداع يضاف إلى النقدي بشكل مستقل عن إيرادات المبيعات.</p></div>
@@ -850,6 +833,26 @@ html.dark #finance .finance-type.expense{background:#40232d!important;color:#ffa
  <form id="cashCapitalDepositForm" class="rounded-xl border border-emerald-100 dark:border-white/10 p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 items-end" autocomplete="off"><input type="hidden" name="id"><label class="text-xs font-bold">تاريخ الإيداع<input class="field mt-1" name="date" type="date" required></label><label class="text-xs font-bold">مبلغ الإيداع (⃁)<input class="field mt-1" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required></label><div class="text-xs font-bold">طريقة الإيداع<div class="field mt-1 flex items-center">نقدي — يضاف لصافي النقدي</div><input type="hidden" name="paymentMethod" value="نقدي"></div><label class="text-xs font-bold">البيان<input class="field mt-1" name="notes" maxlength="180" placeholder="سبب أو ملاحظة الإيداع"></label><div class="flex gap-2"><button class="btn primary flex-1" type="submit" id="cashCapitalDepositSubmit">＋ تسجيل الإيداع النقدي</button><button class="btn soft" type="button" id="cashCapitalDepositCancel" hidden>إلغاء</button></div></form>
  <div class="flex flex-wrap justify-between items-center gap-2"><h5 class="font-black">سجل الإيداعات النقدية من صاحب رأس المال</h5><span id="cashCapitalDepositCount" class="text-xs muted">—</span></div><div id="cashCapitalDepositTable" class="tablewrap"></div>
 </section>
+</div>
+<div class="panel p-4">
+ <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-end">
+  <label class="text-xs font-bold">من تاريخ<input id="financeFrom" class="field mt-1" type="date" onchange="renderFinance()"></label>
+  <label class="text-xs font-bold">إلى تاريخ<input id="financeTo" class="field mt-1" type="date" onchange="renderFinance()"></label>
+  <label class="text-xs font-bold">نوع الحركة<select id="financeType" class="field mt-1" onchange="renderFinance()"><option value="all">كل الحركات</option><option value="income">المبيعات</option><option value="purchase">المشتريات</option><option value="expense">المصروفات</option><option value="advance">سلف الموظفين</option><option value="deduction">خصومات الموظفين</option><option value="capital">إيداعات رأس المال</option><option value="cash_capital">إيداع نقدي من صاحب رأس المال</option></select></label>
+  <label class="text-xs font-bold">طريقة الدفع<select id="financeMethod" class="field mt-1" onchange="renderFinance()"><option value="all">كل طرق الدفع</option><option value="نقدي">نقدي (Cash)</option><option value="مدى">مدى</option><option value="نقدي + مدى">نقدي + مدى</option><option value="تحويل بنكي">تحويل بنكي</option><option value="بطاقة ائتمانية">بطاقة ائتمانية</option><option value="تطبيق توصيل">تطبيق توصيل</option><option value="غير محدد">غير محدد</option><option value="خصم راتب">خصم راتب (تسوية غير نقدية)</option></select></label>
+ </div>
+ <div class="flex flex-wrap justify-between items-center gap-2 mt-3"><span id="financeFilterCaption" class="text-xs muted">كل الحركات المالية</span><div class="flex flex-wrap gap-2"><button class="btn soft text-xs" type="button" onclick="setFinanceToday()">◷ عرض اليوم</button><button class="btn soft text-xs" type="button" onclick="resetFinanceFilters()">إعادة ضبط التصفية</button></div></div>
+</div>
+<div id="financeSummary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+<div id="financeAccountBalances" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
+
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+ <div class="panel p-4"><div class="flex items-center justify-between gap-2"><h4 class="font-black">ملخص طرق الدفع</h4><span class="text-xs muted">حسب التصفية الحالية</span></div><div id="financeMethods" class="mt-3 space-y-2"></div></div>
+ <div class="panel p-4"><div class="flex items-center justify-between gap-2"><h4 class="font-black">ملخص نوع الحركة</h4><span class="text-xs muted">صافي التدفق</span></div><div id="financeTypes" class="mt-3 space-y-3"></div></div>
+</div>
+<div class="panel p-4"><div class="flex flex-wrap justify-between items-center gap-2 mb-3"><div><h4 class="font-black">سجل الخزينة التفصيلي</h4><p class="text-xs muted mt-1">كل عملية مرتبطة بسجلها الأصلي في المبيعات أو المشتريات أو المصروفات</p></div><span id="financeCount" class="text-xs muted"></span></div><div id="financeTable" class="tablewrap"></div></div>
+
 </section>
 <section id="sales" class="page hiddenpage space-y-4"><div class="panel p-5 flex flex-wrap justify-between items-center gap-3"><div><h3 class="font-black text-xl">إدارة المبيعات</h3><p class="muted text-sm">سجل مستقل لكل عمليات البيع مع تقرير شهري خاص</p></div><div class="flex flex-wrap gap-2 items-center"><select id="salesPaymentFilter" class="field !w-auto" onchange="render()" aria-label="تصفية المبيعات حسب طريقة الدفع"><option value="">كل طرق الدفع</option><option value="نقدي">نقدي</option><option value="مدى">مدى</option><option value="نقدي + مدى">نقدي + مدى</option><option value="تحويل بنكي">تحويل بنكي</option><option value="بطاقة ائتمانية">بطاقة ائتمانية</option><option value="غير محدد">غير محدد</option></select><input id="salesInvoiceSearch" class="field !w-auto" type="search" placeholder="بحث برقم الفاتورة..." aria-label="بحث برقم الفاتورة" oninput="render()" autocomplete="off"><label class="text-xs font-bold">من <input id="salesFrom" class="field !w-auto" type="date" onchange="render()"></label><label class="text-xs font-bold">إلى <input id="salesTo" class="field !w-auto" type="date" onchange="render()"></label><button class="btn soft" type="button" onclick="setSalesToday()" title="عرض مبيعات اليوم">◷ تاريخ اليوم</button><button class="btn soft" onclick="printDetailedRegister('sales')">تصدير تقرير المبيعات PDF</button><button class="btn soft" onclick="copyCashierLink()">🔗 نسخ رابط الكاشير</button><button class="btn primary" onclick="openModal('salesModal')">＋ إضافة عملية بيع</button></div></div><div id="salesSummary" class="grid sm:grid-cols-3 gap-3"></div><div class="panel tablewrap" id="salesTable"></div></section>
 <section class="page hiddenpage" id="cashierScreen" style="padding:0"><iframe src="/cashier.html" title="شاشة الكاشير" style="display:block;width:100%;height:calc(100vh - 130px);min-height:700px;border:0;border-radius:18px;background:#fbf6f7"></iframe></section>
