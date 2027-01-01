@@ -2260,7 +2260,7 @@ function renderFinance(){
  const salesCashAdvances=sum(accountRows.filter(x=>x._financeType==='advance'&&x.fundingSource==='إيراد المبيعات'));
  const salesAccountBalance=sum(all.filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to&&(x._financeType==='income'||x._financeType==='cash_capital')&&x._financeMethod==='نقدي'))-salesCashPurchases-salesCashExpenses-salesCashAdvances;
  // صافي النقدي حسب النظام تراكمي حتى تاريخ النهاية، ولا يدخل فيه رأس المال أو الخصومات غير النقدية.
- const systemCashSales=sum(all.filter(x=>String(x.date||'')<=to&&(x._financeType==='income'||x._financeType==='cash_capital')&&x._financeMethod==='نقدي'));
+ const systemCashSales=sum(all.filter(x=>String(x.date||'')<=to&&x._financeType==='income'&&x._financeMethod==='نقدي'))+sum((data.cashCapitalDeposits||[]).filter(x=>String(x.date||'')<=to));
  const systemCashOut=sum(all.filter(x=>String(x.date||'')<=to&&x._financeMethod==='نقدي'&&x.fundingSource==='إيراد المبيعات'&&['purchase','expense'].includes(x._financeType)));
  const systemCashAdvances=sum(all.filter(x=>String(x.date||'')<=to&&x._financeType==='advance'&&x.fundingSource==='إيراد المبيعات'));
  const systemCashNet=systemCashSales-systemCashOut-systemCashAdvances;
@@ -3495,7 +3495,7 @@ function shiftCashSystemTotal(){
  return movements.concat(advances).reduce((total,x)=>{
   const kind=financeClass(x),amount=Number(x.amount||0);
   return total+(kind==='income'?amount:['purchase','expense','advance','tip'].includes(kind)?-amount:0);
- },0);
+ },0)+(data.cashCapitalDeposits||[]).reduce((total,x)=>total+Number(x.amount||0),0);
 }
 function shiftAutoShortages(){return (data.inventoryItems||[]).filter(x=>Number(x.minStock||0)>0&&Number(x.stock||0)<=Number(x.minStock||0)).map(x=>(x.name||x.itemName||'صنف')+' (الرصيد '+Number(x.stock||0)+')').join('، ');}
 function refreshShiftHandoverAutoData(){
