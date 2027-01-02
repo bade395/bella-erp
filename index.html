@@ -1214,7 +1214,7 @@ function nav(page,updateHistory=true){
  if(screensPage&&screensMenu){screensMenu.classList.remove('hidden');screensToggle?.setAttribute('aria-expanded','true');}
 
  try{
-  if(page==='employeePortals'){renderEmployeePortals();loadAttendanceEvents(true);}
+  if(page==='employeePortals')renderEmployeePortals();
   if(page==='recipes'){ensureOpsData();ensureRecipeData();renderRecipes();}
   if(page==='salesSettlement'){ensureOpsData();ensureRecipeData();renderPendingSettlements();}
   if(page==='menuManagement'){renderMenuManagement();syncMenuManagementImages();}
@@ -1226,6 +1226,10 @@ function nav(page,updateHistory=true){
   
   if(page==='cashierAudit')renderCashierAudit();
   if(page==='operationsAdmin')loadOperationsAdmin();
+  if(page==='attendanceEvents')loadAttendanceEvents(true);
+  if(page==='payrollPayments')renderPayrollDisbursementPage();
+  if(page==='staffAdvances')renderStaffAdjustmentPage('advance');
+  if(page==='staffDeductions')renderStaffAdjustmentPage('deduction');
  }catch(error){
   console.error('Bella section render failed:',page,error);
   const oldNotice=target?.querySelector('[data-bella-render-error]');
@@ -1233,7 +1237,6 @@ function nav(page,updateHistory=true){
   toast('تعذر تحديث هذا القسم فقط؛ النظام ما زال يعمل.');
  }
 }
- if(page==='payrollPayments')renderPayrollDisbursementPage();if(page==='staffAdvances')renderStaffAdjustmentPage('advance');if(page==='staffDeductions')renderStaffAdjustmentPage('deduction');
 
 const OPS_SCREEN_LINKS=[{id:'barista',label:'شاشة البارستا',path:'/barista'},{id:'shisha',label:'شاشة الشيشة',path:'/shisha'},{id:'waiter',label:'شاشة الويتر',path:'/waiter'},{id:'weshna',label:'شاشة مطبخ وشنه',path:'/washna'},{id:'hala',label:'شاشة مطبخ هلا كباب',path:'/hala-kebab'}];
 function renderOperationsLinks(saved={}){
@@ -2566,6 +2569,7 @@ function createStaffAdjustment(kind){
  save();renderStaffAdjustmentPage(kind);toast('تم تسجيل '+(kind==='advance'?'السلفة':'الخصم'));
 }
 
+function renderPayrollPaymentPanel(){renderPayrollDisbursementPage();}
 function approvePayrollMonth(){
  const month=document.getElementById('payrollMonth')?.value||new Date().toISOString().slice(0,7);
  if(payrollMonthApproved(month)){toast('مسير هذا الشهر معتمد بالفعل');return;}
