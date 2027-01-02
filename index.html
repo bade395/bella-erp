@@ -2256,7 +2256,7 @@ function renderFinance(){
  // صافي النقدي حسب النظام تراكمي حتى تاريخ النهاية، ولا يدخل فيه رأس المال أو الخصومات غير النقدية.
  const systemCashSales=sum(all.filter(x=>String(x.date||'')<=to&&x._financeType==='income'&&x._financeMethod==='نقدي'));
  const systemCashOut=sum(all.filter(x=>String(x.date||'')<=to&&x._financeMethod==='نقدي'&&x.fundingSource==='إيراد المبيعات'&&['purchase','expense'].includes(x._financeType)));
- const systemCashAdvances=sum(all.filter(x=>String(x.date||'')<=to&&x._financeType==='advance'&&x.fundingSource==='إيراد المبيعات'));
+ const systemCashAdvances=sum(all.filter(x=>String(x.date||'')<=to&&x._financeType==='advance'&&x.fundingSource==='إيراد المبيعات'&&String(x.createdAt||'').slice(0,10)===String(x.date||'')));
  const systemCashNet=systemCashSales-systemCashOut-systemCashAdvances;
  // حساب تمويل صاحب رأس المال مستقل: الإيداعات مطروحاً منها ما صُرف من هذا التمويل.
  const capitalIn=sum(accountRows.filter(x=>x._financeType==='capital'));
