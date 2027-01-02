@@ -2509,10 +2509,12 @@ async function deleteCashierAuditRecord(orderId, invoiceNo){
 
 function payrollPaymentRecords(month){return (Array.isArray(data.payrollPayments)?data.payrollPayments:[]).filter(x=>String(x.month||'')===String(month));}
 function payrollEmployeePaid(employeeId,month){return payrollPaymentRecords(month).filter(x=>String(x.employeeId)===String(employeeId)&&x.status!=='cancelled').reduce((a,x)=>a+Number(x.amount||0),0);}
-function payrollMonthApproved(month){return (Array.isArray(data.payrollApprovals)?data.payrollApprovals:[]).some(x=>String(x.month)===String(month)&&x.status==='approved');}
+function payrollMonthApproval(month){return (Array.isArray(data.payrollApprovals)?data.payrollApprovals:[]).find(x=>String(x.month)===String(month)&&x.status==='approved')||null;}
+function payrollMonthApproved(month){return !!payrollMonthApproval(month);}
+function payrollApprovedDue(employeeId,month){const approval=payrollMonthApproval(month),snapshot=(approval?.employees||[]).find(x=>String(x.employeeId)===String(employeeId));return snapshot?Number(snapshot.net||0):payrollForEmployee(data.staff.find(x=>String(x.id)===String(employeeId))||{},month).net;}
 function payrollFundingAvailable(){
  const allTx=Array.isArray(data.transactions)?data.transactions:[];
- const cashIncome=allTx.filter(x=>x.type==='income').reduce((a,x)=>a+(x.paymentBreakdown?Number(x.paymentBreakdown.cash||0):(['نقدي','نقدي + مدى'].includes(String(x.paymentMethod||''))?Number(x.amount||0):0)),0);
+ const cashIncome=allTx.filter(x=>x.type==='income').reduce((a,x)=>a+(x.paymentBreakdown?Number(x.paymentBreakdown.cash||0):(String(x.paymentMethod||'')==='نقدي'?Number(x.amount||0):0)),0);
  const salesOut=allTx.filter(x=>x.type==='expense'&&x.fundingSource==='إيراد المبيعات'&&String(x.paymentMethod||'')==='نقدي').reduce((a,x)=>a+Number(x.amount||0),0);
  const salesAdv=(data.staffAdjustments||[]).filter(x=>x.kind==='advance'&&!['pending','rejected'].includes(x.status)&&x.fundingSource==='إيراد المبيعات'&&String(x.createdAt||'').slice(0,10)===String(x.date||'')).reduce((a,x)=>a+Number(x.amount||0),0);
  const payrollSales=(data.payrollPayments||[]).filter(x=>x.status!=='cancelled'&&x.paymentMethod==='نقدي').reduce((a,x)=>a+Number(x.salesAmount||0),0);
@@ -2525,7 +2527,7 @@ function payrollFundingAvailable(){
 }
 function renderPayrollPaymentPanel(){
  const host=document.getElementById('payrollPaymentPanel');if(!host)return;
- const month=document.getElementById('payrollMonth')?.value||new Date().toISOString().slice(0,7),approved=payrollMonthApproved(month),rows=data.staff.map(x=>{const due=payrollForEmployee(x,month).net,paid=payrollEmployeePaid(x.id,month);return{employee:x,due,paid,remaining:Math.max(0,due-paid)}}),totalDue=rows.reduce((a,x)=>a+x.due,0),totalPaid=rows.reduce((a,x)=>a+x.paid,0),remaining=rows.reduce((a,x)=>a+x.remaining,0),funds=payrollFundingAvailable(),payments=payrollPaymentRecords(month).slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+ const month=document.getElementById('payrollMonth')?.value||new Date().toISOString().slice(0,7),approved=payrollMonthApproved(month),rows=data.staff.map(x=>{const due=payrollMonthApproved(month)?payrollApprovedDue(x.id,month):payrollForEmployee(x,month).net,paid=payrollEmployeePaid(x.id,month);return{employee:x,due,paid,remaining:Math.max(0,due-paid)}}),totalDue=rows.reduce((a,x)=>a+x.due,0),totalPaid=rows.reduce((a,x)=>a+x.paid,0),remaining=rows.reduce((a,x)=>a+x.remaining,0),funds=payrollFundingAvailable(),payments=payrollPaymentRecords(month).slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
  host.innerHTML='<div class="flex flex-wrap justify-between items-center gap-3"><div><h3 class="font-black text-lg">اعتماد وصرف الرواتب</h3><p class="muted text-xs mt-1">الصرف شهري بعد اعتماد المسير، والتمويل موزع بين إيرادات المبيعات ورأس المال.</p></div><div class="flex gap-2 flex-wrap"><span class="soft rounded-xl px-3 py-2 text-xs font-black">'+(approved?'✓ المسير معتمد':'المسير غير معتمد')+'</span><button class="btn '+(approved?'soft':'primary')+'" type="button" onclick="approvePayrollMonth()">'+(approved?'إعادة اعتماد المسير':'اعتماد مسير الشهر')+'</button><button class="btn primary" type="button" '+(!approved||remaining<=0?'disabled':'')+' onclick="paySelectedPayroll()">＋ صرف المحدد</button></div></div>'+
  '<div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-4">'+[['إجمالي صافي المسير',totalDue],['المصروف حتى الآن',totalPaid],['المتبقي للصرف',remaining],['المتاح من إيرادات المبيعات',funds.sales]].map(v=>'<div class="panel p-3"><div class="muted text-xs">'+v[0]+'</div><b class="block text-lg mt-2">'+money(v[1])+'</b></div>').join('')+'</div>'+
  '<div class="text-xs muted mt-3">المتاح من رأس المال: <b>'+money(funds.capital)+'</b> · المبالغ المصروفة سابقًا تخصم من المتبقي ولا تُسجل مرة أخرى.</div>'+
@@ -2537,14 +2539,14 @@ function approvePayrollMonth(){
  if(payrollMonthApproved(month)){toast('مسير هذا الشهر معتمد بالفعل');return;}
  if(!confirm('تأكيد اعتماد مسير رواتب '+month+'؟ بعد الاعتماد يمكن تسجيل عمليات الصرف.'))return;
  data.payrollApprovals=Array.isArray(data.payrollApprovals)?data.payrollApprovals:[];
- data.payrollApprovals.push({id:crypto.randomUUID(),month,status:'approved',approvedAt:new Date().toISOString()});
+ data.payrollApprovals.push({id:crypto.randomUUID(),month,status:'approved',approvedAt:new Date().toISOString(),employees:data.staff.map(employee=>({employeeId:employee.id,net:Number(payrollForEmployee(employee,month).net||0),gross:Number(payrollForEmployee(employee,month).prorated||0)}))});
  save();renderPayrollPaymentPanel();toast('تم اعتماد مسير الرواتب');
 }
 function paySelectedPayroll(){
  const month=document.getElementById('payrollMonth')?.value||new Date().toISOString().slice(0,7);
  if(!payrollMonthApproved(month)){toast('اعتمد مسير الرواتب أولاً');return;}
  const ids=[...document.querySelectorAll('.payroll-employee-check:checked')].map(x=>String(x.value));
- const list=data.staff.filter(x=>ids.includes(String(x.id))).map(employee=>({employee,remaining:Math.max(0,payrollForEmployee(employee,month).net-payrollEmployeePaid(employee.id,month))})).filter(x=>x.remaining>.009);
+ const list=data.staff.filter(x=>ids.includes(String(x.id))).map(employee=>({employee,remaining:Math.max(0,payrollApprovedDue(employee.id,month)-payrollEmployeePaid(employee.id,month))})).filter(x=>x.remaining>.009);
  if(!list.length){toast('حدد موظفًا لديه مبلغ متبقٍ للصرف');return;}
  const max=list.reduce((a,x)=>a+x.remaining,0),amount=Number(String(prompt('أدخل إجمالي المبلغ المراد صرفه الآن (المتبقي المحدد '+max.toFixed(2)+' ريال):',max.toFixed(2))||'').replace(/,/g,''));
  if(!Number.isFinite(amount)||amount<=0||amount>max+.009){toast('قيمة الصرف غير صحيحة أو تتجاوز المستحق المتبقي');return;}
