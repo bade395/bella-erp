@@ -2276,7 +2276,7 @@ function renderFinance(){
  document.getElementById('financeMethods').innerHTML=methodRows.length?methodRows.map(x=>'<div class="finance-method-row"><div class="flex justify-between gap-2 text-xs"><b>'+esc(x.name)+'</b><span class="font-black">'+money(x.total)+'</span></div><div class="finance-track"><i style="width:'+Math.max(2,methodTotal?Math.abs(x.total)/Math.abs(methodTotal)*100:0)+'%"></i></div><div class="text-[10px] muted">'+x.count+' حركة</div></div>').join(''):'<div class="muted text-sm py-5 text-center">لا توجد حركات ضمن التصفية الحالية</div>';
  const typeRows=[['المبيعات',salesTotal],['المشتريات',purchaseTotal],['المصروفات',expenseTotal],['السلف الموظفين',advanceTotal],['خصومات الموظفين',sum(deductionRows)]];
  document.getElementById('financeTypes').innerHTML=typeRows.map(x=>'<div class="flex justify-between items-center gap-3"><span class="text-sm font-bold">'+x[0]+'</span><b>'+money(x[1])+'</b></div>').join('')+'<div class="finance-net"><span>صافي الحركة</span><b>'+money(net)+'</b></div>';
- document.getElementById('financeFilterCaption').textContent='الفترة: '+from+' إلى '+to+' · '+(type==='all'?'كل أنواع الحركات':type==='income'?'المبيعات':type==='purchase'?'المشتريات':type==='expense'?'المصروفات':type==='advance'?'سلف الموظفين':type==='deduction'?'خصومات الموظفين':type==='cash_capital'?'إيداع نقدي من صاحب رأس المال':'إيداعات رأس المال')+' · '+(method==='all'?'كل طرق الدفع':method);
+ document.getElementById('financeFilterCaption').textContent='الفترة: '+from+' إلى '+to+' · '+(type==='all'?'كل أنواع الحركات':type==='income'?'المبيعات':type==='purchase'?'المشتريات':type==='expense'?'المصروفات':type==='advance'?'سلف الموظفين':type==='deduction'?'خصومات الموظفين':'إيداعات رأس المال')+' · '+(method==='all'?'كل طرق الدفع':method);
  document.getElementById('financeCount').textContent=rows.length+' حركة مالية';
  const label=x=>x._financeType==='income'?'مبيعات':x._financeType==='purchase'?'مشتريات':x._financeType==='capital'?'إيداع رأس مال':x._financeType==='advance'?'صرف سلفة':x._financeType==='deduction'?'خصم راتب':'مصروفات';
  const detail=x=>x._financeType==='income'?(x.invoiceNo||x.desc||x.category||'فاتورة بيع'):(x.tipRecipient||x.purchaseOrderNo||x.desc||x.category||'—');
@@ -3489,7 +3489,7 @@ function shiftCashSystemTotal(){
  return movements.concat(advances).reduce((total,x)=>{
   const kind=financeClass(x),amount=Number(x.amount||0);
   return total+(kind==='income'?amount:['purchase','expense','advance','tip'].includes(kind)?-amount:0);
- },0)+(data.cashCapitalDeposits||[]).reduce((total,x)=>total+Number(x.amount||0),0);
+ },0);
 }
 function shiftAutoShortages(){return (data.inventoryItems||[]).filter(x=>Number(x.minStock||0)>0&&Number(x.stock||0)<=Number(x.minStock||0)).map(x=>(x.name||x.itemName||'صنف')+' (الرصيد '+Number(x.stock||0)+')').join('، ');}
 function refreshShiftHandoverAutoData(){
@@ -3673,7 +3673,7 @@ function printOperationsReport(period='monthly'){
   const out=list=>sum(list.filter(x=>['purchase','expense','advance','tip'].includes(x._financeType)));
   const accountCard=(method,label,icon)=>{
    const list=byMethod(method),salesIn=incoming(list),depositsIn=capitalIn(list),purchasesOut=sum(list.filter(x=>x._financeType==='purchase')),expensesOut=sum(list.filter(x=>x._financeType==='expense')),advancesOut=sum(list.filter(x=>x._financeType==='advance')),tipsOut=0;
-   return '<div class="account"><h3>'+icon+' حساب '+label+'</h3><div class="metric"><span>مبيعات واردة</span><b class="green">'+money(sum(list.filter(x=>x._financeType==='income')))+'</b></div><div class="metric"><span>إيداع نقدي من صاحب رأس المال</span><b class="green">'+money(cashCapitalIn)+'</b></div><div class="metric"><span>إيداعات رأس المال"<b class="green">'+money(depositsIn)+'</b></div><div class="metric"><span>مشتريات</span><b class="gold">'+money(purchasesOut)+'</b></div><div class="metric"><span>مصروفات</span><b class="red">'+money(expensesOut)+'</b></div><div class="metric"><span>صرف السلف</span><b class="red">'+money(advancesOut)+'</b></div><div class="balance"><span>رصيد '+label+' خلال '+(period==='daily'?'اليوم':period==='weekly'?'الأسبوع':'الشهر')+'</span><b>'+money(salesIn+depositsIn-purchasesOut-expensesOut-advancesOut-tipsOut)+'</b></div></div>';
+   return '<div class="account"><h3>'+icon+' حساب '+label+'</h3><div class="metric"><span>مبيعات واردة</span><b class="green">'+money(sum(list.filter(x=>x._financeType==='income')))+'</b></div><div class="metric"><span>إيداعات رأس المال"<b class="green">'+money(depositsIn)+'</b></div><div class="metric"><span>مشتريات</span><b class="gold">'+money(purchasesOut)+'</b></div><div class="metric"><span>مصروفات</span><b class="red">'+money(expensesOut)+'</b></div><div class="metric"><span>صرف السلف</span><b class="red">'+money(advancesOut)+'</b></div><div class="balance"><span>رصيد '+label+' خلال '+(period==='daily'?'اليوم':period==='weekly'?'الأسبوع':'الشهر')+'</span><b>'+money(salesIn+depositsIn-purchasesOut-expensesOut-advancesOut-tipsOut)+'</b></div></div>';
   };
   const sourceCard=source=>{
    const list=ledgerRows.filter(x=>x._financeMethod==='نقدي'&&x.fundingSource===source);
